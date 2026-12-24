@@ -23,6 +23,7 @@ from engine.sandbox import (
     _real_limit,
     _sympy_point,
     apply_sandbox_action,
+    create_custom_sandbox_session,
     create_sandbox_session,
     get_sandbox_options,
     make_state_dict,
@@ -167,6 +168,75 @@ def run_all() -> None:
     checks += 1
     print("[PASS] Regression 5 (custom factor input: valid, 3^n, xe^x, invalid/zero/empty)")
 
+    # ---------- 3d) OPEN TACTILE SANDBOX TESTS (htmlId AST, mul_div, add_sub, node_action, oracle, custom_limit) ----------
+    def _check_interactive(st: dict, ctx: str) -> None:
+        itex = st.get("interactive_latex", "")
+        nodes = st.get("ast_nodes", [])
+        assert itex and itex.count("{") == itex.count("}"), f"Unbalanced braces in interactive_latex ({ctx}): {itex}"
+        assert itex.count(r"\left(") == itex.count(r"\right)"), f"Unbalanced parens in interactive_latex ({ctx}): {itex}"
+        id_map = {nd["id"]: nd for nd in nodes}
+        assert id_map, f"Expected ast_nodes in {ctx}"
+        for m_id in re.findall(r"\\htmlId\{(n\d+)\}", itex):
+            assert m_id in id_map, f"Missing node {m_id} in ast_nodes ({ctx})"
+        for nd in nodes:
+            if nd["parent"] is not None:
+                assert nd["parent"] in id_map, f"Bad parent {nd['parent']} in {ctx}"
+
+    # Custom limits ('expr @ point' and sequences and nth roots)
+    cs_trig = create_custom_sandbox_session("(sin(3x)-tan(x))/x^3 @ 0")
+    cs0 = cs_trig["state"]
+    _check_interactive(cs0, "custom_trig_init")
+    assert cs0["equiv_status"] == "ok"
+    # Tap tan(x) node directly and transform to sin/cos!
+    tan_nodes = [nd for nd in cs0["ast_nodes"] if nd["kind"] == "tan"]
+    assert tan_nodes, f"Expected tappable tan node in {cs0['ast_nodes']}"
+    cs1 = apply_sandbox_action(cs0, "node_action", scope="node", option_id="tan_sin_cos", option_payload={"path": tan_nodes[0]["path"], "rule": "tan_sin_cos"})
+    _check_interactive(cs1, "node_tan_sin_cos")
+    assert r"\tan" not in cs1["expr_latex"] and r"\frac{\sin" in cs1["expr_latex"], f"tan node did not transform: {cs1['expr_latex']}"
+    assert cs1["equiv_status"] == "ok", f"tan->sin/cos broke equivalence: {cs1['equiv_status']} {cs1['equiv_note']}"
+
+    # Universal mul_div preserves 3x / (3x) WITHOUT collapsing!
+    cs_md = create_custom_sandbox_session("sin(3x)/x", "0", "both", "x")["state"]
+    cs_md1 = apply_sandbox_action(cs_md, "mul_div", scope="whole", option_id="mul_div", option_payload={"expr": "3"})
+    _check_interactive(cs_md1, "mul_div_3")
+    assert "3" in cs_md1["expr_latex"] and cs_md1["equiv_status"] == "ok"
+
+    # Universal add_sub preserves +1 - 1
+    cs_as = apply_sandbox_action(cs_md, "add_sub", scope="whole", option_id="add_sub", option_payload={"expr": "1"})
+    _check_interactive(cs_as, "add_sub_1")
+    assert cs_as["equiv_status"] == "ok"
+
+    # Standard limit substitution check: VALID at 0 vs TRAP at +oo!
+    std_ok = create_custom_sandbox_session("sin(3x)/(3x)", "0", "both", "x")["state"]
+    std_ok_res = apply_sandbox_action(std_ok, "node_action", scope="whole", option_id="std_lim_node", option_payload={"path": [], "rule": "std_lim_node"})
+    assert std_ok_res["note_kind"] == "ok" and std_ok_res["expr_latex"].strip() == "1" and std_ok_res["equiv_status"] == "ok", f"std_lim ok failed: {std_ok_res}"
+
+    std_trap = create_custom_sandbox_session("sin(x)/x", "+oo", "+oo", "x")["state"]
+    std_trap_res = apply_sandbox_action(std_trap, "node_action", scope="whole", option_id="std_lim_node", option_payload={"path": [], "rule": "std_lim_node"})
+    assert std_trap_res["note_kind"] == "trap", f"Expected trap for sin(x)/x at +oo, got {std_trap_res}"
+
+    # expand_trig on angle addition
+    et0 = create_custom_sandbox_session("sin(x+pi/4)", "0", "both", "x")["state"]
+    et1 = apply_sandbox_action(et0, "node_action", scope="whole", option_id="expand_trig", option_payload={"path": [], "rule": "expand_trig"})
+    assert et1["note_kind"] == "ok" and et1["equiv_status"] == "ok" and r"\cos" in et1["expr_latex"], f"expand_trig failed: {et1['expr_latex']}"
+
+    # Live Equivalence Oracle catches wrong manual replace with counterexample!
+    bad_rep = apply_sandbox_action(et0, "node_action", scope="whole", option_id="replace", option_payload={"path": [], "rule": "replace", "arg": "x + 99"})
+    assert bad_rep["equiv_status"] == "bad" and "Counterexample" in bad_rep["equiv_note"], f"Oracle missed wrong replace: {bad_rep}"
+
+    # Custom substitution t = x - pi/4
+    sub0 = create_custom_sandbox_session("sin(x - pi/4)/(x - pi/4)", "pi/4", "both", "x")["state"]
+    sub1 = apply_sandbox_action(sub0, "custom_subst", scope="whole", option_id="custom_subst", option_payload={"expr": "x - pi/4"})
+    assert sub1["var_name"] == "t" and sub1["point_sympy"] == "0" and r"\sin" in sub1["expr_latex"], f"custom_subst failed: {sub1}"
+
+    # Sequence & cube-root custom limits
+    seq_c = create_custom_sandbox_session("(2^(2n)+3^n)/(4^n-1)", "+oo", "+oo", "n")["state"]
+    _check_interactive(seq_c, "custom_seq")
+    cr_c = create_custom_sandbox_session("sqrt[3](x)-1", "1", "both", "x")["state"]
+    _check_interactive(cr_c, "custom_cbrt")
+    checks += 1
+    print("[PASS] Regression 6 (Open Tactile Lab: htmlId AST, node tap tan->sin/cos, mul_div, add_sub, std_lim valid/trap, expand_trig, oracle counterexample, custom_subst, custom_limit)")
+
     # ---------- 4) SWEEP ALL 9 DIRECT-LIMIT TECHNIQUES x 3 DIFFICULTIES x 2 SEEDS ----------
     techs = [
         "poly_factor",
@@ -188,6 +258,7 @@ def run_all() -> None:
                     sess = create_sandbox_session(explicit_seed=seed)
                     st = sess["state"]
                     _check_latex_clean(st["expr_latex"], f"{ctx}:init")
+                    _check_interactive(st, f"{ctx}:init")
                     orig_lim = _safe_limit(st)
                     opts = get_sandbox_options(st)
                     sc0 = "num" if opts["has_fraction"] else "whole"

@@ -72,11 +72,17 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 class AndroidMathBridge(
-    private val onMetricsUpdate: (heightCssPx: Int, overflows: Boolean) -> Unit
+    private val onMetricsUpdate: (heightCssPx: Int, overflows: Boolean) -> Unit,
+    private val onNodeTapCallback: ((String) -> Unit)? = null
 ) {
     @JavascriptInterface
     fun onMetrics(heightCssPx: Int, overflows: Boolean) {
         onMetricsUpdate(heightCssPx, overflows)
+    }
+
+    @JavascriptInterface
+    fun onNodeTap(nodeId: String) {
+        onNodeTapCallback?.invoke(nodeId)
     }
 }
 
@@ -206,7 +212,10 @@ fun KaTeXFormulaView(
     centerWhenFits: Boolean = true,
     minHeightDp: Int = 56,
     onOverflowChanged: ((Boolean) -> Unit)? = null,
-    onTap: (() -> Unit)? = null
+    onTap: (() -> Unit)? = null,
+    interactive: Boolean = false,
+    selectedNodeId: String? = null,
+    onNodeTap: ((String) -> Unit)? = null
 ) {
     val context = LocalContext.current
     var measuredHeightDp by remember { mutableIntStateOf(minHeightDp) }
@@ -220,31 +229,44 @@ fun KaTeXFormulaView(
     val latestFontPx by rememberUpdatedState(fontPx)
     val latestMinScale by rememberUpdatedState(minScale)
     val latestCenter by rememberUpdatedState(centerWhenFits)
+    val latestInteractive by rememberUpdatedState(interactive)
+    val latestSelectedNode by rememberUpdatedState(selectedNodeId ?: "")
     val latestOnOverflow by rememberUpdatedState(onOverflowChanged)
     val latestOnTap by rememberUpdatedState(onTap)
+    val latestOnNodeTap by rememberUpdatedState(onNodeTap)
 
     fun pushRender(wv: WebView) {
         if (isDisposed) return
         try {
             val quoted = JSONObject.quote(latestLatex)
-            val js = "window.renderFormula($quoted, $latestDisplay, $latestFontPx, $latestMinScale, $latestCenter);"
+            val qSel = JSONObject.quote(latestSelectedNode)
+            val js = "window.renderFormula($quoted, $latestDisplay, $latestFontPx, $latestMinScale, $latestCenter, $latestInteractive, $qSel);"
             wv.evaluateJavascript(js, null)
         } catch (_: Throwable) {
         }
     }
 
     val bridge = remember {
-        AndroidMathBridge { heightCssPx, isOverflow ->
-            if (isDisposed) return@AndroidMathBridge
-            val clampedH = heightCssPx.coerceIn(minHeightDp, 460)
-            webViewRef?.post {
-                if (isDisposed) return@post
-                measuredHeightDp = clampedH
-                overflows = isOverflow
-                webViewRef?.allowHorizontalPan = isOverflow
-                latestOnOverflow?.invoke(isOverflow)
+        AndroidMathBridge(
+            onMetricsUpdate = { heightCssPx, isOverflow ->
+                if (isDisposed) return@AndroidMathBridge
+                val clampedH = heightCssPx.coerceIn(minHeightDp, 460)
+                webViewRef?.post {
+                    if (isDisposed) return@post
+                    measuredHeightDp = clampedH
+                    overflows = isOverflow
+                    webViewRef?.allowHorizontalPan = isOverflow
+                    latestOnOverflow?.invoke(isOverflow)
+                }
+            },
+            onNodeTapCallback = { nodeId ->
+                if (isDisposed) return@AndroidMathBridge
+                webViewRef?.post {
+                    if (isDisposed) return@post
+                    latestOnNodeTap?.invoke(nodeId)
+                }
             }
-        }
+        )
     }
 
     val webView = remember {
@@ -256,13 +278,23 @@ fun KaTeXFormulaView(
         }.also { webViewRef = it }
     }
 
-    LaunchedEffect(latestOnTap) {
-        webView.onTapFormula = latestOnTap
+    LaunchedEffect(latestOnTap, interactive) {
+        webView.onTapFormula = if (interactive) null else latestOnTap
     }
 
-    LaunchedEffect(pageReady, latex, displayMode, fontPx, minScale, centerWhenFits) {
+    LaunchedEffect(pageReady, latex, displayMode, fontPx, minScale, centerWhenFits, interactive) {
         if (pageReady && !isDisposed) {
             pushRender(webView)
+        }
+    }
+
+    LaunchedEffect(pageReady, selectedNodeId, interactive) {
+        if (pageReady && !isDisposed && interactive) {
+            val qSel = JSONObject.quote(selectedNodeId ?: "")
+            try {
+                webView.evaluateJavascript("window.setSelectedNode($qSel);", null)
+            } catch (_: Throwable) {
+            }
         }
     }
 
@@ -270,7 +302,7 @@ fun KaTeXFormulaView(
         factory = { webView },
         update = { view ->
             if (!isDisposed) {
-                view.onTapFormula = latestOnTap
+                view.onTapFormula = if (latestInteractive) null else latestOnTap
                 view.allowHorizontalPan = overflows
             }
         },

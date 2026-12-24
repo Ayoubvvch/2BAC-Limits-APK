@@ -53,6 +53,16 @@
       direction: ltr;
       unicode-bidi: isolate;
     }
+    .tap-node {
+      cursor: pointer;
+      border-radius: 5px;
+      padding: 1px 1px;
+      transition: background 120ms ease, box-shadow 120ms ease;
+    }
+    .tap-node.selected {
+      background: rgba(45, 212, 191, 0.24);
+      box-shadow: 0 0 0 1.5px #2dd4bf, 0 0 10px rgba(45, 212, 191, 0.35);
+    }
     #doc-root {
       display: none;
       width: 100%;
@@ -214,8 +224,57 @@
         if (res) notifyMetrics(res.height + 4, res.overflows);
       }
 
-      window.renderFormula = function (latex, displayMode, fontPx, minScale, centerWhenFits) {
+      function notifyNodeTap(nodeId) {
+        if (window.AndroidMathBridge && typeof window.AndroidMathBridge.onNodeTap === "function") {
+          try {
+            window.AndroidMathBridge.onNodeTap(nodeId || "");
+          } catch (_) {}
+        }
+      }
+
+      var currentSelectedNode = "";
+      var interactiveMode = false;
+
+      window.setSelectedNode = function (nodeId) {
+        currentSelectedNode = nodeId || "";
+        var inner = document.getElementById("stage-inner");
+        var prev = inner.querySelectorAll(".tap-node.selected");
+        for (var i = 0; i < prev.length; i++) {
+          prev[i].classList.remove("selected");
+        }
+        if (currentSelectedNode) {
+          var el = document.getElementById(currentSelectedNode);
+          if (el) {
+            el.classList.add("selected");
+          }
+        }
+      };
+
+      document.getElementById("stage-inner").addEventListener("click", function (ev) {
+        if (!interactiveMode) return;
+        var cur = ev.target;
+        var found = "";
+        while (cur && cur.id !== "stage-inner") {
+          if (cur.id && /^n\d+$/.test(cur.id)) {
+            found = cur.id;
+            break;
+          }
+          cur = cur.parentNode;
+        }
+        if (found) {
+          ev.stopPropagation();
+          window.setSelectedNode(found);
+          notifyNodeTap(found);
+        } else {
+          window.setSelectedNode("");
+          notifyNodeTap("");
+        }
+      });
+
+      window.renderFormula = function (latex, displayMode, fontPx, minScale, centerWhenFits, interactive, selectedId) {
         mode = "formula";
+        interactiveMode = !!interactive;
+        currentSelectedNode = selectedId || "";
         document.getElementById("doc-root").style.display = "none";
         document.getElementById("prose-root").style.display = "none";
         document.getElementById("scroller").style.display = "block";
@@ -232,10 +291,20 @@
 
         if (window.katex) {
           try {
-            window.katex.render(lastFormula.latex, inner, {
+            var opts = {
               displayMode: lastFormula.displayMode,
               throwOnError: false
-            });
+            };
+            if (interactiveMode) {
+              opts.strict = false;
+              opts.trust = function (ctx) {
+                return ctx && (ctx.command === "\\htmlId" || ctx.command === "\\htmlClass");
+              };
+            }
+            window.katex.render(lastFormula.latex, inner, opts);
+            if (interactiveMode && currentSelectedNode) {
+              window.setSelectedNode(currentSelectedNode);
+            }
           } catch (_) {
             inner.textContent = lastFormula.latex;
           }

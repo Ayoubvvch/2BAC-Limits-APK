@@ -27,12 +27,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCut
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Exposure
 import androidx.compose.material.icons.rounded.Functions
@@ -44,6 +46,7 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Tag
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.ZoomOutMap
@@ -63,6 +66,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import org.json.JSONObject
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,9 +83,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ayoub.baclimits.data.SandboxAstNode
 import com.ayoub.baclimits.data.SandboxOption
 import com.ayoub.baclimits.data.SandboxOptions
 import com.ayoub.baclimits.data.SandboxState
+import org.json.JSONArray
 import com.ayoub.baclimits.ui.LabUiState
 import com.ayoub.baclimits.ui.components.ArabicButtonHelp
 import com.ayoub.baclimits.ui.components.ArabicHelpCatalog
@@ -106,6 +112,8 @@ private enum class LabSheetKind {
     None,
     PickTechnique,
     PickDifficulty,
+    CustomLimit,
+    MulDiv,
     Factor,
     Conj2,
     ConjN,
@@ -113,7 +121,38 @@ private enum class LabSheetKind {
     CommonDenom,
     Pivot,
     Subst,
-    Identity
+    Identity,
+    NodeInput
+}
+
+private fun nodeActionLabel(action: String): Pair<String, Color> = when (action) {
+    "std_lim_node" -> "Std Lim → val" to Color(0xFF4ADE80)
+    "tan_sin_cos" -> "tan → sin/cos" to Color(0xFF34D399)
+    "expand_trig" -> "Expand Trig" to Color(0xFF2DD4BF)
+    "one_minus_cos" -> "1−cos → 2sin²" to Color(0xFF2DD4BF)
+    "one_plus_cos" -> "1+cos → 2cos²" to Color(0xFF2DD4BF)
+    "pythag_sin2" -> "sin² → 1−cos²" to Color(0xFF34D399)
+    "pythag_cos2" -> "cos² → 1−sin²" to Color(0xFF34D399)
+    "trig_simp_node" -> "Trig Simp" to Color(0xFF93C5FD)
+    "abs_neg" -> "|u| → −u" to Color(0xFF38BDF8)
+    "abs_pos" -> "|u| → +u" to Color(0xFFFBBF24)
+    "ln_expand" -> "Expand ln" to Color(0xFF34D399)
+    "ln_combine" -> "Combine ln" to Color(0xFF34D399)
+    "exp_expand" -> "Split exp" to Color(0xFFFB923C)
+    "exp_combine" -> "Combine exp" to Color(0xFFFB923C)
+    "pow_simp" -> "Powers" to Color(0xFFC084FC)
+    "conj_2_node" -> "Conj²" to Color(0xFF2DD4BF)
+    "conj_n_node" -> "Conjⁿ" to Color(0xFFA78BFA)
+    "cancel_node" -> "Cancel" to Color(0xFF4ADE80)
+    "split_frac" -> "Split Frac" to Color(0xFFF472B6)
+    "factor_node" -> "Factor" to Color(0xFF3B82F6)
+    "expand_node" -> "Expand" to Color(0xFF60A5FA)
+    "common_denom_node" -> "Com. Denom" to Color(0xFFF472B6)
+    "mul_div" -> "× / ÷ E" to Color(0xFF2DD4BF)
+    "add_sub" -> "+E − E" to Color(0xFFFBBF24)
+    "custom_factor" -> "Pull Factor" to Color(0xFF3B82F6)
+    "replace" -> "Replace" to Color(0xFFF87171)
+    else -> action to Color(0xFF93C5FD)
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -125,6 +164,7 @@ fun LabScreen(
     onSelectDifficulty: (Int) -> Unit,
     onNewRandom: () -> Unit,
     onOpenSeedDialog: () -> Unit,
+    onLoadCustomLimit: (expr: String, point: String, side: String, varName: String) -> Unit,
     onApplyAction: (action: String, scope: String, optionId: String, optionPayloadJson: String) -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
@@ -135,15 +175,38 @@ fun LabScreen(
 ) {
     var activeSheet by remember { mutableStateOf(LabSheetKind.None) }
     var helpEntry by remember { mutableStateOf<ArabicButtonHelp?>(null) }
+    var selectedNodeId by remember { mutableStateOf<String?>(null) }
+    var pendingNodeRule by remember { mutableStateOf("") }
     val haptic = LocalHapticFeedback.current
     val curState = lab.currentState
     val opts = lab.options
+
+    LaunchedEffect(lab.cursor, curState?.exprSrepr) {
+        selectedNodeId = null
+    }
+
+    val selectedNode: SandboxAstNode? = remember(selectedNodeId, curState?.astNodes) {
+        val nid = selectedNodeId ?: return@remember null
+        curState?.astNodes?.firstOrNull { it.id == nid }
+    }
 
     fun showHelp(id: String) {
         ArabicHelpCatalog.forId(id)?.let {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             helpEntry = it
         }
+    }
+
+    fun sendNodeAction(node: SandboxAstNode, rule: String, arg: String = "") {
+        val obj = JSONObject()
+        obj.put("rule", rule)
+        if (node.path != null) {
+            val pa = JSONArray()
+            node.path.forEach { pa.put(it) }
+            obj.put("path", pa)
+        }
+        if (arg.isNotBlank()) obj.put("arg", arg)
+        onApplyAction("node_action", node.scope, rule, obj.toString())
     }
 
     Column(
@@ -213,6 +276,7 @@ fun LabScreen(
                 modifier = Modifier.weight(0.85f),
                 onClick = { activeSheet = LabSheetKind.PickDifficulty }
             )
+            LabIconBtn(Icons.Rounded.Edit, "Custom limit", OledColors.Teal) { activeSheet = LabSheetKind.CustomLimit }
             LabIconBtn(Icons.Rounded.Refresh, "New random limit", OledColors.Primary, onNewRandom)
             LabIconBtn(Icons.Rounded.Tag, "Open seed", OledColors.Amber, onOpenSeedDialog)
         }
@@ -289,6 +353,22 @@ fun LabScreen(
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                                 )
                             }
+                            if (curState.equivBadge.isNotBlank()) {
+                                val (eqBg, eqCol) = when (curState.equivStatus) {
+                                    "ok" -> OledColors.GreenSoft to OledColors.Green
+                                    "bad" -> OledColors.RedSoft to OledColors.Red
+                                    else -> OledColors.SurfaceElevated to OledColors.TextSecondary
+                                }
+                                Surface(color = eqBg, shape = RoundedCornerShape(99.dp)) {
+                                    Text(
+                                        text = curState.equivBadge,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = eqCol,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             if (lab.isBusy) {
@@ -303,22 +383,144 @@ fun LabScreen(
                         }
                     }
 
-                    // Live KaTeX expression
+                    // Live Touch-Interactive KaTeX expression (tap ANY node inside the limit!)
+                    val hasTouch = curState.astNodes.isNotEmpty()
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
                         color = OledColors.Background,
-                        border = BorderStroke(1.dp, OledColors.Border)
+                        border = BorderStroke(1.dp, if (selectedNode != null) OledColors.Teal.copy(alpha = 0.7f) else OledColors.Border)
                     ) {
                         KaTeXFormulaView(
-                            latex = curState.limitLatex,
+                            latex = curState.interactiveLatex.ifBlank { curState.limitLatex },
                             displayMode = true,
                             fontPx = 21f,
                             minScale = 0.65f,
                             centerWhenFits = true,
                             minHeightDp = 82,
-                            onTap = { onOpenFullscreen(curState.limitLatex) }
+                            interactive = hasTouch,
+                            selectedNodeId = selectedNodeId,
+                            onNodeTap = { nodeId ->
+                                if (nodeId.isBlank()) {
+                                    selectedNodeId = null
+                                } else {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    selectedNodeId = nodeId
+                                }
+                            },
+                            onTap = if (hasTouch) null else { { onOpenFullscreen(curState.limitLatex) } }
                         )
+                    }
+
+                    // Surgical Node Action Bar (appears when user taps a piece INSIDE the formula!)
+                    AnimatedVisibility(visible = selectedNode != null) {
+                        selectedNode?.let { node ->
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                color = OledColors.Teal.copy(alpha = 0.12f),
+                                border = BorderStroke(1.dp, OledColors.Teal.copy(alpha = 0.55f))
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.weight(1f),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(Icons.Rounded.TouchApp, contentDescription = null, tint = OledColors.Teal, modifier = Modifier.size(15.dp))
+                                            Text(
+                                                text = node.label,
+                                                fontSize = 12.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                fontWeight = FontWeight.Bold,
+                                                color = OledColors.TextPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            if (node.parent != null) {
+                                                Surface(
+                                                    modifier = Modifier.clickable { selectedNodeId = node.parent },
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    color = OledColors.SurfaceElevated,
+                                                    border = BorderStroke(1.dp, OledColors.Teal.copy(alpha = 0.5f))
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                                    ) {
+                                                        Icon(Icons.Rounded.ArrowUpward, contentDescription = "Parent", tint = OledColors.Teal, modifier = Modifier.size(13.dp))
+                                                        Text("Parent", fontSize = 10.sp, color = OledColors.Teal, fontWeight = FontWeight.Bold)
+                                                    }
+                                                }
+                                            }
+                                            IconButton(onClick = { selectedNodeId = null }, modifier = Modifier.size(24.dp)) {
+                                                Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = OledColors.TextSecondary, modifier = Modifier.size(15.dp))
+                                            }
+                                        }
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        node.actions.forEach { act ->
+                                            val (lbl, col) = nodeActionLabel(act)
+                                            val needsInput = act in setOf("mul_div", "add_sub", "custom_factor", "replace")
+                                            Surface(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(9.dp))
+                                                    .combinedClickable(
+                                                        enabled = !lab.isBusy,
+                                                        onClick = {
+                                                            if (needsInput) {
+                                                                pendingNodeRule = act
+                                                                activeSheet = LabSheetKind.NodeInput
+                                                            } else {
+                                                                sendNodeAction(node, act)
+                                                            }
+                                                        },
+                                                        onLongClick = { showHelp("lab_node_touch") }
+                                                    ),
+                                                shape = RoundedCornerShape(9.dp),
+                                                color = col.copy(alpha = 0.16f),
+                                                border = BorderStroke(1.dp, col.copy(alpha = 0.6f))
+                                            ) {
+                                                Text(
+                                                    text = lbl,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = col,
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (hasTouch && selectedNode == null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Rounded.TouchApp, contentDescription = null, tint = OledColors.Teal.copy(alpha = 0.8f), modifier = Modifier.size(13.dp))
+                            Text(
+                                text = "Tap any term inside the limit to edit just that part.",
+                                fontSize = 10.5.sp,
+                                color = OledColors.TextSecondary
+                            )
+                        }
                     }
 
                     // Plain-English Form X-ray Summary
@@ -466,7 +668,10 @@ fun LabScreen(
                     ) { activeSheet = LabSheetKind.Subst }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    LabActionTile("Algebra Rule", "|x|=±x, tan, 1−cos, ln, exp, split fraction, powers", Icons.Rounded.UnfoldMore, Color(0xFF34D399), enabled, Modifier.weight(1f), onLongClick = { showHelp("lab_identity") }) {
+                    LabActionTile("× / ÷ E", "Insert E / E anywhere", Icons.Rounded.Functions, Color(0xFF2DD4BF), enabled, Modifier.weight(1f), onLongClick = { showHelp("lab_mul_div") }) {
+                        activeSheet = LabSheetKind.MulDiv
+                    }
+                    LabActionTile("Algebra Rule", "|x|=±x, tan, expand_trig, ln, exp, split", Icons.Rounded.UnfoldMore, Color(0xFF34D399), enabled, Modifier.weight(1f), onLongClick = { showHelp("lab_identity") }) {
                         activeSheet = LabSheetKind.Identity
                     }
                 }
@@ -649,23 +854,79 @@ fun LabScreen(
                 opts = opts,
                 onApply = { scope, opt ->
                     activeSheet = LabSheetKind.None
-                    onApplyAction("add_zero", scope, opt.id, opt.rawJson)
+                    val act = if (opt.id == "custom_add_sub") "add_sub" else "add_zero"
+                    onApplyAction(act, scope, opt.id, opt.rawJson)
                 },
                 onDismiss = { activeSheet = LabSheetKind.None }
             )
         }
         LabSheetKind.Subst -> {
-            SimpleOptionSheet(
-                title = "Choose Change of Variable (t = ...)",
-                subtitle = "SymPy updates BOTH the expression and the limit point automatically.",
+            SubstOptionSheet(
+                opts = opts,
+                onPickPreset = { opt ->
+                    activeSheet = LabSheetKind.None
+                    onApplyAction("subst", "whole", opt.id, opt.rawJson)
+                },
+                onPickCustom = { rawT ->
+                    activeSheet = LabSheetKind.None
+                    val payload = JSONObject().put("expr", rawT).toString()
+                    onApplyAction("custom_subst", "whole", "custom_subst", payload)
+                },
                 onDismiss = { activeSheet = LabSheetKind.None }
-            ) {
-                opts.substOptions.forEach { opt ->
-                    SheetChoiceRow(label = opt.label, selected = false, accent = Color(0xFFFB923C)) {
-                        activeSheet = LabSheetKind.None
-                        onApplyAction("subst", "whole", opt.id, opt.rawJson)
-                    }
+            )
+        }
+        LabSheetKind.CustomLimit -> {
+            CustomLimitSheet(
+                onSubmit = { expr, pt, side, v ->
+                    activeSheet = LabSheetKind.None
+                    onLoadCustomLimit(expr, pt, side, v)
+                },
+                onDismiss = { activeSheet = LabSheetKind.None }
+            )
+        }
+        LabSheetKind.MulDiv -> {
+            AtomicExprSheet(
+                title = "Multiply & Divide by E",
+                subtitle = "Inserts E · (target / E) WITHOUT auto-cancelling — great for sin(3x)/3x or ÷x².",
+                placeholder = "3x, x^2, sqrt(x)+1, sin(x)",
+                opts = opts,
+                accent = OledColors.Teal,
+                onSubmit = { sc, expr ->
+                    activeSheet = LabSheetKind.None
+                    onApplyAction("mul_div", sc, "mul_div", JSONObject().put("expr", expr).toString())
+                },
+                onDismiss = { activeSheet = LabSheetKind.None }
+            )
+        }
+        LabSheetKind.NodeInput -> {
+            val node = selectedNode
+            if (node == null) {
+                activeSheet = LabSheetKind.None
+            } else {
+                val (rLabel, rColor) = nodeActionLabel(pendingNodeRule)
+                val hint = when (pendingNodeRule) {
+                    "mul_div" -> "3x, x^2, cos(x), sqrt(x)+1"
+                    "add_sub" -> "1, x, sin(x), e^x"
+                    "custom_factor" -> "x-2, x^2, 3^n, sin(x)"
+                    else -> "Replacement expression..."
                 }
+                val desc = when (pendingNodeRule) {
+                    "mul_div" -> "Multiplies & divides ONLY '${node.label}' by E without collapsing."
+                    "add_sub" -> "Adds & subtracts E ONLY inside '${node.label}'."
+                    "custom_factor" -> "Pulls factor E out of '${node.label}'."
+                    else -> "Replaces ONLY '${node.label}' — live oracle checks equivalence!"
+                }
+                SimpleExprInputSheet(
+                    title = "$rLabel on ${node.label}",
+                    subtitle = desc,
+                    placeholder = hint,
+                    accent = rColor,
+                    onSubmit = { arg ->
+                        activeSheet = LabSheetKind.None
+                        sendNodeAction(node, pendingNodeRule, arg)
+                    },
+                    onDismiss = { activeSheet = LabSheetKind.None }
+                )
             }
         }
         LabSheetKind.Identity -> {
@@ -790,9 +1051,10 @@ private fun PivotOptionSheet(
     onDismiss: () -> Unit
 ) {
     var selectedScope by remember(opts) { mutableStateOf(if (opts.hasFraction) "num" else "whole") }
+    var customPivot by remember { mutableStateOf("") }
     SimpleOptionSheet(
         title = "Add & Subtract a Pivot (+c − c)",
-        subtitle = "Inserts zero in disguise so you can separate mixed roots or terms.",
+        subtitle = "Inserts zero in disguise so you can separate mixed roots, cos(ax)−cos(bx), or terms.",
         onDismiss = onDismiss
     ) {
         if (opts.hasFraction) {
@@ -812,9 +1074,306 @@ private fun PivotOptionSheet(
                 }
             }
         }
+        // Custom ±E input
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(13.dp),
+            color = OledColors.SurfaceElevated,
+            border = BorderStroke(1.dp, OledColors.Amber.copy(alpha = 0.5f))
+        ) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Or type any custom pivot E (+E − E):", style = MaterialTheme.typography.labelSmall, color = OledColors.Amber, fontWeight = FontWeight.Bold)
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = customPivot,
+                        onValueChange = { customPivot = it },
+                        placeholder = { Text("1, x, sin(x), sqrt(x)", fontSize = 12.sp) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = OledColors.Amber,
+                            unfocusedBorderColor = OledColors.BorderStrong,
+                            focusedTextColor = OledColors.TextPrimary,
+                            unfocusedTextColor = OledColors.TextPrimary
+                        )
+                    )
+                    Button(
+                        onClick = {
+                            val t = customPivot.trim()
+                            if (t.isNotEmpty()) {
+                                val p = JSONObject().put("expr", t).toString()
+                                onApply(selectedScope, SandboxOption("custom_add_sub", t, selectedScope, rawJson = p))
+                            }
+                        },
+                        enabled = customPivot.trim().isNotEmpty(),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = OledColors.Amber, contentColor = Color.Black),
+                        modifier = Modifier.height(50.dp)
+                    ) { Text("Apply", fontWeight = FontWeight.ExtraBold) }
+                }
+            }
+        }
         opts.pivotOptions.forEach { opt ->
             SheetChoiceRow(label = opt.label, selected = false, accent = OledColors.Amber) {
                 onApply(selectedScope, opt)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubstOptionSheet(
+    opts: SandboxOptions,
+    onPickPreset: (SandboxOption) -> Unit,
+    onPickCustom: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var customT by remember { mutableStateOf("") }
+    SimpleOptionSheet(
+        title = "Choose Change of Variable (t = ...)",
+        subtitle = "Tap a preset or type your own substitution (SymPy inverts & shifts target!).",
+        onDismiss = onDismiss
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(13.dp),
+            color = OledColors.SurfaceElevated,
+            border = BorderStroke(1.dp, Color(0xFFFB923C).copy(alpha = 0.5f))
+        ) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Custom substitution t = ...", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFB923C), fontWeight = FontWeight.Bold)
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = customT,
+                        onValueChange = { customT = it },
+                        placeholder = { Text("x - pi/4, 2x, 1/x", fontSize = 12.sp) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color(0xFFFB923C),
+                            unfocusedBorderColor = OledColors.BorderStrong,
+                            focusedTextColor = OledColors.TextPrimary,
+                            unfocusedTextColor = OledColors.TextPrimary
+                        )
+                    )
+                    Button(
+                        onClick = { val t = customT.trim(); if (t.isNotEmpty()) onPickCustom(t) },
+                        enabled = customT.trim().isNotEmpty(),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFB923C), contentColor = Color.Black),
+                        modifier = Modifier.height(50.dp)
+                    ) { Text("Apply", fontWeight = FontWeight.ExtraBold) }
+                }
+            }
+        }
+        opts.substOptions.forEach { opt ->
+            SheetChoiceRow(label = opt.label, selected = false, accent = Color(0xFFFB923C)) {
+                onPickPreset(opt)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AtomicExprSheet(
+    title: String,
+    subtitle: String,
+    placeholder: String,
+    opts: SandboxOptions,
+    accent: Color,
+    onSubmit: (scope: String, expr: String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var selectedScope by remember(opts) { mutableStateOf("whole") }
+    var exprText by remember { mutableStateOf("") }
+    SimpleOptionSheet(title = title, subtitle = subtitle, onDismiss = onDismiss) {
+        if (opts.hasFraction) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                opts.scopes.forEach { sc ->
+                    val sel = selectedScope == sc.id
+                    Surface(
+                        modifier = Modifier.weight(1f).height(38.dp).clickable { selectedScope = sc.id },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (sel) accent.copy(alpha = 0.2f) else OledColors.SurfaceElevated,
+                        border = BorderStroke(1.dp, if (sel) accent else OledColors.Border)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(sc.label.substringBefore(" "), fontSize = 11.5.sp, color = if (sel) accent else OledColors.TextSecondary)
+                        }
+                    }
+                }
+            }
+        }
+        QuickMathChips { tok -> exprText += tok }
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = exprText,
+                onValueChange = { exprText = it },
+                placeholder = { Text(placeholder, fontSize = 12.sp) },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = accent,
+                    unfocusedBorderColor = OledColors.BorderStrong,
+                    focusedTextColor = OledColors.TextPrimary,
+                    unfocusedTextColor = OledColors.TextPrimary
+                )
+            )
+            Button(
+                onClick = { val t = exprText.trim(); if (t.isNotEmpty()) onSubmit(selectedScope, t) },
+                enabled = exprText.trim().isNotEmpty(),
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.Black),
+                modifier = Modifier.height(50.dp)
+            ) { Text("Apply", fontWeight = FontWeight.ExtraBold) }
+        }
+    }
+}
+
+@Composable
+private fun SimpleExprInputSheet(
+    title: String,
+    subtitle: String,
+    placeholder: String,
+    accent: Color,
+    onSubmit: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var exprText by remember { mutableStateOf("") }
+    SimpleOptionSheet(title = title, subtitle = subtitle, onDismiss = onDismiss) {
+        QuickMathChips { tok -> exprText += tok }
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = exprText,
+                onValueChange = { exprText = it },
+                placeholder = { Text(placeholder, fontSize = 12.sp) },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = accent,
+                    unfocusedBorderColor = OledColors.BorderStrong,
+                    focusedTextColor = OledColors.TextPrimary,
+                    unfocusedTextColor = OledColors.TextPrimary
+                )
+            )
+            Button(
+                onClick = { val t = exprText.trim(); if (t.isNotEmpty()) onSubmit(t) },
+                enabled = exprText.trim().isNotEmpty(),
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.Black),
+                modifier = Modifier.height(50.dp)
+            ) { Text("Apply", fontWeight = FontWeight.ExtraBold) }
+        }
+    }
+}
+
+@Composable
+private fun CustomLimitSheet(
+    onSubmit: (expr: String, point: String, side: String, varName: String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var exprText by remember { mutableStateOf("") }
+    var pointText by remember { mutableStateOf("0") }
+    var side by remember { mutableStateOf("both") }
+    var varName by remember { mutableStateOf("x") }
+    SimpleOptionSheet(
+        title = "Enter Any Custom Limit",
+        subtitle = "Type any homework or National Exam limit (supports 'expr @ point' too!).",
+        onDismiss = onDismiss
+    ) {
+        QuickMathChips { tok -> exprText += tok }
+        OutlinedTextField(
+            value = exprText,
+            onValueChange = { exprText = it },
+            label = { Text("Expression f(x) or u_n", fontSize = 12.sp) },
+            placeholder = { Text("(sin(3x)-tan(x))/x^3", fontSize = 12.sp) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = OledColors.Teal,
+                unfocusedBorderColor = OledColors.BorderStrong,
+                focusedTextColor = OledColors.TextPrimary,
+                unfocusedTextColor = OledColors.TextPrimary
+            )
+        )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = pointText,
+                onValueChange = { pointText = it },
+                label = { Text("Target", fontSize = 12.sp) },
+                placeholder = { Text("0, 1, pi, +oo, -oo", fontSize = 12.sp) },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = OledColors.Primary,
+                    unfocusedBorderColor = OledColors.BorderStrong,
+                    focusedTextColor = OledColors.TextPrimary,
+                    unfocusedTextColor = OledColors.TextPrimary
+                )
+            )
+            listOf("x", "n").forEach { v ->
+                val sel = varName == v
+                Surface(
+                    modifier = Modifier.size(44.dp).clickable {
+                        varName = v
+                        if (v == "n") pointText = "+oo"
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (sel) OledColors.Teal.copy(alpha = 0.22f) else OledColors.SurfaceElevated,
+                    border = BorderStroke(1.dp, if (sel) OledColors.Teal else OledColors.Border)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(v, fontWeight = FontWeight.ExtraBold, color = if (sel) OledColors.Teal else OledColors.TextSecondary)
+                    }
+                }
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("0", "0+", "0-", "1", "pi", "pi/2", "pi/4", "+oo", "-oo").forEach { pt ->
+                Surface(
+                    modifier = Modifier.clickable {
+                        pointText = pt
+                        side = when {
+                            pt.endsWith("+") && pt != "+oo" -> "right"
+                            pt.endsWith("-") && pt != "-oo" -> "left"
+                            else -> "both"
+                        }
+                    },
+                    shape = RoundedCornerShape(8.dp),
+                    color = OledColors.SurfaceElevated,
+                    border = BorderStroke(1.dp, OledColors.BorderStrong)
+                ) {
+                    Text(pt, fontSize = 11.sp, color = OledColors.TextPrimary, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+                }
+            }
+        }
+        Button(
+            onClick = { val e = exprText.trim(); if (e.isNotEmpty()) onSubmit(e, pointText.trim().ifEmpty { "0" }, side, varName) },
+            enabled = exprText.trim().isNotEmpty(),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = OledColors.Teal, contentColor = Color.Black),
+            modifier = Modifier.fillMaxWidth().height(48.dp)
+        ) {
+            Text("Open in Interactive Lab", fontWeight = FontWeight.ExtraBold)
+        }
+    }
+}
+
+@Composable
+private fun QuickMathChips(onInsert: (String) -> Unit) {
+    val tokens = listOf("x", "n", "^", "(", ")", "/", "sqrt(", "sqrt[3](", "sin(", "cos(", "tan(", "ln(", "e^(", "pi", "+oo", "-oo")
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        tokens.forEach { tok ->
+            Surface(
+                modifier = Modifier.clickable { onInsert(tok) },
+                shape = RoundedCornerShape(8.dp),
+                color = OledColors.Background,
+                border = BorderStroke(1.dp, OledColors.BorderStrong)
+            ) {
+                Text(tok, fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = Color(0xFF93C5FD), modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
             }
         }
     }

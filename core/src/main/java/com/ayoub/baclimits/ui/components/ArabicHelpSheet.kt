@@ -378,6 +378,35 @@ object ArabicHelpCatalog {
             trapNote = "حتى لو بقيت الصيغة غير محددة، يعرض الجواب للمقارنة ثم يمكنك العودة بـ Undo.",
             accentHex = "#4ADE80"
         ),
+        "lab_mul_div" to ArabicButtonHelp(
+            id = "lab_mul_div",
+            englishTitle = "× / ÷ E",
+            arabicTitle = "الضرب والقسمة في أي تعبير",
+            whenToUse = "لإظهار نفس المقدار فوق وتحت دون أن يختزله SymPy تلقائياً: ممتاز لإظهار \$3x \\cdot \\frac{\\sin(3x)}{3x}\$ أو القسمة على \$x\$ و\$x^2\$ و\$x^3\$ أو ضرب أي مرافق تكتبه بنفسك.",
+            example = "ضرب وقسمة البسط في \$3x\$ لإظهار نهاية اعتيادية:",
+            exampleLatex = "\\frac{\\sin(3x)}{x}\\xrightarrow{\\times/\\div\\;3x}3x\\cdot\\frac{\\sin(3x)}{3x}\\cdot\\frac{1}{x}",
+            trapNote = "لا تكتب \$0\$ لأنه غير معرّف؛ ويمكنك دائماً التراجع بـ Undo.",
+            accentHex = "#2DD4BF"
+        ),
+        "lab_custom_limit" to ArabicButtonHelp(
+            id = "lab_custom_limit",
+            englishTitle = "Custom Limit",
+            arabicTitle = "إدخال أي نهاية من عندك",
+            whenToUse = "للعب داخل Lab بأي تمرين من الفرض أو الوطني! اكتب التعبير ونقطة الأيلولة (أو اختصار مثل \$(sin(3x)-tan(x))/x^3 @ 0\$) واستعمل أزرار الرموز السريعة فوق الحقل.",
+            example = "مثال سريع للصيغ المدعومة:",
+            exampleLatex = "\\frac{\\sin(3x)-\\tan x}{x^3}\\;(x\\to 0),\\qquad \\sqrt{x^2+x}-x\\;(x\\to+\\infty)",
+            trapNote = "تستطيع أيضاً التبديل بين \$x\$ و\$n\$، وبين يمين \$+\$ ويسار \$-\$ ونهاية ثنائية.",
+            accentHex = "#38BDF8"
+        ),
+        "lab_node_touch" to ArabicButtonHelp(
+            id = "lab_node_touch",
+            englishTitle = "Tap Inside Formula",
+            arabicTitle = "اللمس المباشر داخل المعادلة",
+            whenToUse = "المس أي جزء داخل النهاية (مثلاً \$\\tan x\$ أو \$\\sin(3x)\$ أو \$\\sqrt{x^2}\$ أو \$\\ln(\\dots)\$) ليضيء بالأزرق وتظهر لك أزرار خاصة به وحده دون المساس بباقي الصيغة!",
+            example = "اضغط \$\\uparrow\\text{Parent}\$ لتوسيع التحديد خطوة للأعلى (من \$3x\$ إلى \$\\sin(3x)\$ ثم البسط ثم الكسر كامل).",
+            trapNote = "عندما تلمس نهاية اعتيادية مثل \$\\frac{\\sin u}{u}\$ وتختار زر تعويضها، يتحقق التطبيق أولاً أن \$u\\to 0\$ وإلا نبهك بالفخ!",
+            accentHex = "#2DD4BF"
+        ),
 
         // ==================== LAB TIME-TRAVEL BUTTONS ====================
         "lab_undo" to ArabicButtonHelp("lab_undo", "Undo", "تراجع خطوة للوراء", "يعود خطوة واحدة للخلف مع استعادة حالة جميع الأزرار لتجربة أداة أو مسار مختلف بحرية.", "مفيد لمقارنة Conjugate² مع Factor أو تصحيح تجربة خاطئة.", accentHex = "#3B82F6"),

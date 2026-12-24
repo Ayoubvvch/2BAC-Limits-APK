@@ -76,6 +76,13 @@ interface OfflineLimitsEngine {
         explicitSeed: String? = null
     ): SandboxSessionResult
 
+    fun createCustomSandbox(
+        exprRaw: String,
+        pointRaw: String = "0",
+        sideRaw: String = "both",
+        varName: String = "x"
+    ): SandboxSessionResult
+
     fun applySandboxAction(
         stateJson: String,
         action: String,

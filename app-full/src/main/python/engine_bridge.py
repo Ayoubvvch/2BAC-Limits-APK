@@ -30,6 +30,7 @@ from engine.mental_chain import build_highlighted_latex, build_mental_chain
 from engine.readiness import evaluate_readiness
 from engine.sandbox import (
     apply_sandbox_action,
+    create_custom_sandbox_session,
     create_sandbox_session,
     get_sandbox_options,
 )
@@ -432,6 +433,34 @@ def create_sandbox_json(
             technique=technique or "poly_factor",
             difficulty=int(difficulty or 1),
             explicit_seed=explicit_seed,
+        )
+        opts = get_sandbox_options(sess["state"])
+        return json.dumps({
+            "status": "ok",
+            "session": sess,
+            "options": opts,
+        })
+    except Exception as exc:
+        return json.dumps({
+            "status": "error",
+            "error": str(exc),
+            "traceback": traceback.format_exc(),
+        })
+
+
+def create_custom_sandbox_json(
+    expr_raw: str,
+    point_raw: str = "0",
+    side_raw: str = "both",
+    var_name: str = "x",
+) -> str:
+    """Create a fresh Open Lab Sandbox session from ANY user-typed limit."""
+    try:
+        sess = create_custom_sandbox_session(
+            expr_raw=expr_raw or "",
+            point_raw=point_raw or "0",
+            side_raw=side_raw or "both",
+            var_name=var_name or "x",
         )
         opts = get_sandbox_options(sess["state"])
         return json.dumps({

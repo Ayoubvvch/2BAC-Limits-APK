@@ -208,6 +208,9 @@ private fun BacLimitsRootApp(viewModel: BacLimitsViewModel) {
                                     onSelectDifficulty = { viewModel.selectLabDifficulty(it) },
                                     onNewRandom = { viewModel.loadLabSession(seed = null) },
                                     onOpenSeedDialog = { viewModel.setShowLabSeedDialog(true) },
+                                    onLoadCustomLimit = { expr, pt, side, v ->
+                                        viewModel.loadCustomLabLimit(expr, pt, side, v)
+                                    },
                                     onApplyAction = { action, scope, optionId, payload ->
                                         viewModel.applyLabAction(action, scope, optionId, payload)
                                     },

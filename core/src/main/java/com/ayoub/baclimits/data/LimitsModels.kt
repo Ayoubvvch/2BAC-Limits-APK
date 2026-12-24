@@ -324,6 +324,17 @@ data class SubmitStrategyResult(
 
 // ==================== INTERACTIVE CAS SANDBOX ('LAB') MODELS ====================
 
+data class SandboxAstNode(
+    val id: String,
+    val parent: String?,
+    val path: List<Int>?,
+    val scope: String,
+    val label: String,
+    val latex: String,
+    val kind: String,
+    val actions: List<String>
+)
+
 data class SandboxState(
     val exprSrepr: String,
     val varName: String,
@@ -338,7 +349,12 @@ data class SandboxState(
     val formBadge: String,
     val formStatus: String, // "indet" | "resolved" | "needs_sign" | "info"
     val formSummary: String,
-    val rawJson: String
+    val rawJson: String,
+    val interactiveLatex: String = "",
+    val astNodes: List<SandboxAstNode> = emptyList(),
+    val equivStatus: String = "ok", // "ok" | "bad" | "info"
+    val equivBadge: String = "",
+    val equivNote: String = ""
 )
 
 data class SandboxOption(
@@ -708,6 +724,34 @@ object LimitsJsonParser {
         return out
     }
 
+    fun parseSandboxAstNodes(arr: JSONArray?): List<SandboxAstNode> {
+        if (arr == null) return emptyList()
+        val out = mutableListOf<SandboxAstNode>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val pathArr = if (o.isNull("path")) null else o.optJSONArray("path")
+            val pathList = if (pathArr != null) {
+                val tmp = mutableListOf<Int>()
+                for (j in 0 until pathArr.length()) tmp.add(pathArr.optInt(j))
+                tmp
+            } else null
+            val parentVal = o.optCleanString("parent").takeIf { it.isNotBlank() }
+            out.add(
+                SandboxAstNode(
+                    id = o.optCleanString("id"),
+                    parent = parentVal,
+                    path = pathList,
+                    scope = o.optCleanString("scope", "node"),
+                    label = o.optCleanString("label"),
+                    latex = o.optCleanString("latex"),
+                    kind = o.optCleanString("kind"),
+                    actions = parseStringList(o.optJSONArray("actions"))
+                )
+            )
+        }
+        return out
+    }
+
     fun parseSandboxState(obj: JSONObject): SandboxState {
         return SandboxState(
             exprSrepr = obj.optCleanString("expr_srepr"),
@@ -723,7 +767,12 @@ object LimitsJsonParser {
             formBadge = obj.optCleanString("form_badge"),
             formStatus = obj.optCleanString("form_status", "info"),
             formSummary = obj.optCleanString("form_summary"),
-            rawJson = obj.toString()
+            rawJson = obj.toString(),
+            interactiveLatex = obj.optCleanString("interactive_latex"),
+            astNodes = parseSandboxAstNodes(obj.optJSONArray("ast_nodes")),
+            equivStatus = obj.optCleanString("equiv_status", "info"),
+            equivBadge = obj.optCleanString("equiv_badge"),
+            equivNote = obj.optCleanString("equiv_note")
         )
     }
 

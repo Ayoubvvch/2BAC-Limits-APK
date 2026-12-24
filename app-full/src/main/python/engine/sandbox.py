@@ -690,6 +690,460 @@ def _plain_val(val: sp.Expr) -> str:
     return str(sp.simplify(val)).replace("oo", "∞")
 
 
+def parse_user_expr(raw: str, var_name: str = "x") -> sp.Expr:
+    """Parse plain algebra OR LaTeX typed by a student (e.g. x-2, 3x, xe^x, sqrt[3](x), sin(3x), 2^(2n))."""
+    s = (raw or "").strip()
+    if not s:
+        raise ValueError("Expression is empty")
+    low = s.lower()
+    for banned in ("__", "import", "eval", "exec", "open", "lambda", ";", ":"):
+        if banned in low:
+            raise ValueError("Unsupported token")
+    s = (
+        s.replace("−", "-")
+        .replace("–", "-")
+        .replace("×", "*")
+        .replace("·", "*")
+        .replace("π", "pi")
+        .replace("∞", "oo")
+        .replace("√(", "sqrt(")
+    )
+    if "\\" in s:
+        return _eval_clean(parse_expr_latex(s, var_name=var_name))
+    # Convert sqrt[k](u) and cbrt(u) cleanly
+    while True:
+        m = re.search(r"sqrt\[(\d+)\]\(", s)
+        if not m:
+            break
+        deg = m.group(1)
+        p_open = m.end() - 1
+        p_close = _find_matching_paren(s, p_open)
+        if p_close == -1:
+            raise ValueError("Unclosed parenthesis in sqrt[n](...)")
+        inner = s[p_open + 1 : p_close]
+        s = f"{s[:m.start()]}(({inner})**(1/({deg}))){s[p_close + 1:]}"
+    while True:
+        m = re.search(r"\bcbrt\(", s)
+        if not m:
+            break
+        p_open = m.end() - 1
+        p_close = _find_matching_paren(s, p_open)
+        if p_close == -1:
+            raise ValueError("Unclosed parenthesis in cbrt(...)")
+        inner = s[p_open + 1 : p_close]
+        s = f"{s[:m.start()]}(({inner})**(1/3)){s[p_close + 1:]}"
+    # Handle |...| simple vertical bars
+    if s.count("|") == 2:
+        p1 = s.find("|")
+        p2 = s.find("|", p1 + 1)
+        s = f"{s[:p1]}Abs({s[p1+1:p2]}){s[p2+1:]}"
+    py = s.replace(" ", "").replace("^", "**")
+    py = re.sub(r"(\d)(?=[A-Za-z(])", r"\1*", py)
+    py = re.sub(r"\)(?=[A-Za-z0-9(])", r")*", py)
+    py = re.sub(r"(?<![A-Za-z])([xnt])(?=(?:sqrt|sin|cos|tan|ln|log|exp|Abs)\(|e(?:\*\*|(?![A-Za-z_]))|pi|\()", r"\1*", py)
+    py = re.sub(r"\bln\(", "log(", py)
+    py = re.sub(r"\babs\(", "Abs(", py)
+    py = re.sub(r"(?<![A-Za-z_])e(?=\*\*)", "E", py)
+    py = re.sub(r"(?<![A-Za-z_])e(?![A-Za-z_])", "E", py)
+    # Restore safe names if regex touched nothing weird
+    var = _VAR_MAP.get(var_name, X)
+    locals_dict: dict[str, Any] = {
+        "x": X, "n": N, "t": T,
+        "E": sp.E, "pi": sp.pi, "oo": sp.oo,
+        "sqrt": sp.sqrt, "sin": sp.sin, "cos": sp.cos,
+        "tan": sp.tan, "log": sp.log, "exp": sp.exp, "Abs": sp.Abs,
+    }
+    locals_dict[var_name] = var
+    res = sp.sympify(py, locals=locals_dict)
+    if res == sp.nan or res is None:
+        raise ValueError("Expression evaluated to undefined")
+    return _eval_clean(res)
+
+
+def _node_at_path(expr: sp.Expr, path: tuple[int, ...] | list[int]) -> sp.Expr:
+    cur = expr
+    for idx in path:
+        cur = cur.args[idx]
+    return cur
+
+
+def _replace_at_path(expr: sp.Expr, path: tuple[int, ...] | list[int], new_sub: sp.Expr) -> sp.Expr:
+    if not path:
+        return new_sub
+    idx = path[0]
+    new_args = list(expr.args)
+    new_args[idx] = _replace_at_path(new_args[idx], path[1:], new_sub)
+    if isinstance(expr, (sp.Add, sp.Mul, sp.Pow)):
+        return expr.func(*new_args, evaluate=False)
+    return expr.func(*new_args)
+
+
+def _detect_std_lim_info(node: sp.Expr) -> tuple[str, sp.Expr, sp.Expr] | None:
+    """Detect sin(u)/u, tan(u)/u, (1-cos(u))/u^2, (e^u-1)/u, ln(1+u)/u on a single node."""
+    ev = _eval_clean(node)
+    top, bot = sp.fraction(ev)
+    if bot == 1:
+        return None
+    top, bot = sp.simplify(top), sp.simplify(bot)
+    # sin(u)/u or tan(u)/u
+    if isinstance(top, sp.sin) and sp.simplify(top.args[0] - bot) == 0:
+        return ("sin(u)/u → 1", top.args[0], sp.Integer(1))
+    if isinstance(top, sp.tan) and sp.simplify(top.args[0] - bot) == 0:
+        return ("tan(u)/u → 1", top.args[0], sp.Integer(1))
+    # u/sin(u) or u/tan(u)
+    if isinstance(bot, sp.sin) and sp.simplify(bot.args[0] - top) == 0:
+        return ("u/sin(u) → 1", bot.args[0], sp.Integer(1))
+    if isinstance(bot, sp.tan) and sp.simplify(bot.args[0] - top) == 0:
+        return ("u/tan(u) → 1", bot.args[0], sp.Integer(1))
+    # (1 - cos(u)) / u^2
+    if isinstance(bot, sp.Pow) and bot.exp == 2:
+        u = bot.base
+        try:
+            if sp.simplify(top - (1 - sp.cos(u))) == 0:
+                return ("(1−cos u)/u² → 1/2", u, sp.Rational(1, 2))
+            if sp.simplify(top - (sp.cos(u) - 1)) == 0:
+                return ("(cos u−1)/u² → −1/2", u, sp.Rational(-1, 2))
+        except Exception:
+            pass
+    # (e^u - 1) / u
+    if isinstance(top, sp.Add) and len(top.args) == 2:
+        try:
+            if top.has(sp.exp) and sp.simplify(top - (sp.exp(bot) - 1)) == 0:
+                return ("(eᵘ−1)/u → 1", bot, sp.Integer(1))
+            if top.has(sp.log) and sp.simplify(top - sp.log(1 + bot)) == 0:
+                return ("ln(1+u)/u → 1", bot, sp.Integer(1))
+        except Exception:
+            pass
+    if isinstance(top, sp.log) and len(top.args) == 1:
+        try:
+            if sp.simplify(top.args[0] - (1 + bot)) == 0:
+                return ("ln(1+u)/u → 1", bot, sp.Integer(1))
+        except Exception:
+            pass
+    return None
+
+
+def _is_one_minus_cos(node: sp.Expr) -> sp.Expr | None:
+    if isinstance(node, sp.Add) and len(node.args) == 2:
+        if sp.Integer(1) in node.args:
+            other = [a for a in node.args if a != sp.Integer(1)][0]
+            if isinstance(other, sp.Mul) and sp.Integer(-1) in other.args:
+                c_part = [a for a in other.args if a != sp.Integer(-1)]
+                if len(c_part) == 1 and isinstance(c_part[0], sp.cos):
+                    return c_part[0].args[0]
+    return None
+
+
+def _is_one_plus_cos(node: sp.Expr) -> sp.Expr | None:
+    if isinstance(node, sp.Add) and len(node.args) == 2:
+        if sp.Integer(1) in node.args:
+            other = [a for a in node.args if a != sp.Integer(1)][0]
+            if isinstance(other, sp.cos):
+                return other.args[0]
+    return None
+
+
+def _node_actions(node: sp.Expr, var: sp.Symbol, pt_kind: str, is_frac: bool, has_neg_den: bool = False) -> list[str]:
+    acts: list[str] = []
+    if _detect_std_lim_info(node) is not None:
+        acts.append("std_lim_node")
+    if isinstance(node, sp.tan):
+        acts.extend(["tan_sin_cos", "trig_simp_node"])
+    if isinstance(node, (sp.sin, sp.cos, sp.tan)):
+        arg = node.args[0]
+        if isinstance(arg, sp.Add) or (isinstance(arg, sp.Mul) and any(a.is_Integer and abs(int(a)) >= 2 for a in arg.args)):
+            acts.append("expand_trig")
+    if _is_one_minus_cos(node) is not None:
+        acts.append("one_minus_cos")
+    if _is_one_plus_cos(node) is not None:
+        acts.append("one_plus_cos")
+    if isinstance(node, sp.Pow) and node.exp == 2 and isinstance(node.base, sp.sin):
+        acts.append("pythag_sin2")
+    if isinstance(node, sp.Pow) and node.exp == 2 and isinstance(node.base, sp.cos):
+        acts.append("pythag_cos2")
+    if isinstance(node, sp.Abs) or (isinstance(node, sp.Pow) and node.exp == sp.Rational(1, 2) and isinstance(node.base, sp.Pow) and node.base.exp == 2):
+        acts.extend(["abs_neg", "abs_pos"])
+    if isinstance(node, sp.log):
+        acts.extend(["ln_expand", "ln_combine"])
+    if isinstance(node, sp.exp):
+        acts.extend(["exp_expand", "exp_combine"])
+    if isinstance(node, sp.Pow) and (node.exp.has(N) or (isinstance(node.base, sp.Pow))):
+        acts.append("pow_simp")
+    if isinstance(node, sp.Add) and len(node.args) == 2:
+        has_sq = any(isinstance(p.exp, sp.Rational) and p.exp.q == 2 for p in node.atoms(sp.Pow))
+        has_nr = any(isinstance(p.exp, sp.Rational) and p.exp.q >= 3 for p in node.atoms(sp.Pow))
+        if has_sq:
+            acts.append("conj_2_node")
+        if has_nr:
+            acts.append("conj_n_node")
+    if is_frac or has_neg_den:
+        acts.extend(["cancel_node", "split_frac"])
+    if isinstance(node, sp.Add):
+        acts.extend(["factor_node", "expand_node", "common_denom_node", "trig_simp_node"] if node.has(sp.sin, sp.cos, sp.tan) else ["factor_node", "expand_node", "common_denom_node"])
+    elif isinstance(node, sp.Mul):
+        acts.extend(["expand_node", "cancel_node"])
+    # Universal atomic open-sandbox moves on ANY touched node (deduplicated preserving order)
+    for u in ("mul_div", "add_sub", "custom_factor", "replace"):
+        acts.append(u)
+    seen_a: set[str] = set()
+    return [a for a in acts if not (a in seen_a or seen_a.add(a))]
+
+
+def _build_interactive_latex(
+    expr: sp.Expr,
+    var: sp.Symbol,
+    var_name: str,
+    pt_kind: str,
+    pt_sym: str,
+    side: str,
+) -> tuple[str, list[dict[str, Any]]]:
+    """Emit KaTeX LaTeX wrapped in \\htmlId{nK}{\\htmlClass{tap-node}{...}} + AST node table."""
+    nodes: list[dict[str, Any]] = []
+    max_nodes = 44
+
+    def _reg(
+        node: sp.Expr,
+        parent_id: str | None,
+        path: tuple[int, ...] | None,
+        scope: str,
+        is_frac: bool,
+        tex_inner: str,
+        label_override: str | None = None,
+    ) -> str:
+        if len(nodes) >= max_nodes:
+            return tex_inner
+        nid = f"n{len(nodes)}"
+        kind = type(node).__name__.lower()
+        lbl = label_override or _plain_tex_short(node)
+        nodes.append({
+            "id": nid,
+            "parent": parent_id,
+            "path": list(path) if path is not None else None,
+            "scope": scope,
+            "label": lbl,
+            "latex": _sympy_to_latex(node),
+            "kind": kind,
+            "actions": _node_actions(node, var, pt_kind, is_frac, has_neg_den=is_frac),
+        })
+        return rf"\htmlId{{{nid}}}{{\htmlClass{{tap-node}}{{{tex_inner}}}}}"
+
+    def _is_neg_pow(a: sp.Expr) -> bool:
+        return isinstance(a, sp.Pow) and isinstance(a.exp, (sp.Integer, sp.Rational)) and a.exp < 0
+
+    def _emit_mul_factors(items: list[tuple[sp.Expr, tuple[int, ...]]], parent_id: str | None) -> str:
+        parts: list[str] = []
+        for idx, (f_node, f_path) in enumerate(items):
+            wrap_paren = isinstance(f_node, sp.Add) and len(items) > 1
+            raw_t = _emit(f_node, f_path, parent_id, in_mul=True)
+            if wrap_paren:
+                raw_t = rf"\left({raw_t}\right)"
+            if idx == 0:
+                parts.append(raw_t)
+            else:
+                prev = items[idx - 1][0]
+                if f_node.is_Number or (prev.is_Number and f_node.is_Pow and f_node.base.is_Number):
+                    parts.append(r" \cdot " + raw_t)
+                else:
+                    parts.append(" " + raw_t)
+        return "".join(parts)
+
+    def _emit(node: sp.Expr, path: tuple[int, ...], parent_id: str | None, in_mul: bool = False) -> str:
+        if len(nodes) >= max_nodes:
+            return _sympy_to_latex(node)
+
+        # Peek node id for children without double-registering
+        my_id = f"n{len(nodes)}"
+        nodes.append({})  # placeholder slot
+        slot_idx = len(nodes) - 1
+
+        is_frac = False
+        inner = ""
+
+        if isinstance(node, sp.Mul):
+            num_items: list[tuple[sp.Expr, tuple[int, ...]]] = []
+            den_items: list[tuple[sp.Expr, tuple[int, ...]]] = []
+            neg_sign = False
+            for i, a in enumerate(node.args):
+                ap = path + (i,)
+                if a == sp.Integer(-1):
+                    neg_sign = not neg_sign
+                elif _is_neg_pow(a):
+                    if a.exp == -1:
+                        den_items.append((a.base, ap + (0,)))
+                    else:
+                        den_items.append((sp.Pow(a.base, -a.exp, evaluate=False), ap))
+                else:
+                    num_items.append((a, ap))
+            if den_items:
+                is_frac = True
+                if not num_items:
+                    num_tex = "1"
+                elif len(num_items) == 1:
+                    num_tex = _emit(num_items[0][0], num_items[0][1], my_id, in_mul=False)
+                else:
+                    num_tex = _emit_mul_factors(num_items, my_id)
+                if len(den_items) == 1:
+                    den_tex = _emit(den_items[0][0], den_items[0][1], my_id, in_mul=False)
+                else:
+                    den_tex = _emit_mul_factors(den_items, my_id)
+                inner = rf"-\frac{{{num_tex}}}{{{den_tex}}}" if neg_sign else rf"\frac{{{num_tex}}}{{{den_tex}}}"
+            else:
+                body = _emit_mul_factors(num_items, my_id) if num_items else "1"
+                inner = f"-{body}" if neg_sign else body
+        elif isinstance(node, sp.Add):
+            t_parts: list[str] = []
+            for i, term in enumerate(node.args):
+                tp = path + (i,)
+                is_neg_term = False
+                disp_term = term
+                disp_path = tp
+                if isinstance(term, sp.Mul) and sp.Integer(-1) in term.args and len(term.args) == 2:
+                    neg_i = 0 if term.args[0] == sp.Integer(-1) else 1
+                    other_i = 1 - neg_i
+                    is_neg_term = True
+                    disp_term = term.args[other_i]
+                    disp_path = tp + (other_i,)
+                elif term.is_Number and term < 0:
+                    is_neg_term = True
+                    disp_term = -term
+                    t_tex = _reg(term, my_id, tp, "node", False, _sympy_to_latex(disp_term))
+                    t_parts.append(f"-{t_tex}" if i == 0 else f" - {t_tex}")
+                    continue
+                t_tex = _emit(disp_term, disp_path, my_id, in_mul=False) if is_neg_term else _emit(term, tp, my_id, in_mul=False)
+                if i == 0:
+                    t_parts.append(f"-{t_tex}" if is_neg_term else t_tex)
+                else:
+                    if is_neg_term:
+                        t_parts.append(f" - {t_tex}")
+                    else:
+                        t_parts.append(f" + {t_tex}")
+            inner = "".join(t_parts)
+        elif isinstance(node, sp.Pow):
+            base, exp = node.base, node.exp
+            if exp == sp.Rational(1, 2):
+                b_tex = _emit(base, path + (0,), my_id, in_mul=False)
+                inner = rf"\sqrt{{{b_tex}}}"
+            elif isinstance(exp, sp.Rational) and exp.p == 1 and exp.q >= 3:
+                b_tex = _emit(base, path + (0,), my_id, in_mul=False)
+                inner = rf"\sqrt[{exp.q}]{{{b_tex}}}"
+            elif exp == -1:
+                is_frac = True
+                b_tex = _emit(base, path + (0,), my_id, in_mul=False)
+                inner = rf"\frac{{1}}{{{b_tex}}}"
+            elif base == sp.E:
+                e_tex = _emit(exp, path + (1,), my_id, in_mul=False)
+                inner = rf"e^{{{e_tex}}}"
+            else:
+                b_tex = _emit(base, path + (0,), my_id, in_mul=False)
+                if isinstance(base, (sp.Add, sp.Mul)):
+                    b_tex = rf"\left({b_tex}\right)"
+                e_tex = _sympy_to_latex(exp)
+                inner = rf"{{{b_tex}}}^{{{e_tex}}}"
+        elif isinstance(node, sp.sin):
+            a_tex = _emit(node.args[0], path + (0,), my_id, in_mul=False)
+            inner = rf"\sin\left({a_tex}\right)"
+        elif isinstance(node, sp.cos):
+            a_tex = _emit(node.args[0], path + (0,), my_id, in_mul=False)
+            inner = rf"\cos\left({a_tex}\right)"
+        elif isinstance(node, sp.tan):
+            a_tex = _emit(node.args[0], path + (0,), my_id, in_mul=False)
+            inner = rf"\tan\left({a_tex}\right)"
+        elif isinstance(node, sp.log):
+            a_tex = _emit(node.args[0], path + (0,), my_id, in_mul=False)
+            inner = rf"\ln\left({a_tex}\right)"
+        elif isinstance(node, sp.exp):
+            a_tex = _emit(node.args[0], path + (0,), my_id, in_mul=False)
+            inner = rf"e^{{{a_tex}}}"
+        elif isinstance(node, sp.Abs):
+            a_tex = _emit(node.args[0], path + (0,), my_id, in_mul=False)
+            inner = rf"\left|{a_tex}\right|"
+        else:
+            inner = _sympy_to_latex(node)
+
+        nodes[slot_idx] = {
+            "id": my_id,
+            "parent": parent_id,
+            "path": list(path),
+            "scope": "whole" if not path else "node",
+            "label": _plain_tex_short(node),
+            "latex": _sympy_to_latex(node),
+            "kind": type(node).__name__.lower(),
+            "actions": _node_actions(node, var, pt_kind, is_frac),
+        }
+        return rf"\htmlId{{{my_id}}}{{\htmlClass{{tap-node}}{{{inner}}}}}"
+
+    body_html = _emit(expr, (), None, in_mul=False)
+    pt_tex = _point_latex(pt_kind, pt_sym, side)
+    if isinstance(expr, sp.Add):
+        body_html = rf"\left({body_html}\right)"
+    return rf"\lim_{{{var_name} \to {pt_tex}}} {body_html}", nodes
+
+
+def _check_equivalence(
+    origin_expr: sp.Expr,
+    cur_expr: sp.Expr,
+    var: sp.Symbol,
+    var_name: str,
+    pt_kind: str,
+    pt_sym: str,
+    side: str,
+) -> tuple[str, str, str]:
+    """Fast live algebraic/numeric equivalence oracle between origin and current expression."""
+    try:
+        o_ev = _eval_clean(origin_expr)
+        c_ev = _eval_clean(cur_expr)
+        if sp.srepr(o_ev) == sp.srepr(c_ev):
+            return ("ok", "≈ Origin ✓", "")
+        if len(o_ev.atoms()) <= 24 and len(c_ev.atoms()) <= 24:
+            try:
+                diff = sp.simplify(o_ev - c_ev)
+                if diff == 0:
+                    return ("ok", "≈ Origin ✓", "")
+            except Exception:
+                pass
+        # Fast numeric probe near limit point
+        if var == N:
+            probes = [sp.Integer(k) for k in (2, 3, 4, 5, 7)]
+        elif pt_kind == "+oo":
+            probes = [sp.Float(v) for v in (3.7, 5.3, 8.1, 11.4, 15.2)]
+        elif pt_kind == "-oo":
+            probes = [sp.Float(v) for v in (-3.7, -5.3, -8.1, -11.4, -15.2)]
+        else:
+            x0 = float(sp.N(sp.sympify(pt_sym)))
+            deltas = (-0.23, -0.11, 0.13, 0.27, 0.41)
+            if side == "right":
+                deltas = (0.07, 0.13, 0.21, 0.34, 0.51)
+            elif side == "left":
+                deltas = (-0.07, -0.13, -0.21, -0.34, -0.51)
+            probes = [sp.Float(x0 + d_v) for d_v in deltas]
+
+        valid_ok = 0
+        for pv in probes:
+            try:
+                va = complex(o_ev.subs(var, pv).evalf())
+                vb = complex(c_ev.subs(var, pv).evalf())
+                if not (math.isfinite(va.real) and math.isfinite(va.imag) and math.isfinite(vb.real) and math.isfinite(vb.imag)):
+                    continue
+                if abs(va.imag) > 1e-6 or abs(vb.imag) > 1e-6:
+                    continue
+                tol = 1e-5 * max(1.0, abs(va.real))
+                if abs(va.real - vb.real) > tol:
+                    p_fmt = f"{float(pv):.3g}"
+                    return (
+                        "bad",
+                        "≠ Origin ✗",
+                        f"NOT equal! Counterexample at {var_name} = {p_fmt}: original ≈ {va.real:.4g} vs now ≈ {vb.real:.4g}.",
+                    )
+                valid_ok += 1
+            except Exception:
+                continue
+        if valid_ok >= 2:
+            return ("ok", "≈ Origin ✓", "")
+        return ("info", "≈ ?", "")
+    except Exception:
+        return ("info", "≈ ?", "")
+
+
 def make_state_dict(
     expr: sp.Expr,
     var_name: str,
@@ -701,26 +1155,100 @@ def make_state_dict(
     note: str = "",
     note_kind: str = "info",  # "ok" | "warn" | "info" | "trap"
     display_latex_override: str | None = None,
+    origin_srepr: str | None = None,
 ) -> dict[str, Any]:
     var = _VAR_MAP.get(var_name, X)
     xray = inspect_form(expr, var, point_kind, point_sympy, side)
     e_tex = display_latex_override if display_latex_override else _sympy_to_latex(expr)
     pt_tex = _point_latex(point_kind, point_sympy, side)
     lim_tex = rf"\lim_{{{var_name} \to {pt_tex}}} \left({e_tex}\right)" if isinstance(expr, sp.Add) and not display_latex_override else rf"\lim_{{{var_name} \to {pt_tex}}} {e_tex}"
+    expr_srepr_str = sp.srepr(expr)
+    orig_str = origin_srepr if origin_srepr else expr_srepr_str
+    try:
+        orig_expr = _safe_eval_srepr(orig_str)
+        eq_status, eq_badge, eq_note = _check_equivalence(orig_expr, expr, var, var_name, point_kind, point_sympy, side)
+    except Exception:
+        eq_status, eq_badge, eq_note = ("info", "≈ ?", "")
+    try:
+        # Build interactive AST from the exact reloaded srepr so expr.args indices match 1:1 on tap!
+        reloaded_expr = _safe_eval_srepr(expr_srepr_str)
+        inter_tex, ast_nodes = _build_interactive_latex(reloaded_expr, var, var_name, point_kind, point_sympy, side)
+    except Exception:
+        inter_tex, ast_nodes = lim_tex, []
     return {
-        "expr_srepr": sp.srepr(expr),
+        "expr_srepr": expr_srepr_str,
+        "origin_srepr": orig_str,
         "var_name": var_name,
         "point_kind": point_kind,
         "point_sympy": point_sympy,
         "side": side,
         "expr_latex": e_tex,
         "limit_latex": lim_tex,
+        "interactive_latex": inter_tex,
+        "ast_nodes": ast_nodes,
         "action_label": action_label,
         "note": note,
         "note_kind": note_kind,
         "form_badge": xray["form_badge"],
         "form_status": xray["form_status"],
         "form_summary": xray["form_summary"],
+        "equiv_status": eq_status,
+        "equiv_badge": eq_badge,
+        "equiv_note": eq_note,
+    }
+
+
+def create_custom_sandbox_session(
+    expr_raw: str,
+    point_raw: str = "0",
+    side_raw: str = "both",
+    var_name: str = "x",
+) -> dict[str, Any]:
+    """Create a fresh Open Lab Sandbox session from ANY user-typed limit (supports 'expr @ point')."""
+    e_txt = (expr_raw or "").strip()
+    p_txt = (point_raw or "").strip()
+    if "@" in e_txt and (not p_txt or p_txt == "0"):
+        lhs, rhs = e_txt.split("@", 1)
+        e_txt = lhs.strip()
+        p_txt = rhs.strip()
+    if not e_txt:
+        raise ValueError("Enter a limit expression (e.g. (sin(3x)-tan(x))/x^3).")
+
+    v_name = "n" if var_name == "n" else "x"
+    p_clean = p_txt.replace("−", "-").replace("∞", "oo").replace("π", "pi").replace(" ", "").lower()
+    side = side_raw if side_raw in ("both", "right", "left") else "both"
+    if p_clean in ("+oo", "oo", "inf", "+inf"):
+        pt_kind, pt_sym, side = "+oo", "+oo", "+oo"
+    elif p_clean in ("-oo", "-inf"):
+        pt_kind, pt_sym, side = "-oo", "-oo", "-oo"
+    else:
+        if p_clean.endswith("+"):
+            side = "right"
+            p_clean = p_clean[:-1]
+        elif p_clean.endswith("-"):
+            side = "left"
+            p_clean = p_clean[:-1]
+        pt_kind = "finite"
+        pt_val = parse_user_expr(p_clean or "0", var_name=v_name)
+        pt_sym = str(pt_val)
+
+    expr = parse_user_expr(e_txt, var_name=v_name)
+    state = make_state_dict(
+        expr,
+        var_name=v_name,
+        point_kind=pt_kind,
+        point_sympy=pt_sym,
+        side=side,
+        action_label="Custom Limit",
+        note="Open Sandbox ready! Tap ANY term inside the limit to transform it, or use the atomic deck below.",
+        note_kind="ok",
+    )
+    return {
+        "seed": "CUSTOM",
+        "technique": "custom",
+        "difficulty": 0,
+        "state": state,
+        "expected_plan": [],
     }
 
 
@@ -952,7 +1480,7 @@ def _extract_pivot_options(expr: sp.Expr, var: sp.Symbol, pt_kind: str, pt_sym: 
         for term in expr.args[:3]:
             try:
                 lv = _real_limit(term, var, pt, d if d in ("+", "-") else "+")
-                if lv.is_finite and lv.is_real and not lv.has(sp.oo, -sp.oo, sp.zoo, sp.nan, sp.I):
+                if not isinstance(lv, (sp.AccumBounds, sp.Limit)) and lv.is_finite and lv.is_real and not lv.has(sp.oo, -sp.oo, sp.zoo, sp.nan, sp.I):
                     _add(lv, "limit of a term")
             except Exception:
                 pass
@@ -961,7 +1489,7 @@ def _extract_pivot_options(expr: sp.Expr, var: sp.Symbol, pt_kind: str, pt_sym: 
         for term in num.args[:3]:
             try:
                 lv = _real_limit(term, var, pt, d if d in ("+", "-") else "+")
-                if lv.is_finite and lv.is_real and not lv.has(sp.oo, -sp.oo, sp.zoo, sp.nan, sp.I):
+                if not isinstance(lv, (sp.AccumBounds, sp.Limit)) and lv.is_finite and lv.is_real and not lv.has(sp.oo, -sp.oo, sp.zoo, sp.nan, sp.I):
                     _add(lv, "limit of numerator term")
             except Exception:
                 pass
@@ -1069,9 +1597,13 @@ def _extract_identity_options(expr: sp.Expr, var: sp.Symbol, pt_kind: str) -> li
         opts.append({"id": "abs_pos", "label": "Replace √(x²) / |x| → +x (test trap!)"})
     if expr.has(sp.tan):
         opts.append({"id": "tan_sin_cos", "label": "tan(u) → sin(u) / cos(u)"})
+    if expr.has(sp.sin, sp.cos, sp.tan):
+        opts.append({"id": "expand_trig", "label": "Expand angle addition / double angle (expand_trig)"})
     if expr.has(sp.cos):
         opts.append({"id": "one_minus_cos", "label": "1 − cos(u) → 2sin²(u/2)"})
+        opts.append({"id": "pythag_cos2", "label": "cos²(u) → 1 − sin²(u)"})
     if expr.has(sp.sin):
+        opts.append({"id": "pythag_sin2", "label": "sin²(u) → 1 − cos²(u)"})
         opts.append({"id": "trig_simp", "label": "Apply trig simplification (trigsimp)"})
     if expr.has(sp.log):
         opts.append({"id": "ln_expand", "label": "Expand log: ln(A·B) / ln(A/B) / ln(uᵏ)"})
@@ -1081,7 +1613,7 @@ def _extract_identity_options(expr: sp.Expr, var: sp.Symbol, pt_kind: str) -> li
         opts.append({"id": "exp_combine", "label": "Combine exponents: eᵃ·eᵇ → eᵃ⁺ᵇ"})
     opts.append({"id": "split_frac", "label": "Split fraction: (A + B)/C → A/C + B/C"})
     opts.append({"id": "pow_simp", "label": "Combine powers (powsimp / hidden bases 2²ⁿ = 4ⁿ)"})
-    return opts[:7]
+    return opts[:10]
 
 
 def get_sandbox_options(state: dict[str, Any]) -> dict[str, Any]:
@@ -1123,6 +1655,179 @@ def _apply_to_scope(expr: sp.Expr, scope: str, fn) -> tuple[sp.Expr, str | None]
     return fn(expr), None
 
 
+def _apply_atomic_rule(
+    sub: sp.Expr,
+    rule: str,
+    var: sp.Symbol,
+    pt_kind: str,
+    pt_sym: str,
+    side: str,
+    raw_arg: str = "",
+) -> tuple[sp.Expr, str, str, str]:
+    """Apply a single surgical rule to a specific AST sub-expression.
+
+    Returns (new_sub, label, note, note_kind).
+    """
+    if rule == "tan_sin_cos":
+        ns = sub.replace(sp.tan, lambda u: sp.sin(u) / sp.cos(u))
+        return ns, "tan → sin/cos", "Rewrote tan(u) as sin(u)/cos(u).", "ok"
+    if rule == "expand_trig":
+        ns = sp.expand_trig(_eval_clean(sub))
+        chg = sp.srepr(ns) != sp.srepr(sub)
+        return ns, "Expand Trig", ("Expanded angle-addition / double-angle formula." if chg else "No angle formula to expand here."), "ok" if chg else "warn"
+    if rule == "one_minus_cos":
+        u = _is_one_minus_cos(sub)
+        if u is not None:
+            ns = sp.Mul(sp.Integer(2), sp.Pow(sp.sin(u / 2), 2, evaluate=False), evaluate=False)
+            return ns, "1−cos → 2sin²(u/2)", "Applied half-angle identity: 1 − cos(u) = 2sin²(u/2).", "ok"
+        ns = sp.trigsimp(_eval_clean(sub).rewrite(sp.sin))
+        return ns, "1−cos → 2sin²(u/2)", "Rewrote cosine via half-angle sine form.", "ok"
+    if rule == "one_plus_cos":
+        u = _is_one_plus_cos(sub)
+        if u is not None:
+            ns = sp.Mul(sp.Integer(2), sp.Pow(sp.cos(u / 2), 2, evaluate=False), evaluate=False)
+            return ns, "1+cos → 2cos²(u/2)", "Applied half-angle identity: 1 + cos(u) = 2cos²(u/2).", "ok"
+        return sub, "1+cos → 2cos²(u/2)", "Pattern is not 1 + cos(u).", "warn"
+    if rule == "pythag_sin2":
+        if isinstance(sub, sp.Pow) and sub.exp == 2 and isinstance(sub.base, sp.sin):
+            u = sub.base.args[0]
+            ns = sp.Add(sp.Integer(1), -sp.Pow(sp.cos(u), 2, evaluate=False), evaluate=False)
+            return ns, "sin² → 1−cos²", "Applied Pythagorean identity: sin²(u) = 1 − cos²(u).", "ok"
+        return sub, "sin² → 1−cos²", "Select a sin²(u) term first.", "warn"
+    if rule == "pythag_cos2":
+        if isinstance(sub, sp.Pow) and sub.exp == 2 and isinstance(sub.base, sp.cos):
+            u = sub.base.args[0]
+            ns = sp.Add(sp.Integer(1), -sp.Pow(sp.sin(u), 2, evaluate=False), evaluate=False)
+            return ns, "cos² → 1−sin²", "Applied Pythagorean identity: cos²(u) = 1 − sin²(u).", "ok"
+        return sub, "cos² → 1−sin²", "Select a cos²(u) term first.", "warn"
+    if rule == "trig_simp_node":
+        ns = sp.trigsimp(_eval_clean(sub))
+        return ns, "Trig Simplify", "Simplified this trig part.", "info"
+    if rule == "std_lim_node":
+        info = _detect_std_lim_info(sub)
+        if info is None:
+            return sub, "Standard Lim", "Not a standard limit pattern (sin u/u, tan u/u, (1−cos u)/u², (eᵘ−1)/u, ln(1+u)/u).", "warn"
+        lbl, u_expr, val = info
+        pt, d = _sympy_point(pt_kind, pt_sym, side)
+        try:
+            u_lim = _real_limit(u_expr, var, pt, d if d in ("+", "-") else "+")
+            is_zero = (u_lim == 0 or (hasattr(u_lim, "equals") and u_lim.equals(0)))
+        except Exception:
+            is_zero = False
+        if not is_zero:
+            return sub, lbl, f"TRAP! Argument u = {_plain_tex_short(u_expr)} does NOT tend to 0 here (limit is {_plain_val(u_lim) if 'u_lim' in locals() else '?'}). Use Squeeze instead!", "trap"
+        return val, f"{lbl} ✓", f"Verified u → 0! Substituted standard limit {lbl}.", "ok"
+    if rule == "abs_neg":
+        if isinstance(sub, sp.Abs):
+            ns = -sub.args[0]
+        elif isinstance(sub, sp.Pow) and sub.exp == sp.Rational(1, 2) and isinstance(sub.base, sp.Pow) and sub.base.exp == 2:
+            ns = -sub.base.base
+        else:
+            ns = sub.replace(sp.Abs(var), -var)
+        ok = (pt_kind == "-oo")
+        note = "Correct for x < 0: |u| = −u!" if ok else "WAIT: near x > 0 / +∞, |u| = +u, NOT −u!"
+        return ns, "→ −u", note, "ok" if ok else "trap"
+    if rule == "abs_pos":
+        if isinstance(sub, sp.Abs):
+            ns = sub.args[0]
+        elif isinstance(sub, sp.Pow) and sub.exp == sp.Rational(1, 2) and isinstance(sub.base, sp.Pow) and sub.base.exp == 2:
+            ns = sub.base.base
+        else:
+            ns = sub.replace(sp.Abs(var), var)
+        ok = (pt_kind != "-oo")
+        note = "Applied |u| = +u (valid for u ≥ 0)." if ok else "TRAP! At −∞, x < 0 so √(x²) = |x| = −x, NOT +x!"
+        return ns, "→ +u", note, "ok" if ok else "trap"
+    if rule == "ln_expand":
+        ns = sp.expand_log(_eval_clean(sub), force=True)
+        return ns, "Expand ln", "Expanded log rule on selected part.", "ok"
+    if rule == "ln_combine":
+        ns = sp.logcombine(_eval_clean(sub), force=True)
+        return ns, "Combine ln", "Combined log rule on selected part.", "ok"
+    if rule == "exp_expand":
+        ns = sp.expand_power_exp(_eval_clean(sub))
+        return ns, "Split exp", "Split exponential sum into product.", "ok"
+    if rule == "exp_combine":
+        ns = sp.powsimp(_eval_clean(sub), combine="exp")
+        return ns, "Combine exp", "Combined exponents.", "ok"
+    if rule == "pow_simp":
+        ns = sp.powsimp(sp.expand_power_base(_eval_clean(sub)), force=True)
+        return ns, "Rewrite Powers", "Unified powers/bases on selected part.", "ok"
+    if rule == "factor_node":
+        ns = sp.factor(_eval_clean(sub))
+        return ns, "Factor", "Factored selected part.", "ok"
+    if rule == "expand_node":
+        ns = sp.expand(_eval_clean(sub))
+        return ns, "Expand", "Expanded selected part.", "info"
+    if rule == "common_denom_node":
+        ns = sp.together(_eval_clean(sub))
+        return ns, "Common Denom", "Combined fractions in selected part.", "ok"
+    if rule == "cancel_node":
+        ns, names = _structural_cancel(sub)
+        if names:
+            return ns, "Cancel", f"Cancelled {' · '.join(names)} inside selected part!", "ok"
+        has_neg = any(isinstance(p.exp, (sp.Integer, sp.Rational)) and p.exp < 0 and p.base.has(var) for p in sub.atoms(sp.Pow))
+        if has_neg:
+            return sub, "Cancel", "No common factor left here.", "info"
+        ns2 = sp.cancel(_eval_clean(sub))
+        return ns2, "Cancel", "Cancelled common factor." if sp.srepr(ns2) != sp.srepr(sub) else "No common factor found.", "ok" if sp.srepr(ns2) != sp.srepr(sub) else "warn"
+    if rule == "split_frac":
+        n_p, d_p = sp.fraction(sub)
+        if d_p != 1 and isinstance(n_p, sp.Add):
+            ns = sp.Add(*[sp.Mul(t_i, sp.Pow(d_p, -1, evaluate=False), evaluate=False) for t_i in n_p.args], evaluate=False)
+            return ns, "Split Fraction", "Split sum in numerator over denominator.", "ok"
+        return sp.expand(_eval_clean(sub)), "Split Fraction", "Split expression into separate terms.", "info"
+    if rule == "conj_2_node" and isinstance(sub, sp.Add) and len(sub.args) == 2:
+        a, b = sub.args
+        c_fac = a - b
+        ns = sp.Mul(sp.expand(_eval_clean(sub * c_fac)), sp.Pow(c_fac, -1, evaluate=False), evaluate=False)
+        return ns, "Conjugate²", f"Multiplied & divided selected term by {_plain_tex_short(c_fac)}!", "ok"
+    if rule == "conj_n_node" and isinstance(sub, sp.Add) and len(sub.args) == 2:
+        a, b = sub.args
+        deg = 3
+        for p_node in sub.atoms(sp.Pow):
+            if isinstance(p_node.exp, sp.Rational) and p_node.exp.q >= 3:
+                deg = int(p_node.exp.q)
+                break
+        if b.could_extract_minus_sign():
+            u, v = a, -b
+            c_fac = sum((u ** (deg - 1 - k)) * (v ** k) for k in range(deg))
+        else:
+            u, v = a, b
+            c_fac = sum(((-1) ** k) * (u ** (deg - 1 - k)) * (v ** k) for k in range(deg))
+        ns = sp.Mul(sp.expand(_eval_clean(sub * c_fac)), sp.Pow(c_fac, -1, evaluate=False), evaluate=False)
+        return ns, f"Conj^{deg}", f"Applied order-{deg} conjugate on selected term!", "ok"
+    # Universal atomic typed moves on the selected node
+    if rule == "mul_div":
+        e_mul = parse_user_expr(raw_arg, var_name="n" if var == N else ("t" if var == T else "x"))
+        if e_mul == 0 or e_mul.has(sp.oo, -sp.oo, sp.zoo):
+            raise ValueError("Cannot multiply/divide by zero or infinity")
+        ns = sp.Mul(e_mul, sp.Mul(sub, sp.Pow(e_mul, -1, evaluate=False), evaluate=False), evaluate=False)
+        return ns, f"×/÷ {_plain_tex_short(e_mul)}", f"Inserted {_plain_tex_short(e_mul)} · (part / {_plain_tex_short(e_mul)}) without collapsing!", "ok"
+    if rule == "add_sub":
+        e_add = parse_user_expr(raw_arg, var_name="n" if var == N else ("t" if var == T else "x"))
+        if e_add == 0 or e_add.has(sp.oo, -sp.oo, sp.zoo):
+            raise ValueError("Cannot add/subtract zero or infinity")
+        ns = sp.Add(sub, -e_add, e_add, evaluate=False)
+        return ns, f"±{_plain_tex_short(e_add)}", f"Added and subtracted {_plain_tex_short(e_add)} inside selected part!", "ok"
+    if rule == "custom_factor":
+        fac = parse_user_expr(raw_arg, var_name="n" if var == N else ("t" if var == T else "x"))
+        if fac == 0 or fac.has(sp.oo, -sp.oo, sp.zoo):
+            raise ValueError("Factor cannot be zero or infinite")
+        expanded_sub = sp.expand(_eval_clean(sub))
+        try:
+            q, r = sp.div(expanded_sub, fac, var)
+            if r == 0 and q != 0:
+                return sp.Mul(fac, sp.factor(q) if q.is_polynomial(var) else q, evaluate=False), f"Pull {_plain_tex_short(fac)}", f"Cleanly factored out {_plain_tex_short(fac)}!", "ok"
+        except Exception:
+            pass
+        quot = sp.Add(*[sp.simplify(t_i / fac) for t_i in sub.args], evaluate=False) if isinstance(sub, sp.Add) else sp.simplify(sub / fac)
+        return sp.Mul(fac, quot, evaluate=False), f"Pull {_plain_tex_short(fac)}", f"Pulled out {_plain_tex_short(fac)} (forced).", "info"
+    if rule == "replace":
+        rep = parse_user_expr(raw_arg, var_name="n" if var == N else ("t" if var == T else "x"))
+        return rep, f"→ {_plain_tex_short(rep)}", f"Replaced selected part with {_plain_tex_short(rep)}. Check equivalence badge!", "info"
+    return sub, "No Change", "Rule not applicable to this node.", "warn"
+
+
 def apply_sandbox_action(
     state: dict[str, Any],
     action: str,
@@ -1130,13 +1835,186 @@ def apply_sandbox_action(
     option_id: str = "",
     option_payload: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Execute ANY student-chosen Sandbox move live via SymPy — even wrong moves!"""
+    """Execute ANY student-chosen Sandbox move live via SymPy — propagating equivalence oracle!"""
+    orig_srepr = str(state.get("origin_srepr") or state.get("expr_srepr") or "")
+    res = _apply_sandbox_action_core(state, action, scope, option_id, option_payload)
+    # Variable change legitimately shifts the coordinate system to t -> reset origin to new expr
+    if action in ("subst", "custom_subst") and res.get("var_name") != state.get("var_name"):
+        return res
+    # Verified standard-limit substitution preserves the LIMIT (not pointwise equality at x != x0)
+    if action == "node_action" and option_id == "std_lim_node" and res.get("note_kind") == "ok":
+        res["origin_srepr"] = res["expr_srepr"]
+        res["equiv_status"] = "ok"
+        res["equiv_badge"] = "lim ✓"
+        res["equiv_note"] = ""
+        return res
+    if orig_srepr and res.get("origin_srepr") != orig_srepr:
+        new_expr = _safe_eval_srepr(res["expr_srepr"])
+        var_name = str(res.get("var_name") or "x")
+        var = _VAR_MAP.get(var_name, X)
+        pt_kind = str(res.get("point_kind") or "finite")
+        pt_sym = str(res.get("point_sympy") or "0")
+        side = str(res.get("side") or "both")
+        try:
+            orig_expr = _safe_eval_srepr(orig_srepr)
+            eq_status, eq_badge, eq_note = _check_equivalence(orig_expr, new_expr, var, var_name, pt_kind, pt_sym, side)
+        except Exception:
+            eq_status, eq_badge, eq_note = ("info", "≈ ?", "")
+        res["origin_srepr"] = orig_srepr
+        res["equiv_status"] = eq_status
+        res["equiv_badge"] = eq_badge
+        res["equiv_note"] = eq_note
+        if eq_status == "bad" and eq_note:
+            res["note"] = f"{res.get('note', '')}  |  {eq_note}".strip(" |")
+            res["note_kind"] = "trap"
+    return res
+
+
+def _apply_sandbox_action_core(
+    state: dict[str, Any],
+    action: str,
+    scope: str = "whole",
+    option_id: str = "",
+    option_payload: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Core transform dispatcher for all preset + Open Sandbox actions."""
     expr, var, var_name, pt_kind, pt_sym, side = _load_state_expr(state)
     payload = option_payload or {}
     opts_cache = get_sandbox_options(state)
     num, den = sp.fraction(expr)
 
     scope_word = {"num": "numerator", "den": "denominator", "whole": "expression"}.get(scope, "expression")
+
+    # 0a) UNIVERSAL ATOMIC MOVE: MULTIPLY & DIVIDE BY ANY E (preserves E * (target / E)!)
+    if action == "mul_div":
+        raw_e = str(payload.get("expr") or "").strip()
+        try:
+            e_mul = parse_user_expr(raw_e, var_name=var_name)
+            if e_mul == 0 or e_mul.has(sp.oo, -sp.oo, sp.zoo):
+                raise ValueError("Cannot multiply/divide by zero or infinity")
+        except Exception:
+            return make_state_dict(
+                expr, var_name, pt_kind, pt_sym, side,
+                action_label="× / ÷ E",
+                note=f"Could not parse '{raw_e}'. Try 3x, x^2, sqrt(x)+1, sin(x), or e^x.",
+                note_kind="warn",
+            )
+        if den != 1 and scope == "num":
+            new_expr = sp.Mul(
+                sp.Mul(e_mul, num, evaluate=False),
+                sp.Pow(sp.Mul(e_mul, den, evaluate=False), -1, evaluate=False),
+                evaluate=False,
+            )
+        elif den != 1 and scope == "den":
+            new_expr = sp.Mul(
+                sp.Mul(num, e_mul, evaluate=False),
+                sp.Pow(sp.Mul(den, e_mul, evaluate=False), -1, evaluate=False),
+                evaluate=False,
+            )
+        elif den != 1:
+            new_expr = sp.Mul(
+                sp.Mul(e_mul, num, evaluate=False),
+                sp.Pow(sp.Mul(e_mul, den, evaluate=False), -1, evaluate=False),
+                evaluate=False,
+            )
+        else:
+            new_expr = sp.Mul(e_mul, sp.Mul(expr, sp.Pow(e_mul, -1, evaluate=False), evaluate=False), evaluate=False)
+        return make_state_dict(
+            new_expr, var_name, pt_kind, pt_sym, side,
+            action_label=f"×/÷ {_plain_tex_short(e_mul)}",
+            note=f"Multiplied & divided by {_plain_tex_short(e_mul)} without auto-cancelling! Tap any factor to play.",
+            note_kind="ok",
+        )
+
+    # 0b) UNIVERSAL ATOMIC MOVE: ADD & SUBTRACT ANY CUSTOM E (+E - E)
+    if action == "add_sub":
+        raw_e = str(payload.get("expr") or "").strip()
+        try:
+            e_add = parse_user_expr(raw_e, var_name=var_name)
+            if e_add == 0 or e_add.has(sp.oo, -sp.oo, sp.zoo):
+                raise ValueError("Cannot add/subtract zero or infinity")
+        except Exception:
+            return make_state_dict(
+                expr, var_name, pt_kind, pt_sym, side,
+                action_label="±E",
+                note=f"Could not parse '{raw_e}'. Try 1, x, sin(x), sqrt(x), or e^x.",
+                note_kind="warn",
+            )
+        if den != 1 and scope == "num":
+            new_expr = sp.Mul(sp.Add(num, -e_add, e_add, evaluate=False), sp.Pow(den, -1, evaluate=False), evaluate=False)
+        elif den != 1 and scope == "den":
+            new_expr = sp.Mul(num, sp.Pow(sp.Add(den, -e_add, e_add, evaluate=False), -1, evaluate=False), evaluate=False)
+        else:
+            new_expr = sp.Add(expr, -e_add, e_add, evaluate=False)
+        return make_state_dict(
+            new_expr, var_name, pt_kind, pt_sym, side,
+            action_label=f"±{_plain_tex_short(e_add)}",
+            note=f"Inserted +{_plain_tex_short(e_add)} − {_plain_tex_short(e_add)} without changing value!",
+            note_kind="ok",
+        )
+
+    # 0c) CUSTOM CHANGE OF VARIABLE (t = ANY expression g(x)!)
+    if action == "custom_subst":
+        raw_t = str(payload.get("expr") or "").strip()
+        if raw_t.lower().startswith("t="):
+            raw_t = raw_t[2:].strip()
+        try:
+            if var_name == "n":
+                raise ValueError("Custom substitution applies to x/t limits.")
+            g_expr = parse_user_expr(raw_t, var_name=var_name)
+            if not g_expr.has(var):
+                raise ValueError("Expression must contain the current variable")
+            sols = sp.solve(sp.Eq(g_expr, T), var)
+            if not sols:
+                raise ValueError("Could not invert substitution")
+            inv_expr = _eval_clean(sols[0])
+            pt, d = _sympy_point(pt_kind, pt_sym, side)
+            new_pt_val = _real_limit(g_expr, var, pt, d if d in ("+", "-") else "+")
+            if isinstance(new_pt_val, sp.Limit) or new_pt_val.has(sp.nan, sp.I):
+                raise ValueError("Could not compute new limit target")
+            if new_pt_val == sp.oo:
+                new_kind, new_sym, new_side = "+oo", "+oo", "+oo"
+            elif new_pt_val == -sp.oo:
+                new_kind, new_sym, new_side = "-oo", "-oo", "-oo"
+            else:
+                new_kind, new_sym = "finite", str(sp.simplify(new_pt_val))
+                new_side = side if side in ("right", "left") else "both"
+            new_expr = sp.simplify(_eval_clean(expr).subs(var, inv_expr))
+            return make_state_dict(
+                new_expr, "t", new_kind, new_sym, new_side,
+                action_label=f"t = {_plain_tex_short(g_expr)}",
+                note=f"Substituted {var_name} = {_plain_tex_short(inv_expr)} with t → {_point_latex(new_kind, new_sym, new_side)}!",
+                note_kind="ok",
+            )
+        except Exception as exc:
+            return make_state_dict(
+                expr, var_name, pt_kind, pt_sym, side,
+                action_label="Custom t",
+                note=f"Could not apply t = '{raw_t}': {exc}",
+                note_kind="warn",
+            )
+
+    # 0d) DIRECT TOUCH SURGICAL NODE ACTION (edits ONLY the tapped AST node!)
+    if action == "node_action":
+        raw_path = payload.get("path")
+        rule = option_id or str(payload.get("rule") or "")
+        raw_arg = str(payload.get("arg") or "").strip()
+        try:
+            if isinstance(raw_path, list) and all(isinstance(i, int) for i in raw_path):
+                path_t = tuple(raw_path)
+                target_sub = _node_at_path(expr, path_t)
+                new_sub, lbl, n_txt, n_kind = _apply_atomic_rule(target_sub, rule, var, pt_kind, pt_sym, side, raw_arg)
+                new_expr = _replace_at_path(expr, path_t, new_sub)
+            else:
+                new_expr, lbl, n_txt, n_kind = _apply_atomic_rule(expr, rule, var, pt_kind, pt_sym, side, raw_arg)
+            return make_state_dict(new_expr, var_name, pt_kind, pt_sym, side, action_label=lbl, note=n_txt, note_kind=n_kind)
+        except Exception as exc:
+            return make_state_dict(
+                expr, var_name, pt_kind, pt_sym, side,
+                action_label="Node Action",
+                note=f"Could not apply '{rule}': {exc}",
+                note_kind="warn",
+            )
 
     # 1) FACTOR (supports custom typed factor as well as preset/auto options!)
     if action == "factor":
@@ -1151,29 +2029,7 @@ def apply_sandbox_action(
                     note_kind="warn",
                 )
             try:
-                norm_raw = custom_raw.replace("−", "-").replace("×", "*").replace("·", "*").replace(" ", "")
-                # Accept LaTeX or plain algebra like x^2, 2x, sqrt(x), e^x, ln(x), 3^n
-                if "\\" in norm_raw:
-                    fac = _eval_clean(parse_expr_latex(norm_raw, var_name=var_name))
-                else:
-                    py_fac = norm_raw.replace("^", "**")
-                    py_fac = re.sub(r"(\d)(?=[A-Za-z(])", r"\1*", py_fac)
-                    py_fac = re.sub(r"\)(?=[A-Za-z0-9(])", r")*", py_fac)
-                    py_fac = re.sub(r"(?<![A-Za-z])([xnt])(?=(?:sqrt|sin|cos|tan|ln|log|exp)\(|e(?:\*\*|(?![A-Za-z_]))|\()", r"\1*", py_fac)
-                    py_fac = re.sub(r"\bln\(", "log(", py_fac)
-                    py_fac = re.sub(r"(?<![A-Za-z_])e(?=\*\*)", "E", py_fac)
-                    py_fac = re.sub(r"(?<![A-Za-z_])e(?![A-Za-z_])", "E", py_fac)
-                    fac = _eval_clean(
-                        sp.sympify(
-                            py_fac,
-                            locals={
-                                "x": X, "n": N, "t": T,
-                                "E": sp.E, "pi": sp.pi,
-                                "sqrt": sp.sqrt, "sin": sp.sin, "cos": sp.cos,
-                                "tan": sp.tan, "log": sp.log, "exp": sp.exp, "Abs": sp.Abs,
-                            },
-                        )
-                    )
+                fac = parse_user_expr(custom_raw, var_name=var_name)
                 if fac == 0 or fac == sp.nan or fac.has(sp.oo, -sp.oo, sp.zoo):
                     raise ValueError("Factor cannot be zero or infinite")
             except Exception:
@@ -1435,6 +2291,21 @@ def apply_sandbox_action(
         if option_id == "tan_sin_cos":
             new_expr = expr.replace(sp.tan, lambda u: sp.sin(u) / sp.cos(u))
             return make_state_dict(new_expr, var_name, pt_kind, pt_sym, side, action_label="tan → sin/cos", note="Rewrote tan(u) as sin(u)/cos(u).", note_kind="ok")
+        if option_id == "expand_trig":
+            new_expr = sp.expand_trig(_eval_clean(expr))
+            return make_state_dict(new_expr, var_name, pt_kind, pt_sym, side, action_label="Expand Trig", note="Expanded angle-addition / double-angle formula.", note_kind="ok")
+        if option_id == "pythag_sin2":
+            new_expr = expr.replace(
+                lambda e: isinstance(e, sp.Pow) and e.exp == 2 and isinstance(e.base, sp.sin),
+                lambda e: sp.Add(sp.Integer(1), -sp.Pow(sp.cos(e.base.args[0]), 2, evaluate=False), evaluate=False),
+            )
+            return make_state_dict(new_expr, var_name, pt_kind, pt_sym, side, action_label="sin² → 1−cos²", note="Replaced sin²(u) with 1 − cos²(u).", note_kind="ok")
+        if option_id == "pythag_cos2":
+            new_expr = expr.replace(
+                lambda e: isinstance(e, sp.Pow) and e.exp == 2 and isinstance(e.base, sp.cos),
+                lambda e: sp.Add(sp.Integer(1), -sp.Pow(sp.sin(e.base.args[0]), 2, evaluate=False), evaluate=False),
+            )
+            return make_state_dict(new_expr, var_name, pt_kind, pt_sym, side, action_label="cos² → 1−sin²", note="Replaced cos²(u) with 1 − sin²(u).", note_kind="ok")
         if option_id == "one_minus_cos":
             new_expr = expr.replace(
                 lambda e: isinstance(e, sp.Add) and sp.Integer(1) in e.args and any(isinstance(a, sp.Mul) and -1 in a.args and isinstance(a.args[1], sp.cos) for a in e.args),

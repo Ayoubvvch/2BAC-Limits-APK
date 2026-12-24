@@ -311,6 +311,37 @@ class FullPythonLimitsEngine(private val context: Context) : OfflineLimitsEngine
         )
     }
 
+    override fun createCustomSandbox(
+        exprRaw: String,
+        pointRaw: String,
+        sideRaw: String,
+        varName: String
+    ): SandboxSessionResult {
+        val bridge = requireBridge()
+        val resStr = bridge.callAttr(
+            "create_custom_sandbox_json",
+            exprRaw,
+            pointRaw,
+            sideRaw,
+            varName
+        ).toString()
+        val resJson = JSONObject(resStr)
+        if (resJson.optString("status") != "ok") {
+            throw IllegalStateException(resJson.optString("error", "Could not parse custom limit"))
+        }
+        val sess = resJson.getJSONObject("session")
+        val state = LimitsJsonParser.parseSandboxState(sess.getJSONObject("state"))
+        val opts = LimitsJsonParser.parseSandboxOptions(resJson.optJSONObject("options"))
+        return SandboxSessionResult(
+            seed = sess.optString("seed", "CUSTOM"),
+            technique = sess.optString("technique", "custom"),
+            difficulty = sess.optInt("difficulty", 0),
+            expectedPlan = emptyList(),
+            state = state,
+            options = opts
+        )
+    }
+
     override fun applySandboxAction(
         stateJson: String,
         action: String,

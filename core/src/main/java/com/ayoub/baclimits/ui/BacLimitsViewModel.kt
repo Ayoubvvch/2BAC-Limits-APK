@@ -425,6 +425,45 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun loadCustomLabLimit(exprRaw: String, pointRaw: String, sideRaw: String, varName: String) {
+        _uiState.update { it.copy(showLabSeedDialog = false, lab = it.lab.copy(isBusy = true, error = null, showExpectedPlan = false)) }
+        ioExecutor.execute {
+            try {
+                val res = OfflineLimitsEngineHolder.get().createCustomSandbox(
+                    exprRaw = exprRaw,
+                    pointRaw = pointRaw,
+                    sideRaw = sideRaw,
+                    varName = varName
+                )
+                mainHandler.post {
+                    _uiState.update {
+                        it.copy(
+                            lab = it.lab.copy(
+                                technique = res.technique,
+                                difficulty = res.difficulty,
+                                seed = res.seed,
+                                expectedPlan = emptyList(),
+                                history = listOf(res.state),
+                                optionsHistory = listOf(res.options),
+                                cursor = 0,
+                                options = res.options,
+                                showExpectedPlan = false,
+                                isBusy = false,
+                                error = null
+                            )
+                        )
+                    }
+                }
+            } catch (t: Throwable) {
+                mainHandler.post {
+                    _uiState.update {
+                        it.copy(lab = it.lab.copy(isBusy = false, error = t.message ?: "Could not parse custom limit"))
+                    }
+                }
+            }
+        }
+    }
+
     fun applyLabAction(action: String, scope: String, optionId: String, optionPayloadJson: String) {
         val lab = _uiState.value.lab
         val cur = lab.currentState ?: return
