@@ -365,14 +365,16 @@ fun KaTeXStepsView(
     }
 
     val bridge = remember {
-        AndroidMathBridge { heightCssPx, _ ->
-            if (isDisposed) return@AndroidMathBridge
-            val clampedH = heightCssPx.coerceIn(minHeightDp, 4200)
-            webViewRef?.post {
-                if (isDisposed) return@post
-                measuredHeightDp = clampedH
+        AndroidMathBridge(
+            onMetricsUpdate = { heightCssPx, _ ->
+                if (isDisposed) return@AndroidMathBridge
+                val clampedH = heightCssPx.coerceIn(minHeightDp, 4200)
+                webViewRef?.post {
+                    if (isDisposed) return@post
+                    measuredHeightDp = clampedH
+                }
             }
-        }
+        )
     }
 
     val webView = remember {
@@ -450,14 +452,16 @@ fun KaTeXProseView(
     }
 
     val bridge = remember {
-        AndroidMathBridge { heightCssPx, _ ->
-            if (isDisposed) return@AndroidMathBridge
-            val clampedH = heightCssPx.coerceIn(minHeightDp, 900)
-            webViewRef?.post {
-                if (isDisposed) return@post
-                measuredHeightDp = clampedH
+        AndroidMathBridge(
+            onMetricsUpdate = { heightCssPx, _ ->
+                if (isDisposed) return@AndroidMathBridge
+                val clampedH = heightCssPx.coerceIn(minHeightDp, 900)
+                webViewRef?.post {
+                    if (isDisposed) return@post
+                    measuredHeightDp = clampedH
+                }
             }
-        }
+        )
     }
 
     val webView = remember {
