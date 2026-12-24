@@ -22,6 +22,8 @@
     }
     #scroller {
       width: 100%;
+      min-height: 112px;
+      position: relative;
       overflow-x: auto;
       overflow-y: hidden;
       direction: ltr;
@@ -36,7 +38,84 @@
     }
     #stage-wrap {
       position: relative;
+      overflow: visible;
+      min-height: 98px;
+      display: flex;
+      align-items: center;
+    }
+    #fx-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      overflow: visible;
+      z-index: 12;
+    }
+    #drag-ghost {
+      position: fixed;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      z-index: 9999;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.90);
+      border: 1.5px solid #2dd4bf;
+      color: #ffffff;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 12px rgba(45, 212, 191, 0.45);
+      transform: translate3d(-9999px, -9999px, 0);
+      will-change: transform;
+      display: none;
+      font-size: 17px;
+      white-space: nowrap;
+    }
+    #ghost-preview-pill {
+      position: fixed;
+      top: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9998;
+      pointer-events: none;
+      display: none;
+      max-width: 92%;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(9, 13, 24, 0.95);
+      border: 1.5px solid #2dd4bf;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+      color: #e2e8f0;
+      font-size: 12px;
+      white-space: nowrap;
       overflow: hidden;
+      text-overflow: ellipsis;
+      align-items: center;
+      gap: 8px;
+    }
+    #ghost-preview-pill .gp-badge {
+      color: #2dd4bf;
+      font-weight: 800;
+      font-size: 11px;
+    }
+    #ghost-preview-pill .gp-math .katex {
+      font-size: 0.98em;
+      color: #ffffff;
+    }
+    .tap-head {
+      cursor: pointer;
+      border-radius: 4px;
+    }
+    .tap-node.drag-armed {
+      background: rgba(45, 212, 191, 0.28);
+      box-shadow: 0 0 0 2px #2dd4bf, 0 0 14px rgba(45, 212, 191, 0.48);
+      border-radius: 5px;
+    }
+    .slash-anim {
+      stroke-dasharray: 120;
+      stroke-dashoffset: 120;
+      animation: slashDraw 160ms ease-out forwards;
+    }
+    @keyframes slashDraw {
+      to { stroke-dashoffset: 0; }
     }
     #stage-inner {
       display: inline-block;
@@ -164,8 +243,11 @@
   <div id="scroller">
     <div id="stage-wrap">
       <div id="stage-inner"></div>
+      <svg id="fx-overlay" width="1" height="1"></svg>
     </div>
   </div>
+  <div id="drag-ghost"></div>
+  <div id="ghost-preview-pill"><span class="gp-badge"></span><span class="gp-math"></span></div>
   <div id="doc-root"></div>
   <div id="prose-root"></div>
 
@@ -240,13 +322,73 @@
         }
       }
 
+      function notifyNodeTap(nodeId) {
+        if (window.AndroidMathBridge && typeof window.AndroidMathBridge.onNodeTap === "function") {
+          try { window.AndroidMathBridge.onNodeTap(nodeId || ""); } catch (_) {}
+        }
+      }
+      function notifyHaptic(kind) {
+        if (window.AndroidMathBridge && typeof window.AndroidMathBridge.onHaptic === "function") {
+          try { window.AndroidMathBridge.onHaptic(kind || "tick"); } catch (_) {}
+        }
+      }
+      function notifyDragStart(nodeId) {
+        if (window.AndroidMathBridge && typeof window.AndroidMathBridge.onDragStart === "function") {
+          try { window.AndroidMathBridge.onDragStart(nodeId || ""); } catch (_) {}
+        }
+      }
+      function notifyDragDrop(dragId, targetId, action) {
+        if (window.AndroidMathBridge && typeof window.AndroidMathBridge.onDragDrop === "function") {
+          try { window.AndroidMathBridge.onDragDrop(dragId || "", targetId || "", action || ""); } catch (_) {}
+        }
+      }
+
       var currentSelectedNode = "";
       var currentPairNodes = [];
       var interactiveMode = false;
       var cachedHitIndex = [];
+      var prevFlipRects = {};
+
+      // Drag state machine (3 paths: Tap-to-Arm, 180ms Hold Lift, Vertical Breakaway)
+      var dragState = {
+        active: false,
+        pending: false,
+        dragId: "",
+        armedHit: false,
+        startX: 0,
+        startY: 0,
+        curX: 0,
+        curY: 0,
+        holdTimer: null,
+        targets: {},
+        hoveredTargetId: "",
+        suppressClick: false
+      };
+
+      function getOwnData(el) {
+        // Read data-* belonging strictly to `el`, NEVER descending into another node with an id!
+        var cur = el;
+        while (cur) {
+          if (cur.getAttribute && cur.getAttribute("data-kind") !== null) {
+            return {
+              kind: cur.getAttribute("data-kind") || "node",
+              depth: Number(cur.getAttribute("data-depth") || "0"),
+              isLeaf: cur.getAttribute("data-leaf") === "1",
+              target: cur.getAttribute("data-target") || "",
+              origins: cur.getAttribute("data-origins") || ""
+            };
+          }
+          var fc = cur.firstElementChild;
+          if (!fc || (fc.id && fc !== el)) break;
+          cur = fc;
+        }
+        return { kind: "node", depth: 0, isLeaf: false, target: "", origins: "" };
+      }
 
       function rebuildHitIndex() {
         var scroller = document.getElementById("scroller");
+        var wrap = document.getElementById("stage-wrap");
+        var svg = document.getElementById("fx-overlay");
         if (!scroller || !interactiveMode) {
           cachedHitIndex = [];
           return;
@@ -256,22 +398,28 @@
         var sy = scroller.scrollTop || 0;
         var index = [];
 
-        // 1. Index every AST node span (skip op_* pseudo-elements)
+        if (svg && wrap) {
+          svg.setAttribute("width", String(Math.max(1, wrap.scrollWidth)));
+          svg.setAttribute("height", String(Math.max(1, wrap.scrollHeight)));
+        }
+
+        // 1. Index every AST node AND function head (hd_*)
         var els = scroller.querySelectorAll("[id]");
         for (var i = 0; i < els.length; i++) {
           var el = els[i];
-          if (!/^(?:n|k|t|s|r|u|c|p|m|d|fr|grp|add|e|ed)[0-9]+$/.test(el.id)) continue;
+          var isHead = /^hd_[a-z]+[0-9]+$/.test(el.id);
+          var isNode = /^(?:n|k|t|s|r|u|c|p|m|d|fr|grp|add|e|ed|fn|rt|pf|q|ab)[0-9]+$/.test(el.id);
+          if (!isHead && !isNode) continue;
           var r = el.getBoundingClientRect();
           if (r.width === 0 || r.height === 0) continue;
-          var dataEl = el.querySelector("[data-kind]") || el;
-          var kind = (dataEl.getAttribute && dataEl.getAttribute("data-kind")) || el.getAttribute("data-kind") || "node";
-          var depth = Number((dataEl.getAttribute && dataEl.getAttribute("data-depth")) || el.getAttribute("data-depth") || "0");
-          var leafAttr = (dataEl.getAttribute && dataEl.getAttribute("data-leaf")) || el.getAttribute("data-leaf") || "0";
+          var meta = getOwnData(el);
           index.push({
             id: el.id,
-            kind: kind,
-            depth: isNaN(depth) ? 0 : depth,
-            isLeaf: leafAttr === "1",
+            returnId: meta.target || el.id,
+            kind: meta.kind,
+            depth: isNaN(meta.depth) ? 0 : meta.depth,
+            isLeaf: isHead || meta.isLeaf,
+            origins: meta.origins ? meta.origins.split("|").filter(Boolean) : [],
             l: r.left - cRect.left + sx,
             t: r.top - cRect.top + sy,
             r: r.right - cRect.left + sx,
@@ -286,19 +434,21 @@
           var mf = mfracs[j];
           var host = mf.parentNode;
           while (host && host !== scroller) {
-            if (host.id && /^[a-z]+[0-9]+$/.test(host.id)) break;
+            if (host.id && !/^op_|^hd_/.test(host.id)) break;
             host = host.parentNode;
           }
           var line = mf.querySelector(".frac-line");
           if (!host || !host.id || !line) continue;
           var lr = line.getBoundingClientRect();
           if (lr.width === 0) continue;
-          var hDepth = Number((host.querySelector("[data-depth]") || host).getAttribute("data-depth") || "0");
+          var hm = getOwnData(host);
           index.push({
             id: host.id,
+            returnId: host.id,
             kind: "frac-bar",
-            depth: hDepth + 100,
+            depth: (isNaN(hm.depth) ? 0 : hm.depth) + 100,
             isLeaf: true,
+            origins: [],
             l: lr.left - cRect.left + sx,
             t: lr.top - cRect.top + sy - 10,
             r: lr.right - cRect.left + sx,
@@ -306,7 +456,189 @@
             area: lr.width * 20
           });
         }
+
+        // 3. Virtual hit-zones for every radical head (.sqrt-sign / .root)
+        var sqrts = scroller.querySelectorAll(".sqrt");
+        for (var q = 0; q < sqrts.length; q++) {
+          var sq = sqrts[q];
+          var sh = sq.parentNode;
+          while (sh && sh !== scroller) {
+            if (sh.id && !/^op_|^hd_/.test(sh.id)) break;
+            sh = sh.parentNode;
+          }
+          var signEl = sq.querySelector(".sqrt-sign") || sq.querySelector(".root");
+          if (!sh || !sh.id || !signEl) continue;
+          var sr = signEl.getBoundingClientRect();
+          if (sr.width === 0) continue;
+          var sm = getOwnData(sh);
+          index.push({
+            id: "rh_" + sh.id,
+            returnId: sh.id,
+            kind: "root-head",
+            depth: (isNaN(sm.depth) ? 0 : sm.depth) + 90,
+            isLeaf: true,
+            origins: [],
+            l: sr.left - cRect.left + sx - 4,
+            t: sr.top - cRect.top + sy - 4,
+            r: sr.right - cRect.left + sx + 6,
+            b: sr.bottom - cRect.top + sy + 4,
+            area: (sr.width + 10) * (sr.height + 8)
+          });
+        }
         cachedHitIndex = index;
+      }
+
+      function snapshotFlipRects() {
+        var map = {};
+        var scroller = document.getElementById("scroller");
+        if (!scroller) return map;
+        var els = scroller.querySelectorAll("[id]");
+        for (var i = 0; i < els.length; i++) {
+          var el = els[i];
+          if (/^op_|^hd_/.test(el.id)) continue;
+          var r = el.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0) {
+            map[el.id] = { l: r.left, t: r.top, w: r.width, h: r.height };
+          }
+        }
+        return map;
+      }
+
+      function playFlipAnimation(oldRects) {
+        var scroller = document.getElementById("scroller");
+        if (!scroller || !oldRects) return;
+        var els = scroller.querySelectorAll("[id]");
+        var animated = [];
+        for (var i = 0; i < els.length; i++) {
+          var el = els[i];
+          if (/^op_|^hd_/.test(el.id)) continue;
+          var nextR = el.getBoundingClientRect();
+          if (nextR.width === 0 || nextR.height === 0) continue;
+          var prevR = oldRects[el.id];
+          if (!prevR) {
+            var meta = getOwnData(el);
+            if (meta.origins) {
+              var oids = meta.origins.split("|");
+              for (var k = 0; k < oids.length; k++) {
+                if (oldRects[oids[k]]) { prevR = oldRects[oids[k]]; break; }
+              }
+            }
+          }
+          if (!prevR) continue;
+          var dx = prevR.l - nextR.l;
+          var dy = prevR.t - nextR.t;
+          if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+          el.style.transition = "none";
+          el.style.transform = "translate3d(" + dx + "px," + dy + "px,0)";
+          animated.push(el);
+        }
+        if (animated.length === 0) return;
+        void scroller.offsetHeight;
+        for (var j = 0; j < animated.length; j++) {
+          (function (node) {
+            node.style.transition = "transform 220ms cubic-bezier(0.2, 0.9, 0.2, 1.0)";
+            node.style.transform = "translate3d(0,0,0)";
+            setTimeout(function () { node.style.transition = ""; node.style.transform = ""; }, 240);
+          })(animated[j]);
+        }
+      }
+
+      function drawCancelSlash(idA, idB, onDone) {
+        var svg = document.getElementById("fx-overlay");
+        var wrap = document.getElementById("stage-wrap");
+        if (!svg || !wrap) { if (onDone) onDone(); return; }
+        var wr = wrap.getBoundingClientRect();
+        svg.innerHTML = "";
+        [idA, idB].forEach(function (nid) {
+          var el = document.getElementById(nid);
+          if (!el) return;
+          var r = el.getBoundingClientRect();
+          var x1 = r.left - wr.left - 3;
+          var y1 = r.bottom - wr.top + 3;
+          var x2 = r.right - wr.left + 3;
+          var y2 = r.top - wr.top - 3;
+          var line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+          line.setAttribute("x1", x1);
+          line.setAttribute("y1", y1);
+          line.setAttribute("x2", x2);
+          line.setAttribute("y2", y2);
+          line.setAttribute("stroke", "#4ade80");
+          line.setAttribute("stroke-width", "3");
+          line.setAttribute("stroke-linecap", "round");
+          line.setAttribute("class", "slash-anim");
+          svg.appendChild(line);
+        });
+        setTimeout(function () {
+          svg.innerHTML = "";
+          if (onDone) onDone();
+        }, 170);
+      }
+
+      function drawSnapGuides() {
+        var svg = document.getElementById("fx-overlay");
+        var wrap = document.getElementById("stage-wrap");
+        if (!svg || !wrap) return;
+        var wr = wrap.getBoundingClientRect();
+        svg.innerHTML = "";
+        var tIds = Object.keys(dragState.targets || {});
+        for (var i = 0; i < tIds.length; i++) {
+          var tid = tIds[i];
+          var el = document.getElementById(tid);
+          if (!el) continue;
+          var r = el.getBoundingClientRect();
+          var isHov = (tid === dragState.hoveredTargetId);
+          var rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+          rect.setAttribute("x", r.left - wr.left - 4);
+          rect.setAttribute("y", r.top - wr.top - 4);
+          rect.setAttribute("width", r.width + 8);
+          rect.setAttribute("height", r.height + 8);
+          rect.setAttribute("rx", "6");
+          rect.setAttribute("fill", isHov ? "rgba(45, 212, 191, 0.22)" : "rgba(167, 139, 250, 0.10)");
+          rect.setAttribute("stroke", isHov ? "#2dd4bf" : "#a78bfa");
+          rect.setAttribute("stroke-width", isHov ? "2.2" : "1.3");
+          rect.setAttribute("stroke-dasharray", isHov ? "none" : "4 3");
+          svg.appendChild(rect);
+        }
+      }
+
+      function clearDragVisuals() {
+        var ghost = document.getElementById("drag-ghost");
+        var pill = document.getElementById("ghost-preview-pill");
+        var svg = document.getElementById("fx-overlay");
+        if (ghost) ghost.style.display = "none";
+        if (pill) pill.style.display = "none";
+        if (svg) svg.innerHTML = "";
+        var armed = document.querySelectorAll(".drag-armed");
+        for (var i = 0; i < armed.length; i++) armed[i].classList.remove("drag-armed");
+      }
+
+      window.setDragTargets = function (payloadJson) {
+        try {
+          var data = (typeof payloadJson === "string") ? JSON.parse(payloadJson) : payloadJson;
+          if (data && data.dragId === dragState.dragId) {
+            dragState.targets = data.targets || {};
+            if (dragState.active) drawSnapGuides();
+          }
+        } catch (_) {}
+      };
+
+      function beginDrag(nodeId, clientX, clientY) {
+        if (!nodeId || dragState.active) return;
+        dragState.active = true;
+        dragState.dragId = nodeId;
+        dragState.targets = {};
+        dragState.hoveredTargetId = "";
+        dragState.suppressClick = true;
+        notifyHaptic("lift");
+        notifyDragStart(nodeId);
+        var src = document.getElementById(nodeId);
+        var ghost = document.getElementById("drag-ghost");
+        if (src && ghost) {
+          ghost.textContent = (src.textContent || "").slice(0, 24);
+          ghost.style.display = "block";
+          ghost.style.transform = "translate3d(" + (clientX - 24) + "px," + (clientY - 42) + "px,0) scale(1.08)";
+          src.classList.add("drag-armed");
+        }
       }
 
       function distToRect(b, px, py) {
@@ -320,13 +652,13 @@
         if (!idx || idx.length === 0) return "";
         var MAGNET = 22;
 
-        // Tier 1: Direct hit on fraction bar
+        // Tier 1: Exact hit on fraction bar or function/root head
         for (var i = 0; i < idx.length; i++) {
-          if (idx[i].kind === "frac-bar" && distToRect(idx[i], px, py) === 0) {
-            return idx[i].id;
+          if ((idx[i].kind === "frac-bar" || idx[i].kind === "root-head" || idx[i].kind === "head") && distToRect(idx[i], px, py) === 0) {
+            return idx[i].returnId;
           }
         }
-        // Tier 2: Nearest leaf within 22px thumb magnet (beats container padding!)
+        // Tier 2: Nearest leaf (including function/root heads!) within 22px thumb magnet
         var bestLeaf = null;
         var bestDist = MAGNET;
         for (var j = 0; j < idx.length; j++) {
@@ -338,7 +670,7 @@
             bestLeaf = b;
           }
         }
-        if (bestLeaf) return bestLeaf.id;
+        if (bestLeaf) return bestLeaf.returnId;
 
         // Tier 3: Deepest containing scope (smallest area tiebreak)
         var containing = [];
@@ -349,8 +681,146 @@
           if (b.depth !== a.depth) return b.depth - a.depth;
           return a.area - b.area;
         });
-        return containing.length > 0 ? containing[0].id : "";
+        return containing.length > 0 ? containing[0].returnId : "";
       }
+
+      function updateHoverTarget(clientX, clientY) {
+        var scroller = document.getElementById("scroller");
+        if (!scroller) return;
+        var cRect = scroller.getBoundingClientRect();
+        var px = clientX - cRect.left + (scroller.scrollLeft || 0);
+        var py = clientY - cRect.top + (scroller.scrollTop || 0);
+        var tIds = Object.keys(dragState.targets || {});
+        var bestId = "";
+        var bestD = 32;
+        for (var i = 0; i < tIds.length; i++) {
+          var tid = tIds[i];
+          for (var j = 0; j < cachedHitIndex.length; j++) {
+            var b = cachedHitIndex[j];
+            if (b.returnId !== tid && b.id !== tid) continue;
+            var d = distToRect(b, px, py);
+            if (d < bestD) { bestD = d; bestId = tid; }
+          }
+        }
+        if (bestId !== dragState.hoveredTargetId) {
+          dragState.hoveredTargetId = bestId;
+          drawSnapGuides();
+          var pill = document.getElementById("ghost-preview-pill");
+          if (pill) {
+            if (bestId && dragState.targets[bestId]) {
+              var info = dragState.targets[bestId];
+              pill.querySelector(".gp-badge").textContent = info.badge || info.action;
+              var mSpan = pill.querySelector(".gp-math");
+              if (window.katex && info.previewLatex) {
+                try { window.katex.render(info.previewLatex, mSpan, { displayMode: false, throwOnError: false }); }
+                catch (_) { mSpan.textContent = info.previewLatex; }
+              } else {
+                mSpan.textContent = "";
+              }
+              pill.style.display = "flex";
+            } else {
+              pill.style.display = "none";
+            }
+          }
+        }
+      }
+
+      var scrollerEl = document.getElementById("scroller");
+      scrollerEl.addEventListener("touchstart", function (ev) {
+        if (!interactiveMode || ev.touches.length !== 1) return;
+        var t = ev.touches[0];
+        var cRect = scrollerEl.getBoundingClientRect();
+        var px = t.clientX - cRect.left + (scrollerEl.scrollLeft || 0);
+        var py = t.clientY - cRect.top + (scrollerEl.scrollTop || 0);
+        if (cachedHitIndex.length === 0) rebuildHitIndex();
+        var hitId = hitTest(px, py);
+        if (!hitId) return;
+
+        dragState.pending = true;
+        dragState.active = false;
+        dragState.dragId = hitId;
+        dragState.armedHit = (currentSelectedNode && hitId === currentSelectedNode);
+        dragState.startX = t.clientX;
+        dragState.startY = t.clientY;
+        dragState.curX = t.clientX;
+        dragState.curY = t.clientY;
+        if (dragState.holdTimer) clearTimeout(dragState.holdTimer);
+        // Path B: 180ms Long-Press Lift
+        dragState.holdTimer = setTimeout(function () {
+          if (dragState.pending && !dragState.active) {
+            beginDrag(hitId, dragState.curX, dragState.curY);
+          }
+        }, 180);
+      }, { passive: true });
+
+      scrollerEl.addEventListener("touchmove", function (ev) {
+        if (!interactiveMode || ev.touches.length !== 1) return;
+        var t = ev.touches[0];
+        dragState.curX = t.clientX;
+        dragState.curY = t.clientY;
+        var dx = t.clientX - dragState.startX;
+        var dy = t.clientY - dragState.startY;
+        var dist = Math.hypot(dx, dy);
+
+        if (dragState.active) {
+          ev.preventDefault();
+          var ghost = document.getElementById("drag-ghost");
+          if (ghost) {
+            ghost.style.transform = "translate3d(" + (t.clientX - 24) + "px," + (t.clientY - 42) + "px,0) scale(1.08)";
+          }
+          updateHoverTarget(t.clientX, t.clientY);
+          return;
+        }
+        if (!dragState.pending) return;
+        // Cancel 180ms hold if finger moved > 8px
+        if (dist > 8 && dragState.holdTimer) {
+          clearTimeout(dragState.holdTimer);
+          dragState.holdTimer = null;
+        }
+        // Path A: Tap-to-Arm then drag inside armed node
+        if (dragState.armedHit && dist > 8) {
+          ev.preventDefault();
+          beginDrag(dragState.dragId, t.clientX, t.clientY);
+          return;
+        }
+        // Path C: Sharp Vertical Breakaway (|dy| > 16px and |dy| > 2.2*|dx|)
+        if (Math.abs(dy) > 16 && Math.abs(dy) > 2.2 * Math.abs(dx)) {
+          ev.preventDefault();
+          beginDrag(dragState.dragId, t.clientX, t.clientY);
+          return;
+        }
+      }, { passive: false });
+
+      scrollerEl.addEventListener("touchend", function () {
+        if (dragState.holdTimer) { clearTimeout(dragState.holdTimer); dragState.holdTimer = null; }
+        if (dragState.active) {
+          var did = dragState.dragId;
+          var tid = dragState.hoveredTargetId;
+          var info = tid ? dragState.targets[tid] : null;
+          clearDragVisuals();
+          dragState.active = false;
+          dragState.pending = false;
+          if (did && tid && info) {
+            notifyHaptic("confirm");
+            if (info.action === "CANCEL") {
+              drawCancelSlash(did, tid, function () { notifyDragDrop(did, tid, info.action); });
+            } else {
+              notifyDragDrop(did, tid, info.action);
+            }
+          }
+          setTimeout(function () { dragState.suppressClick = false; }, 120);
+          return;
+        }
+        dragState.pending = false;
+      }, { passive: true });
+
+      scrollerEl.addEventListener("touchcancel", function () {
+        if (dragState.holdTimer) { clearTimeout(dragState.holdTimer); dragState.holdTimer = null; }
+        clearDragVisuals();
+        dragState.active = false;
+        dragState.pending = false;
+        dragState.suppressClick = false;
+      }, { passive: true });
 
       window.setSelectedNode = function (nodeId, pairCsv) {
         currentSelectedNode = nodeId || "";
@@ -373,16 +843,17 @@
         }
       };
 
-      document.getElementById("scroller").addEventListener("click", function (ev) {
+      scrollerEl.addEventListener("click", function (ev) {
         if (!interactiveMode) return;
-        var scroller = document.getElementById("scroller");
-        var cRect = scroller.getBoundingClientRect();
-        var px = ev.clientX - cRect.left + (scroller.scrollLeft || 0);
-        var py = ev.clientY - cRect.top + (scroller.scrollTop || 0);
+        if (dragState.suppressClick) { dragState.suppressClick = false; return; }
+        var cRect = scrollerEl.getBoundingClientRect();
+        var px = ev.clientX - cRect.left + (scrollerEl.scrollLeft || 0);
+        var py = ev.clientY - cRect.top + (scrollerEl.scrollTop || 0);
         if (cachedHitIndex.length === 0) rebuildHitIndex();
         var found = hitTest(px, py);
         if (found) {
           ev.stopPropagation();
+          notifyHaptic("tick");
           notifyNodeTap(found);
         } else {
           notifyNodeTap("");
@@ -392,6 +863,7 @@
       window.renderFormula = function (latex, displayMode, fontPx, minScale, centerWhenFits, interactive, selectedId, pairCsv) {
         mode = "formula";
         interactiveMode = !!interactive;
+        if (interactiveMode) prevFlipRects = snapshotFlipRects();
         currentSelectedNode = selectedId || "";
         currentPairNodes = (typeof pairCsv === "string" && pairCsv) ? pairCsv.split(",").filter(Boolean) : [];
         document.getElementById("doc-root").style.display = "none";
@@ -433,9 +905,10 @@
 
         requestAnimationFrame(function () {
           relayoutFormula(true);
+          if (interactiveMode) playFlipAnimation(prevFlipRects);
           rebuildHitIndex();
           setTimeout(function () { relayoutFormula(false); rebuildHitIndex(); }, 60);
-          setTimeout(function () { rebuildHitIndex(); }, 180);
+          setTimeout(function () { rebuildHitIndex(); }, 260);
         });
       };
 

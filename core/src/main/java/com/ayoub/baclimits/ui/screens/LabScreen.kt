@@ -1,7 +1,10 @@
 package com.ayoub.baclimits.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,6 +38,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Exposure
 import androidx.compose.material.icons.rounded.Functions
@@ -44,10 +48,12 @@ import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.UnfoldMore
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.ZoomOutMap
 import androidx.compose.material3.Button
@@ -84,12 +90,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ayoub.baclimits.data.Expr
+import com.ayoub.baclimits.data.MathAstDrag
 import com.ayoub.baclimits.data.MathAstOps
 import com.ayoub.baclimits.data.SandboxAstNode
 import com.ayoub.baclimits.data.SandboxOption
 import com.ayoub.baclimits.data.SandboxOptions
 import com.ayoub.baclimits.data.SandboxState
 import com.ayoub.baclimits.data.toPlainText
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import kotlin.math.cos
+import kotlin.math.sin
 import org.json.JSONArray
 import com.ayoub.baclimits.ui.LabUiState
 import com.ayoub.baclimits.ui.components.ArabicButtonHelp
@@ -175,6 +186,8 @@ fun LabScreen(
     onAstLocalTransform: (nodeId: String, rule: String, arg: String) -> Unit,
     onGroupSelected: (ids: List<String>) -> Unit,
     onCancelPair: (idA: String, idB: String) -> Unit,
+    onDragDrop: (dragId: String, targetId: String, action: String) -> Unit,
+    onSolveAnotherWay: () -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onReset: () -> Unit,
@@ -380,14 +393,78 @@ fun LabScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Surface(color = badgeBg, shape = RoundedCornerShape(99.dp)) {
-                                Text(
-                                    text = "Form: ${curState.formBadge}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = badgeColor,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                )
+                            // Live Boss Shield badge (orange shield when indeterminate, green Verified when shattered!)
+                            val isIndet = curState.formStatus == "indet"
+                            val isResolved = curState.formStatus == "resolved"
+                            val shieldColor = when {
+                                isIndet -> Color(0xFFFB923C)
+                                isResolved -> OledColors.Green
+                                else -> badgeColor
+                            }
+                            val shieldBg = when {
+                                isIndet -> Color(0xFFFB923C).copy(alpha = 0.16f)
+                                isResolved -> OledColors.GreenSoft
+                                else -> badgeBg
+                            }
+                            val shatterProgress = remember { Animatable(1f) }
+                            var showBurst by remember { mutableStateOf(false) }
+                            LaunchedEffect(lab.shieldShatterEvent) {
+                                if (lab.shieldShatterEvent > 0) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    showBurst = true
+                                    shatterProgress.snapTo(0f)
+                                    shatterProgress.animateTo(1f, tween(520))
+                                    showBurst = false
+                                }
+                            }
+                            Box(contentAlignment = Alignment.Center) {
+                                Surface(
+                                    color = shieldBg,
+                                    shape = RoundedCornerShape(99.dp),
+                                    border = if (isIndet) BorderStroke(1.dp, Color(0xFFFB923C).copy(alpha = 0.7f)) else null
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        if (isIndet) {
+                                            Icon(Icons.Rounded.Shield, contentDescription = null, tint = shieldColor, modifier = Modifier.size(13.dp))
+                                        } else if (isResolved) {
+                                            Icon(Icons.Rounded.Verified, contentDescription = null, tint = shieldColor, modifier = Modifier.size(13.dp))
+                                        }
+                                        Text(
+                                            text = curState.formBadge,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = shieldColor
+                                        )
+                                    }
+                                }
+                                if (showBurst) {
+                                    Canvas(modifier = Modifier.size(48.dp)) {
+                                        val p = shatterProgress.value
+                                        val cx = size.width / 2f
+                                        val cy = size.height / 2f
+                                        drawCircle(
+                                            color = Color(0xFF4ADE80).copy(alpha = (1f - p) * 0.7f),
+                                            radius = 12f + p * 34f,
+                                            center = Offset(cx, cy),
+                                            style = Stroke(width = 3f * (1f - p))
+                                        )
+                                        for (k in 0 until 10) {
+                                            val ang = k * 0.628318f
+                                            val r0 = 8f + p * 18f
+                                            val r1 = 14f + p * 36f
+                                            drawLine(
+                                                color = (if (k % 2 == 0) Color(0xFFFB923C) else Color(0xFF2DD4BF)).copy(alpha = 1f - p),
+                                                start = Offset(cx + cos(ang) * r0, cy + sin(ang) * r0),
+                                                end = Offset(cx + cos(ang) * r1, cy + sin(ang) * r1),
+                                                strokeWidth = 2.5f
+                                            )
+                                        }
+                                    }
+                                }
                             }
                             Surface(color = OledColors.SurfaceElevated, shape = RoundedCornerShape(99.dp)) {
                                 Text(
@@ -462,6 +539,21 @@ fun LabScreen(
                                     } else {
                                         selectedNodeId = nodeId
                                     }
+                                }
+                            },
+                            onComputeDragTargets = { dragId ->
+                                if (curAst != null) {
+                                    val tgts = MathAstDrag.computeDropTargets(curAst.body, dragId)
+                                    MathAstDrag.targetsToJson(dragId, tgts)
+                                } else "{}"
+                            },
+                            onDragDrop = { dragId, targetId, action ->
+                                onDragDrop(dragId, targetId, action)
+                            },
+                            onHaptic = { kind ->
+                                when (kind) {
+                                    "lift", "confirm" -> haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    else -> haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 }
                             },
                             onTap = if (hasTouch) null else { { onOpenFullscreen(curAst?.toCleanLimitKaTeX() ?: curState.limitLatex) } }
@@ -863,7 +955,10 @@ fun LabScreen(
                         .clip(RoundedCornerShape(14.dp))
                         .combinedClickable(
                             enabled = enabled,
-                            onClick = { onApplyAction("evaluate", "whole", "", "{}") },
+                            onClick = {
+                                if (curAst != null) onAstLocalTransform(curAst.body.id, "evaluate", "")
+                                else onApplyAction("evaluate", "whole", "", "{}")
+                            },
                             onLongClick = { showHelp("lab_evaluate") }
                         ),
                     shape = RoundedCornerShape(14.dp),
@@ -877,6 +972,118 @@ fun LabScreen(
                         Icon(Icons.Rounded.Calculate, contentDescription = null, tint = if (enabled) Color.Black else OledColors.TextMuted, modifier = Modifier.size(19.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Evaluate Limit Now (Check Result)", color = if (enabled) Color.Black else OledColors.TextMuted, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                    }
+                }
+            }
+
+            // Tactical Victory Card (appears ONLY after reaching a valid result — never restricts play!)
+            AnimatedVisibility(visible = lab.completedResult != null) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = OledColors.GreenSoft,
+                    border = BorderStroke(1.5.dp, OledColors.Green.copy(alpha = 0.7f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(22.dp))
+                                Column {
+                                    Text(
+                                        text = lab.completedMedal ?: "Creative Proof",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = OledColors.Green,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                    Text(
+                                        text = lab.completedMedalDesc ?: "Solved freely!",
+                                        fontSize = 11.sp,
+                                        color = OledColors.TextSecondary
+                                    )
+                                }
+                            }
+                            Surface(color = OledColors.Background.copy(alpha = 0.6f), shape = RoundedCornerShape(99.dp)) {
+                                Text(
+                                    text = "${lab.cursor} steps",
+                                    fontSize = 11.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = OledColors.TextPrimary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = onSolveAnotherWay,
+                                shape = RoundedCornerShape(11.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = OledColors.Teal, contentColor = Color.Black),
+                                modifier = Modifier.weight(1f).height(40.dp)
+                            ) {
+                                Text("Solve Another Way", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                            }
+                            OutlinedButton(
+                                onClick = onNewRandom,
+                                shape = RoundedCornerShape(11.dp),
+                                border = BorderStroke(1.dp, OledColors.Green),
+                                modifier = Modifier.height(40.dp)
+                            ) {
+                                Text("Next", color = OledColors.Green, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Collapsible Saved Branches Comparison (Branching Replay)
+            if (lab.savedBranches.isNotEmpty()) {
+                var expandBranches by remember { mutableStateOf(false) }
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = OledColors.Surface,
+                    border = BorderStroke(1.dp, OledColors.Teal.copy(alpha = 0.45f))
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { expandBranches = !expandBranches },
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Previous Paths (${lab.savedBranches.size}) — tap to compare", style = MaterialTheme.typography.labelMedium, color = OledColors.Teal)
+                            Text(if (expandBranches) "▲" else "▼", color = OledColors.Teal, fontSize = 11.sp)
+                        }
+                        AnimatedVisibility(visible = expandBranches) {
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                lab.savedBranches.forEach { br ->
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(9.dp),
+                                        color = OledColors.SurfaceElevated
+                                    ) {
+                                        Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                Text("Path ${br.id} • ${br.medal}", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = OledColors.TextPrimary)
+                                                Text("${br.steps} steps", fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, color = OledColors.Green)
+                                            }
+                                            Text(
+                                                text = br.actions.joinToString(" → "),
+                                                fontSize = 10.sp,
+                                                color = OledColors.TextSecondary,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

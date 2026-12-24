@@ -200,13 +200,18 @@ fun Expr.toCleanKaTeX(): String = when (this) {
     is Expr.Group -> "\\left(${inner.toCleanKaTeX()}\\right)"
 }
 
-private fun wrapHtmlNode(id: String, kind: String, depth: Int, leaf: Boolean, inner: String): String {
+private fun wrapHtmlNode(id: String, kind: String, depth: Int, leaf: Boolean, inner: String, originIds: List<String> = emptyList()): String {
     val lf = if (leaf) "1" else "0"
-    return "\\htmlId{$id}{\\htmlClass{tap-node}{\\htmlData{kind=$kind,depth=$depth,leaf=$lf}{$inner}}}"
+    val origAttr = if (originIds.isNotEmpty()) ",origins=${originIds.joinToString("|")}" else ""
+    return "\\htmlId{$id}{\\htmlClass{tap-node}{\\htmlData{kind=$kind,depth=$depth,leaf=$lf$origAttr}{$inner}}}"
+}
+
+private fun wrapFuncHead(parentId: String, depth: Int, cmdLatex: String): String {
+    return "\\htmlId{hd_$parentId}{\\htmlClass{tap-head}{\\htmlData{kind=head,depth=$depth,leaf=1,target=$parentId}{$cmdLatex}}}"
 }
 
 fun Expr.toInteractiveKaTeX(depth: Int = 0, selectedIds: Set<String> = emptySet()): String = when (this) {
-    is Expr.Num -> wrapHtmlNode(id, "num", depth, true, value)
+    is Expr.Num -> wrapHtmlNode(id, "num", depth, true, value, originIds)
     is Expr.Sym -> {
         val tex = when (name) {
             "pi" -> "\\pi"
@@ -214,12 +219,12 @@ fun Expr.toInteractiveKaTeX(depth: Int = 0, selectedIds: Set<String> = emptySet(
             "-oo" -> "-\\infty"
             else -> name
         }
-        wrapHtmlNode(id, "sym", depth, true, tex)
+        wrapHtmlNode(id, "sym", depth, true, tex, originIds)
     }
     is Expr.Neg -> {
         val inner = child.toInteractiveKaTeX(depth + 1, selectedIds)
         val body = if (child is Expr.Add) "-\\left($inner\\right)" else "-$inner"
-        wrapHtmlNode(id, "neg", depth, false, body)
+        wrapHtmlNode(id, "neg", depth, false, body, originIds)
     }
     is Expr.Add -> {
         val joined = terms.mapIndexed { idx, t ->
@@ -232,7 +237,7 @@ fun Expr.toInteractiveKaTeX(depth: Int = 0, selectedIds: Set<String> = emptySet(
             }
             "$opTex$termTex"
         }.joinToString("")
-        wrapHtmlNode(id, "add", depth, false, joined)
+        wrapHtmlNode(id, "add", depth, false, joined, originIds)
     }
     is Expr.Mul -> {
         val joined = factors.mapIndexed { i, f ->
@@ -242,39 +247,40 @@ fun Expr.toInteractiveKaTeX(depth: Int = 0, selectedIds: Set<String> = emptySet(
             else if (!implicit || f is Expr.Num || (factors[i - 1] is Expr.Num && f is Expr.Pow && f.base is Expr.Num)) " \\cdot $wrapped"
             else " $wrapped"
         }.joinToString("")
-        wrapHtmlNode(id, "mul", depth, false, joined)
+        wrapHtmlNode(id, "mul", depth, false, joined, originIds)
     }
     is Expr.Frac -> {
         val nTex = num.toInteractiveKaTeX(depth + 1, selectedIds)
         val dTex = den.toInteractiveKaTeX(depth + 1, selectedIds)
-        wrapHtmlNode(id, "frac", depth, false, "\\frac{$nTex}{$dTex}")
+        wrapHtmlNode(id, "frac", depth, false, "\\frac{$nTex}{$dTex}", originIds)
     }
     is Expr.Pow -> {
         val b = base.toInteractiveKaTeX(depth + 1, selectedIds)
         val bw = if (base is Expr.Add || base is Expr.Mul || base is Expr.Neg || base is Expr.Frac) "\\left($b\\right)" else b
         val e = exp.toInteractiveKaTeX(depth + 1, selectedIds)
-        wrapHtmlNode(id, "pow", depth, false, "{$bw}^{$e}")
+        wrapHtmlNode(id, "pow", depth, false, "{$bw}^{$e}", originIds)
     }
     is Expr.Root -> {
         val rTex = radicand.toInteractiveKaTeX(depth + 1, selectedIds)
         val inner = if (index == null) "\\sqrt{$rTex}" else "\\sqrt[${index.toInteractiveKaTeX(depth + 1, selectedIds)}]{$rTex}"
-        wrapHtmlNode(id, "root", depth, false, inner)
+        wrapHtmlNode(id, "root", depth, false, inner, originIds)
     }
     is Expr.Func -> {
         val aTex = args.joinToString(", ") { it.toInteractiveKaTeX(depth + 1, selectedIds) }
         val inner = when (name) {
             "abs", "Abs" -> "\\left|$aTex\\right|"
-            "sin" -> "\\sin\\left($aTex\\right)"
-            "cos" -> "\\cos\\left($aTex\\right)"
-            "tan" -> "\\tan\\left($aTex\\right)"
-            "ln", "log" -> "\\ln\\left($aTex\\right)"
-            else -> "\\operatorname{$name}\\left($aTex\\right)"
+            "sin" -> "${wrapFuncHead(id, depth + 1, "\\sin")}\\left($aTex\\right)"
+            "cos" -> "${wrapFuncHead(id, depth + 1, "\\cos")}\\left($aTex\\right)"
+            "tan" -> "${wrapFuncHead(id, depth + 1, "\\tan")}\\left($aTex\\right)"
+            "ln", "log" -> "${wrapFuncHead(id, depth + 1, "\\ln")}\\left($aTex\\right)"
+            "exp" -> "${wrapFuncHead(id, depth + 1, "\\exp")}\\left($aTex\\right)"
+            else -> "${wrapFuncHead(id, depth + 1, "\\operatorname{$name}")}\\left($aTex\\right)"
         }
-        wrapHtmlNode(id, "func", depth, false, inner)
+        wrapHtmlNode(id, "func", depth, false, inner, originIds)
     }
     is Expr.Group -> {
         val inTex = inner.toInteractiveKaTeX(depth + 1, selectedIds)
-        wrapHtmlNode(id, "group", depth, false, "\\left($inTex\\right)")
+        wrapHtmlNode(id, "group", depth, false, "\\left($inTex\\right)", originIds)
     }
 }
 

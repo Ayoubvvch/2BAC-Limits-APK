@@ -9,6 +9,7 @@ import sympy as sp
 from engine.ast_cas import (
     X,
     ast_to_sympy,
+    classify_indeterminate_form,
     sympy_to_ast,
     transform_ast_local,
     verify_step_oracle,
@@ -113,7 +114,20 @@ def run_all() -> None:
     assert r_tan["new_sub_ast"]["type"] == "Frac"
     print("[PASS] 7) Localized conj_2 & tan_sin_cos return clean normalized AST")
 
-    print("\nALL 7 AST CAS & 3-TIER ORACLE TESTS PASSED (0 failures)!")
+    # 8) Boss Shield classifier: 0/0, oo/oo, oo-oo, 0*oo, READY
+    s_00 = classify_indeterminate_form(sympy_to_ast((X**2 - 1) / (X - 1)), "x", "1", "BOTH")
+    assert s_00["code"] == "0/0" and s_00["is_indeterminate"], s_00
+    s_ii = classify_indeterminate_form(sympy_to_ast((X**2 + 1) / (2 * X**2 - 3)), "x", "+oo", "PLUS")
+    assert s_ii["code"] == "oo/oo" and s_ii["is_indeterminate"], s_ii
+    s_im = classify_indeterminate_form(sympy_to_ast(sp.sqrt(X**2 + X) - X), "x", "+oo", "PLUS")
+    assert s_im["code"] == "oo-oo" and s_im["is_indeterminate"], s_im
+    s_0i = classify_indeterminate_form(sympy_to_ast(X * sp.exp(X)), "x", "-oo", "MINUS")
+    assert s_0i["code"] == "0*oo" and s_0i["is_indeterminate"], s_0i
+    s_ok = classify_indeterminate_form(sympy_to_ast(X + 1), "x", "1", "BOTH")
+    assert s_ok["code"] == "READY" and s_ok["is_ready"] and not s_ok["is_indeterminate"], s_ok
+    print("[PASS] 8) Boss Shield classifier (0/0, oo/oo, oo-oo, 0*oo, READY)")
+
+    print("\nALL 8 AST CAS, ORACLE & BOSS SHIELD TESTS PASSED (0 failures)!")
 
 
 if __name__ == "__main__":

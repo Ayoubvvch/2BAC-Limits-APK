@@ -29,6 +29,7 @@ from engine import (
 from engine.mental_chain import build_highlighted_latex, build_mental_chain
 from engine.readiness import evaluate_readiness
 from engine.ast_cas import (
+    classify_indeterminate_form,
     diagnose_form_ast,
     transform_ast_local,
     verify_step_oracle,

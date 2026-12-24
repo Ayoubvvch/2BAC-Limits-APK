@@ -73,7 +73,10 @@ import kotlin.math.roundToInt
 
 class AndroidMathBridge(
     private val onMetricsUpdate: (heightCssPx: Int, overflows: Boolean) -> Unit,
-    private val onNodeTapCallback: ((String) -> Unit)? = null
+    private val onNodeTapCallback: ((String) -> Unit)? = null,
+    private val onDragStartCallback: ((String) -> Unit)? = null,
+    private val onDragDropCallback: ((dragId: String, targetId: String, action: String) -> Unit)? = null,
+    private val onHapticCallback: ((String) -> Unit)? = null
 ) {
     @JavascriptInterface
     fun onMetrics(heightCssPx: Int, overflows: Boolean) {
@@ -84,11 +87,28 @@ class AndroidMathBridge(
     fun onNodeTap(nodeId: String) {
         onNodeTapCallback?.invoke(nodeId)
     }
+
+    @JavascriptInterface
+    fun onDragStart(nodeId: String) {
+        onDragStartCallback?.invoke(nodeId)
+    }
+
+    @JavascriptInterface
+    fun onDragDrop(dragId: String, targetId: String, action: String) {
+        onDragDropCallback?.invoke(dragId, targetId, action)
+    }
+
+    @JavascriptInterface
+    fun onHaptic(kind: String) {
+        onHapticCallback?.invoke(kind)
+    }
 }
 
 @SuppressLint("ViewConstructor")
 private class MathCanvasWebView(context: Context) : WebView(context) {
     var allowHorizontalPan: Boolean = true
+    var allowNodeDrag: Boolean = false
+    var isNodeDragActive: Boolean = false
     var onTapFormula: (() -> Unit)? = null
 
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
@@ -103,29 +123,40 @@ private class MathCanvasWebView(context: Context) : WebView(context) {
                 downX = event.x
                 downY = event.y
                 isDragging = false
-                if (allowHorizontalPan) {
+                if (allowHorizontalPan || allowNodeDrag) {
                     parent?.requestDisallowInterceptTouchEvent(true)
                 }
             }
             MotionEvent.ACTION_MOVE -> {
-                val dx = abs(event.x - downX)
-                val dy = abs(event.y - downY)
-                if (dx > touchSlop || dy > touchSlop) {
-                    isDragging = true
-                    if (dy > dx * 1.15f) {
-                        parent?.requestDisallowInterceptTouchEvent(false)
-                    } else if (allowHorizontalPan) {
-                        parent?.requestDisallowInterceptTouchEvent(true)
+                if (isNodeDragActive) {
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                } else {
+                    val dx = abs(event.x - downX)
+                    val dy = abs(event.y - downY)
+                    if (dx > touchSlop || dy > touchSlop) {
+                        isDragging = true
+                        if (dy > dx * 1.15f && !allowNodeDrag) {
+                            parent?.requestDisallowInterceptTouchEvent(false)
+                        } else if (dy > dx * 1.8f && allowNodeDrag) {
+                            // Keep parent locked during sharp vertical breakaway drags inside Lab!
+                            parent?.requestDisallowInterceptTouchEvent(true)
+                        } else if (allowHorizontalPan) {
+                            parent?.requestDisallowInterceptTouchEvent(true)
+                        } else {
+                            parent?.requestDisallowInterceptTouchEvent(false)
+                        }
                     }
                 }
             }
             MotionEvent.ACTION_UP -> {
+                isNodeDragActive = false
                 parent?.requestDisallowInterceptTouchEvent(false)
                 if (!isDragging) {
                     onTapFormula?.invoke()
                 }
             }
             MotionEvent.ACTION_CANCEL -> {
+                isNodeDragActive = false
                 parent?.requestDisallowInterceptTouchEvent(false)
             }
         }
@@ -216,7 +247,10 @@ fun KaTeXFormulaView(
     interactive: Boolean = false,
     selectedNodeId: String? = null,
     pairNodeIds: List<String> = emptyList(),
-    onNodeTap: ((String) -> Unit)? = null
+    onNodeTap: ((String) -> Unit)? = null,
+    onComputeDragTargets: ((dragId: String) -> String)? = null,
+    onDragDrop: ((dragId: String, targetId: String, action: String) -> Unit)? = null,
+    onHaptic: ((String) -> Unit)? = null
 ) {
     val context = LocalContext.current
     var measuredHeightDp by remember { mutableIntStateOf(minHeightDp) }
@@ -236,6 +270,9 @@ fun KaTeXFormulaView(
     val latestOnOverflow by rememberUpdatedState(onOverflowChanged)
     val latestOnTap by rememberUpdatedState(onTap)
     val latestOnNodeTap by rememberUpdatedState(onNodeTap)
+    val latestOnComputeTargets by rememberUpdatedState(onComputeDragTargets)
+    val latestOnDragDrop by rememberUpdatedState(onDragDrop)
+    val latestOnHaptic by rememberUpdatedState(onHaptic)
 
     fun pushRender(wv: WebView) {
         if (isDisposed) return
@@ -267,6 +304,31 @@ fun KaTeXFormulaView(
                 webViewRef?.post {
                     if (isDisposed) return@post
                     latestOnNodeTap?.invoke(nodeId)
+                }
+            },
+            onDragStartCallback = { dragId ->
+                if (isDisposed) return@AndroidMathBridge
+                webViewRef?.post {
+                    if (isDisposed) return@post
+                    webViewRef?.isNodeDragActive = true
+                    val json = latestOnComputeTargets?.invoke(dragId) ?: "{}"
+                    val qJson = JSONObject.quote(json)
+                    try { webViewRef?.evaluateJavascript("window.setDragTargets($qJson);", null) } catch (_: Throwable) {}
+                }
+            },
+            onDragDropCallback = { dragId, targetId, action ->
+                if (isDisposed) return@AndroidMathBridge
+                webViewRef?.post {
+                    if (isDisposed) return@post
+                    webViewRef?.isNodeDragActive = false
+                    latestOnDragDrop?.invoke(dragId, targetId, action)
+                }
+            },
+            onHapticCallback = { kind ->
+                if (isDisposed) return@AndroidMathBridge
+                webViewRef?.post {
+                    if (isDisposed) return@post
+                    latestOnHaptic?.invoke(kind)
                 }
             }
         )
@@ -308,6 +370,7 @@ fun KaTeXFormulaView(
             if (!isDisposed) {
                 view.onTapFormula = if (latestInteractive) null else latestOnTap
                 view.allowHorizontalPan = overflows
+                view.allowNodeDrag = latestInteractive
             }
         },
         onRelease = { view ->

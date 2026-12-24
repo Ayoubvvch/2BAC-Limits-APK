@@ -13,6 +13,7 @@ import com.ayoub.baclimits.data.LimitAstState
 import com.ayoub.baclimits.data.LimitDir
 import com.ayoub.baclimits.data.LimitsRepository
 import com.ayoub.baclimits.data.LocalizedMessage
+import com.ayoub.baclimits.data.MathAstDrag
 import com.ayoub.baclimits.data.MathAstJson
 import com.ayoub.baclimits.data.MathAstOps
 import com.ayoub.baclimits.data.OfflineLimitsEngineHolder
@@ -41,6 +42,14 @@ enum class MainTab {
     Settings
 }
 
+data class LabBranch(
+    val id: Int,
+    val medal: String,
+    val steps: Int,
+    val finalResult: String,
+    val actions: List<String>
+)
+
 data class LabUiState(
     val technique: String = "poly_factor",
     val difficulty: Int = 1,
@@ -55,7 +64,12 @@ data class LabUiState(
     val options: SandboxOptions = SandboxOptions(false, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList()),
     val showExpectedPlan: Boolean = false,
     val isBusy: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    val shieldShatterEvent: Int = 0,
+    val completedResult: String? = null,
+    val completedMedal: String? = null,
+    val completedMedalDesc: String? = null,
+    val savedBranches: List<LabBranch> = emptyList()
 ) {
     val currentState: SandboxState?
         get() = history.getOrNull(cursor)
@@ -430,7 +444,11 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                                 options = res.options,
                                 showExpectedPlan = false,
                                 isBusy = false,
-                                error = null
+                                error = null,
+                                completedResult = null,
+                                completedMedal = null,
+                                completedMedalDesc = null,
+                                savedBranches = emptyList()
                             )
                         )
                     }
@@ -474,7 +492,11 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                                 options = res.options,
                                 showExpectedPlan = false,
                                 isBusy = false,
-                                error = null
+                                error = null,
+                                completedResult = null,
+                                completedMedal = null,
+                                completedMedalDesc = null,
+                                savedBranches = emptyList()
                             )
                         )
                     }
@@ -521,6 +543,11 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                         val nextOptsHist = baseOpts + step.options
                         val nextAstHist = baseAsts + nextAst
                         val nextOracleHist = baseOracles + eqVerdict
+                        val prevWasIndet = st.lab.currentState?.formStatus == "indet"
+                        val nowResolved = step.state.formStatus == "resolved"
+                        val shatter = if (prevWasIndet && nowResolved) st.lab.shieldShatterEvent + 1 else st.lab.shieldShatterEvent
+                        val evalDone = action == "evaluate" && step.state.noteKind == "ok"
+                        val medalPair = if (evalDone) computeTacticalMedal(nextHist.drop(1).map { it.actionLabel }, nextHist.lastIndex) else null
                         st.copy(
                             lab = st.lab.copy(
                                 history = nextHist,
@@ -531,7 +558,11 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                                 cursor = nextHist.lastIndex,
                                 options = step.options,
                                 isBusy = false,
-                                error = null
+                                error = null,
+                                shieldShatterEvent = shatter,
+                                completedResult = if (evalDone) step.state.note else st.lab.completedResult,
+                                completedMedal = medalPair?.first ?: st.lab.completedMedal,
+                                completedMedalDesc = medalPair?.second ?: st.lab.completedMedalDesc
                             )
                         )
                     }
@@ -658,8 +689,11 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                             equivBadge = verdict.badge,
                             equivNote = verdict.counterexample
                         )
+                        val prevWasIndet = old.formStatus == "indet" || st.lab.history.getOrNull(targetCursor - 1)?.formStatus == "indet"
+                        val nowResolved = status == "resolved"
+                        val shatter = if (prevWasIndet && nowResolved) st.lab.shieldShatterEvent + 1 else st.lab.shieldShatterEvent
                         if (targetCursor in o.indices) o[targetCursor] = verdict
-                        st.copy(lab = st.lab.copy(history = h, oracleHistory = o))
+                        st.copy(lab = st.lab.copy(history = h, oracleHistory = o, shieldShatterEvent = shatter))
                     }
                 }
             } catch (_: Throwable) {
@@ -746,9 +780,22 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                         _uiState.update { st ->
                             val h = st.lab.history.toMutableList()
                             if (st.lab.cursor in h.indices) {
-                                h[st.lab.cursor] = h[st.lab.cursor].copy(note = res.note, noteKind = "ok")
+                                h[st.lab.cursor] = h[st.lab.cursor].copy(note = res.note, noteKind = "ok", formStatus = "resolved")
                             }
-                            st.copy(lab = st.lab.copy(history = h, isBusy = false, error = null))
+                            val trail = h.take(st.lab.cursor + 1).drop(1).map { it.actionLabel }
+                            val medal = computeTacticalMedal(trail, st.lab.cursor.coerceAtLeast(1))
+                            val shatter = if (st.lab.currentState?.formStatus == "indet") st.lab.shieldShatterEvent + 1 else st.lab.shieldShatterEvent
+                            st.copy(
+                                lab = st.lab.copy(
+                                    history = h,
+                                    isBusy = false,
+                                    error = null,
+                                    shieldShatterEvent = shatter,
+                                    completedResult = res.evalResult.ifBlank { res.note },
+                                    completedMedal = medal.first,
+                                    completedMedalDesc = medal.second
+                                )
+                            )
                         }
                     }
                     return@execute
@@ -792,6 +839,74 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
             return
         }
         commitPureAstStep(res.first, "Cancel Pair", "Cancelled matching factors (${res.second})!", guardToAdd = res.second, subABefore = curAst.body, subBAfter = res.first)
+    }
+
+    /** Commit a physical drag gesture computed purely in Kotlin (0 Python calls during drag!). */
+    fun labApplyDragDrop(dragId: String, targetId: String, action: String) {
+        val curAst = _uiState.value.lab.currentAst ?: return
+        val targets = MathAstDrag.computeDropTargets(curAst.body, dragId)
+        val chosen = targets.firstOrNull { it.targetId == targetId && it.action == action }
+            ?: targets.firstOrNull { it.targetId == targetId }
+            ?: return
+        val niceNote = when (chosen.action) {
+            "CANCEL" -> "Sniped & cancelled matching factor${chosen.guard?.let { " ($it)" } ?: ""}!"
+            "FACTOR" -> "Reverse-distributed common factor cleanly!"
+            "FORCED_FACTOR" -> "Forced dominant factor out${chosen.guard?.let { " ($it)" } ?: ""}!"
+            "DISTRIBUTE" -> "Distributed factor across every term inside!"
+            "SPLIT_FRAC" -> "Split numerator terms over denominator!"
+            "MERGE_FRAC" -> "Merged fractions with shared denominator!"
+            "ROOT_EXTRACT" -> "Extracted factor from radical${chosen.guard?.let { " ($it)" } ?: ""}!"
+            else -> "Reordered term/factor (sign carried cleanly!)."
+        }
+        commitPureAstStep(
+            newBody = chosen.resultExpr,
+            actionLabel = chosen.badge,
+            note = niceNote,
+            guardToAdd = chosen.guard,
+            subABefore = curAst.body,
+            subBAfter = chosen.resultExpr
+        )
+    }
+
+    /** Branching Replay: save completed derivation path & rewind to step 0 to try another method! */
+    fun labSolveAnotherWay() {
+        _uiState.update { st ->
+            val lab = st.lab
+            if (lab.history.isEmpty()) return@update st
+            val actions = lab.history.take(lab.cursor + 1).drop(1).map { it.actionLabel }
+            val saved = if (lab.completedResult != null && lab.completedMedal != null) {
+                lab.savedBranches + LabBranch(
+                    id = lab.savedBranches.size + 1,
+                    medal = lab.completedMedal,
+                    steps = lab.cursor.coerceAtLeast(1),
+                    finalResult = lab.completedResult,
+                    actions = actions
+                )
+            } else lab.savedBranches
+            val restoredOpts = lab.optionsHistory.getOrNull(0) ?: lab.options
+            st.copy(
+                lab = lab.copy(
+                    cursor = 0,
+                    options = restoredOpts,
+                    completedResult = null,
+                    completedMedal = null,
+                    completedMedalDesc = null,
+                    savedBranches = saved,
+                    error = null
+                )
+            )
+        }
+    }
+
+    private fun computeTacticalMedal(actions: List<String>, steps: Int): Pair<String, String> {
+        val joined = actions.joinToString(" ").lowercase()
+        return when {
+            "conjugate" in joined || "conj" in joined -> "Clean Conjugate" to "Cleared the radical cleanly without clutter."
+            "forced" in joined || "dominant" in joined -> "Dominant Sniper" to "Pulled out the leading power like an exam rubric."
+            "t =" in joined || "subst" in joined -> "Smart Shift" to "Simplified the target point via variable substitution."
+            "cancel" in joined && steps <= 3 -> "Sniper Cancel" to "Minimal steps — direct surgical cancellation!"
+            else -> "Creative Proof" to "Solved freely via your own derivation path!"
+        }
     }
 
     fun labUndo() = _uiState.update { st ->

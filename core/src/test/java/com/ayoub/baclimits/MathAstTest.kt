@@ -1,6 +1,7 @@
 package com.ayoub.baclimits
 
 import com.ayoub.baclimits.data.Expr
+import com.ayoub.baclimits.data.MathAstDrag
 import com.ayoub.baclimits.data.MathAstOps
 import com.ayoub.baclimits.data.Sign
 import com.ayoub.baclimits.data.SignedTerm
@@ -103,5 +104,77 @@ class MathAstTest {
         val moved = MathAstOps.commuteSibling(sum, "n2", -1)
         assertNotNull(moved)
         assertEquals("−4 + x", moved!!.toPlainText())
+    }
+
+    @Test
+    fun funcHead_wrapsTanCommandWithTargetParentId() {
+        val tan4x = Expr.Func(
+            "n5",
+            "tan",
+            listOf(Expr.Mul("n6", listOf(Expr.Num("n7", "4"), Expr.Sym("n8", "x"))))
+        )
+        val inter = tan4x.toInteractiveKaTeX()
+        assertTrue(inter.contains("\\htmlId{hd_n5}{"))
+        assertTrue(inter.contains("kind=head"))
+        assertTrue(inter.contains("leaf=1,target=n5"))
+    }
+
+    @Test
+    fun dragTargets_factorAndForcedFactor() {
+        val x = Expr.Sym("n2", "x")
+        val xSq = Expr.Pow("n1", x, Expr.Num("n3", "2"))
+        val threeX = Expr.Mul("n4", listOf(Expr.Num("n5", "3"), Expr.Sym("n6", "x")))
+        val add = Expr.Add("n0", listOf(SignedTerm("t1", Sign.PLUS, xSq), SignedTerm("t2", Sign.PLUS, threeX)))
+        val tgts = MathAstDrag.computeDropTargets(add, "n6")
+        val fac = tgts.firstOrNull { it.targetId == xSq.id && it.action == "FACTOR" }
+        assertNotNull(fac)
+        assertEquals("x(x + 3)", fac!!.resultExpr.toPlainText())
+
+        // Forced factor: drag x^2 onto 3x -> x^2(...)
+        val tgtsForced = MathAstDrag.computeDropTargets(add, "n1")
+        assertTrue(tgtsForced.any { it.action == "FACTOR" || it.action == "FORCED_FACTOR" || it.action == "COMMUTE" })
+    }
+
+    @Test
+    fun dragTargets_rootExtractEvenEnforcesAbs() {
+        val x = Expr.Sym("n2", "x")
+        val xSq = Expr.Pow("n1", x, Expr.Num("n3", "2"))
+        val add = Expr.Add("n4", listOf(SignedTerm("t1", Sign.PLUS, xSq), SignedTerm("t2", Sign.PLUS, Expr.Sym("n5", "x"))))
+        val root = Expr.Root("n0", add, null)
+        val tgts = MathAstDrag.computeDropTargets(root, "n1")
+        val ext = tgts.firstOrNull { it.action == "ROOT_EXTRACT" }
+        assertNotNull(ext)
+        assertTrue(ext!!.resultExpr.toPlainText().startsWith("|x|"))
+    }
+
+    @Test
+    fun dragTargets_distributeFactorIntoGroup() {
+        val grp = Expr.Group(
+            "n2",
+            Expr.Add("n3", listOf(SignedTerm("t1", Sign.PLUS, Expr.Sym("n4", "x")), SignedTerm("t2", Sign.PLUS, Expr.Num("n5", "3"))))
+        )
+        val mul = Expr.Mul("n0", listOf(Expr.Num("n1", "2"), grp))
+        val tgts = MathAstDrag.computeDropTargets(mul, "n1")
+        val dist = tgts.firstOrNull { it.action == "DISTRIBUTE" }
+        assertNotNull(dist)
+        assertEquals("2x + 2·3", dist!!.resultExpr.toPlainText())
+        assertTrue(dist.resultExpr is Expr.Add)
+    }
+
+    @Test
+    fun dragTargets_cancelAcrossFracAndSplit() {
+        val numAdd = Expr.Add(
+            "n1",
+            listOf(SignedTerm("t1", Sign.PLUS, Expr.Sym("n2", "x")), SignedTerm("t2", Sign.PLUS, Expr.Num("n3", "1")))
+        )
+        val frac = Expr.Frac("n0", numAdd, Expr.Sym("n4", "x"))
+        val tgts = MathAstDrag.computeDropTargets(frac, "n2")
+        assertTrue(tgts.any { it.action == "SPLIT_FRAC" })
+
+        val fracMul = Expr.Frac("n10", Expr.Mul("n11", listOf(Expr.Sym("n12", "x"), Expr.Num("n13", "5"))), Expr.Sym("n14", "x"))
+        val cancelTgts = MathAstDrag.computeDropTargets(fracMul, "n12")
+        val can = cancelTgts.firstOrNull { it.action == "CANCEL" }
+        assertNotNull(can)
+        assertEquals("5", can!!.resultExpr.toPlainText())
     }
 }

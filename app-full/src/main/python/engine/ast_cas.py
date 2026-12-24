@@ -967,19 +967,136 @@ def transform_ast_local(
     }
 
 
-def diagnose_form_ast(ast_node: dict[str, Any], var_name: str, target_str: str, direction: str) -> dict[str, str]:
-    """Quick X-ray form diagnosis for Kotlin AST."""
-    from .sandbox import inspect_form
-
+def classify_indeterminate_form(ast_node: dict[str, Any], var_name: str, target_str: str, direction: str) -> dict[str, Any]:
+    """Fast (<10ms) Boss Shield classifier returning indeterminate form code + ready state."""
     var = _VARS.get(var_name, X)
-    t_low = target_str.replace("−", "-").strip().lower()
-    if t_low in ("+oo", "oo", "∞", "+∞"):
-        pk, ps, side = "+oo", "+oo", "+oo"
-    elif t_low in ("-oo", "-∞"):
-        pk, ps, side = "-oo", "-oo", "-oo"
-    else:
-        pk = "finite"
-        ps = t_low.replace("π", "pi")
-        side = "right" if direction == "PLUS" else ("left" if direction == "MINUS" else "both")
     expr = ast_to_sympy(ast_node, use_real_root=True)
-    return inspect_form(expr, var, pk, ps, side)
+    pt, d = _point_sympy_val(target_str)
+    d_eff = "-" if direction == "MINUS" else ("+" if direction == "PLUS" else d)
+    near_pts, _ = _sample_points(var_name, target_str, direction)
+
+    def _fast_lim_kind(sub_e: sp.Expr) -> tuple[str, float | None]:
+        """Classify sub-expression limit as 'zero' | 'pos_inf' | 'neg_inf' | 'finite' | 'unknown'."""
+        try:
+            if not sub_e.free_symbols:
+                fv = float(sp.N(sub_e))
+                if abs(fv) < 1e-10:
+                    return ("zero", 0.0)
+                return ("finite", fv)
+            fn = _fast_compile(sub_e, var)
+            # Direct substitution check FIRST for finite targets (instant exact 0/0 & k/0± detection!)
+            if pt.is_finite:
+                dv_pt = _safe_eval(fn, float(sp.N(pt)))
+                if dv_pt is not None:
+                    if abs(dv_pt) < 1e-9:
+                        return ("zero", 0.0)
+                    # Verify continuity via closest near point before declaring finite
+                    v_near = _safe_eval(fn, near_pts[-1])
+                    if v_near is not None and abs(v_near - dv_pt) / max(1.0, abs(dv_pt)) < 0.15:
+                        return ("finite", dv_pt)
+            vals = []
+            for pv in near_pts:
+                v = _safe_eval(fn, pv)
+                if v is not None:
+                    vals.append(v)
+            if len(vals) >= 2:
+                last = vals[-1]
+                prev = vals[0]
+                if abs(last) < 5e-3 and abs(last) <= max(1e-6, abs(prev) * 0.35):
+                    return ("zero", 0.0)
+                if abs(last) > 1e4 and abs(last) > max(10.0, abs(prev) * 1.8):
+                    return ("pos_inf" if last > 0 else "neg_inf", None)
+                if abs(last - vals[-2]) / max(1.0, abs(last)) < 0.05:
+                    return ("finite", last)
+        except Exception:
+            pass
+        # Quick SymPy fallback on simple atoms only
+        try:
+            if len(sub_e.atoms()) <= 16:
+                r = sp.limit(sub_e, var, pt, d_eff)
+                if r == 0:
+                    return ("zero", 0.0)
+                if r == sp.oo:
+                    return ("pos_inf", None)
+                if r == -sp.oo:
+                    return ("neg_inf", None)
+                if r.is_real and r.is_finite:
+                    return ("finite", float(sp.N(r)))
+        except Exception:
+            pass
+        return ("unknown", None)
+
+    def _out(code: str, label: str, is_indet: bool, is_ready: bool, summary: str, eval_val: str = "") -> dict[str, Any]:
+        return {
+            "code": code,
+            "label": label,
+            "form_badge": label,
+            "form_status": "indet" if is_indet else ("resolved" if is_ready else ("needs_sign" if code == "NEED_SIGN" else "info")),
+            "form_summary": summary,
+            "is_indeterminate": is_indet,
+            "is_ready": is_ready,
+            "eval_value": eval_val,
+        }
+
+    # Check if already constant
+    if not expr.free_symbols:
+        val_txt = str(sp.simplify(expr)).replace("oo", "∞")
+        return _out("READY", f"✓ {val_txt}", False, True, f"Resolved! Value is {val_txt}.", val_txt)
+
+    # Check top-level AST Frac directly (preserves student's exact top/bottom before SymPy cancels!)
+    if ast_node.get("type") == "Frac":
+        n_ast = ast_node["num"]
+        d_ast = ast_node["den"]
+        ne = ast_to_sympy(n_ast, use_real_root=True)
+        de = ast_to_sympy(d_ast, use_real_root=True)
+        nk, nv = _fast_lim_kind(ne)
+        dk, dv = _fast_lim_kind(de)
+        if nk == "zero" and dk == "zero":
+            return _out("0/0", "0 / 0", True, False, "Boss Shield active: 0/0! Factor, Conjugate, or Cancel to shatter it.")
+        if nk in ("pos_inf", "neg_inf") and dk in ("pos_inf", "neg_inf"):
+            return _out("oo/oo", "∞ / ∞", True, False, "Boss Shield active: ∞/∞! Pull out dominant terms and cancel.")
+        if nk in ("finite", "pos_inf", "neg_inf") and dk == "zero":
+            return _out("NEED_SIGN", "k / 0±", False, False, "Shield cleared! Check denominator sign (0+ or 0−) with Evaluate.")
+        if nk == "zero" and dk in ("finite", "pos_inf", "neg_inf"):
+            return _out("READY", "Ready ✓ (0)", False, True, "Shield shattered! Numerator → 0, denominator nonzero → limit is 0.", "0")
+        if nk == "finite" and dk == "finite" and nv is not None and dv is not None and abs(dv) > 1e-8:
+            approx = nv / dv
+            return _out("READY", "Ready ✓", False, True, f"Shield shattered! Direct substitution works (≈ {approx:.4g}). Tap Evaluate!", f"{approx:.4g}")
+
+    # Check top-level Add for oo - oo
+    if ast_node.get("type") == "Add":
+        has_p = has_n = False
+        for st in ast_node.get("terms", []):
+            te = ast_to_sympy(st["expr"], use_real_root=True)
+            if st.get("sign") == "MINUS":
+                te = -te
+            tk, _ = _fast_lim_kind(te)
+            if tk == "pos_inf":
+                has_p = True
+            elif tk == "neg_inf":
+                has_n = True
+        if has_p and has_n:
+            return _out("oo-oo", "∞ − ∞", True, False, "Boss Shield active: ∞ − ∞! Try Conjugate, Dominant Term, or ±Pivot.")
+
+    # Check top-level Mul for 0 * oo
+    if ast_node.get("type") == "Mul":
+        kinds = [_fast_lim_kind(ast_to_sympy(f, use_real_root=True))[0] for f in ast_node.get("factors", [])]
+        if "zero" in kinds and any(k in ("pos_inf", "neg_inf") for k in kinds):
+            return _out("0*oo", "0 · ∞", True, False, "Boss Shield active: 0 · ∞! Rewrite as a fraction or substitute t.")
+
+    # Fallback: check overall fast limit convergence
+    fk, fv = _fast_lim_kind(expr)
+    if fk == "zero":
+        return _out("READY", "Ready ✓ (0)", False, True, "Direct evaluation ready (limit → 0).", "0")
+    if fk == "finite" and fv is not None:
+        return _out("READY", "Ready ✓", False, True, f"Direct evaluation ready (≈ {fv:.4g}). Tap Evaluate to confirm!", f"{fv:.4g}")
+    if fk in ("pos_inf", "neg_inf"):
+        sym_inf = "+∞" if fk == "pos_inf" else "−∞"
+        return _out("READY", f"Ready ✓ ({sym_inf})", False, True, f"Direct evaluation ready ({sym_inf}).", sym_inf)
+
+    return _out("ACTIVE", "Active", False, False, "Keep sculpting the expression — drag, tap, or evaluate anytime.")
+
+
+def diagnose_form_ast(ast_node: dict[str, Any], var_name: str, target_str: str, direction: str) -> dict[str, Any]:
+    """Quick X-ray form diagnosis & Boss Shield state for Kotlin AST (<10ms)."""
+    return classify_indeterminate_form(ast_node, var_name, target_str, direction)
