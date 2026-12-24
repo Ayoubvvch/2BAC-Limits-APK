@@ -430,8 +430,16 @@ fun LabScreen(
                     LabActionTile("Factor", "Pull out factor (top/bottom)", Icons.Rounded.Functions, Color(0xFF3B82F6), enabled, Modifier.weight(1f)) {
                         activeSheet = LabSheetKind.Factor
                     }
+                    LabActionTile("Dominant Term", "Pull out max power/base", Icons.Rounded.Bolt, Color(0xFF38BDF8), enabled, Modifier.weight(1f)) {
+                        onApplyAction("dominant", "whole", "", "{}")
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     LabActionTile("Cancel", "Cross out matching factors", Icons.Rounded.ContentCut, Color(0xFF4ADE80), enabled, Modifier.weight(1f)) {
                         onApplyAction("cancel", "whole", "", "{}")
+                    }
+                    LabActionTile("Simplify", "Clean messy expression", Icons.Rounded.AutoFixHigh, Color(0xFF93C5FD), enabled, Modifier.weight(1f)) {
+                        onApplyAction("simplify", "whole", "", "{}")
                     }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -480,11 +488,8 @@ fun LabScreen(
                     ) { activeSheet = LabSheetKind.Subst }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    LabActionTile("Algebra Rule", "|x|=±x, tan, ln, exp, split", Icons.Rounded.UnfoldMore, Color(0xFF34D399), enabled, Modifier.weight(1f)) {
+                    LabActionTile("Algebra Rule", "|x|=±x, tan, 1−cos, ln, exp, split fraction, powers", Icons.Rounded.UnfoldMore, Color(0xFF34D399), enabled, Modifier.weight(1f)) {
                         activeSheet = LabSheetKind.Identity
-                    }
-                    LabActionTile("Simplify", "Clean messy expression", Icons.Rounded.Bolt, Color(0xFF38BDF8), enabled, Modifier.weight(1f)) {
-                        onApplyAction("simplify", "whole", "", "{}")
                     }
                 }
                 Button(

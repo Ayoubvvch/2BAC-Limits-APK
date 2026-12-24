@@ -297,8 +297,144 @@ def _load_state_expr(state: dict[str, Any]) -> tuple[sp.Expr, sp.Symbol, str, st
     pt_sym = str(state.get("point_sympy") or "0")
     side = str(state.get("side") or "both")
     raw_srepr = str(state.get("expr_srepr") or "")
-    expr = sp.sympify(raw_srepr, locals={"x": X, "n": N, "t": T, "RootN": RootN})
+    with sp.evaluate(False):
+        expr = sp.sympify(raw_srepr, locals={"x": X, "n": N, "t": T, "RootN": RootN})
     return expr, var, var_name, pt_kind, pt_sym, side
+
+
+def _split_num_den_factors(expr: sp.Expr) -> tuple[list[sp.Expr], list[sp.Expr]]:
+    """Split expr into numerator & denominator factor lists WITHOUT expanding inner sums."""
+    num_f: list[sp.Expr] = []
+    den_f: list[sp.Expr] = []
+
+    def _collect(node: sp.Expr, in_den: bool) -> None:
+        if isinstance(node, sp.Mul):
+            for a in node.args:
+                _collect(a, in_den)
+            return
+        if isinstance(node, sp.Pow) and isinstance(node.exp, (sp.Integer, sp.Rational)) and node.exp < 0:
+            if node.exp == -1:
+                _collect(node.base, not in_den)
+            else:
+                target = num_f if in_den else den_f
+                target.append(sp.Pow(node.base, -node.exp, evaluate=False))
+            return
+        target = den_f if in_den else num_f
+        if node != 1:
+            target.append(node)
+
+    _collect(expr, False)
+    return num_f, den_f
+
+
+def _decompose_power(fac: sp.Expr) -> tuple[sp.Expr, sp.Expr]:
+    """Return (base, positive_exponent) for structural factor matching."""
+    if isinstance(fac, sp.Pow) and fac.exp.is_number and fac.exp > 0:
+        return fac.base, fac.exp
+    return fac, sp.Integer(1)
+
+
+def _rebuild_frac(num_f: list[sp.Expr], den_f: list[sp.Expr]) -> sp.Expr:
+    num_expr = sp.Integer(1) if not num_f else (num_f[0] if len(num_f) == 1 else sp.Mul(*num_f, evaluate=False))
+    if not den_f:
+        return num_expr
+    den_expr = den_f[0] if len(den_f) == 1 else sp.Mul(*den_f, evaluate=False)
+    return sp.Mul(num_expr, sp.Pow(den_expr, -1, evaluate=False), evaluate=False)
+
+
+def _structural_cancel(expr: sp.Expr) -> tuple[sp.Expr, list[str]]:
+    """Cancel matching factors between top & bottom WITHOUT re-expanding inner parentheses."""
+    num_f, den_f = _split_num_den_factors(expr)
+    if not den_f:
+        return expr, []
+
+    cancelled: list[str] = []
+    used_den: set[int] = set()
+    new_num: list[sp.Expr] = []
+    new_den = list(den_f)
+
+    for nf in num_f:
+        nb, ne = _decompose_power(nf)
+        matched = False
+        for j, df in enumerate(new_den):
+            if j in used_den:
+                continue
+            db, de = _decompose_power(df)
+            same_base = (sp.srepr(nb) == sp.srepr(db))
+            if not same_base:
+                try:
+                    same_base = sp.simplify(nb - db) == 0
+                except Exception:
+                    same_base = False
+            if same_base and ne.is_number and de.is_number:
+                common_e = min(ne, de)
+                if common_e > 0:
+                    cancelled.append(_plain_tex_short(nb if common_e == 1 else sp.Pow(nb, common_e)))
+                    rem_n = ne - common_e
+                    rem_d = de - common_e
+                    if rem_n > 0:
+                        new_num.append(nb if rem_n == 1 else sp.Pow(nb, rem_n, evaluate=False))
+                    if rem_d > 0:
+                        new_den[j] = nb if rem_d == 1 else sp.Pow(nb, rem_d, evaluate=False)
+                    else:
+                        used_den.add(j)
+                    matched = True
+                    break
+        if not matched:
+            new_num.append(nf)
+
+    kept_den = [df for j, df in enumerate(new_den) if j not in used_den]
+    if not cancelled:
+        return expr, []
+    return _rebuild_frac(new_num, kept_den), cancelled
+
+
+def _highest_poly_power(sub: sp.Expr, var: sp.Symbol) -> sp.Expr | None:
+    """Detect exact highest power of var (even deg >= 4) or dominant exp/base^n."""
+    if var == N:
+        bases = []
+        for p_node in sub.atoms(sp.Pow):
+            if p_node.exp.has(N) and p_node.base.is_Integer and p_node.base > 1:
+                bases.append(int(p_node.base))
+        if bases:
+            return max(bases) ** N
+    # Dominant exponential e^(k*x)
+    exp_k = []
+    for e_node in sub.atoms(sp.exp):
+        try:
+            poly_arg = sp.Poly(sp.expand(e_node.args[0]), var)
+            if poly_arg.degree() == 1:
+                lc = poly_arg.LC()
+                if lc.is_number and lc > 0:
+                    exp_k.append(lc)
+        except Exception:
+            pass
+    if exp_k:
+        best_k = max(exp_k)
+        return sp.exp(best_k * var)
+    try:
+        poly = sp.Poly(sp.expand(sub), var)
+        deg = poly.degree()
+        if deg and deg >= 1:
+            return var if deg == 1 else sp.Pow(var, deg)
+    except Exception:
+        pass
+    return None
+
+
+def _is_dominant_factor_move(fac: sp.Expr, target_part: sp.Expr, var: sp.Symbol, pt_kind: str) -> bool:
+    if pt_kind not in ("+oo", "-oo"):
+        return False
+    # Power of var, exp(k*var), or base^n
+    if fac == var:
+        return True
+    if isinstance(fac, sp.Pow) and fac.base == var and fac.exp.is_number and fac.exp >= 1:
+        return True
+    if isinstance(fac, sp.exp) and fac.args[0].has(var):
+        return True
+    if var == N and isinstance(fac, sp.Pow) and fac.exp.has(N):
+        return True
+    return False
 
 
 # ==================== LIVE X-RAY FORM DIAGNOSTICS ====================
@@ -316,6 +452,16 @@ def inspect_form(expr: sp.Expr, var: sp.Symbol, point_kind: str, point_sympy: st
             }
     except Exception:
         pass
+
+    # First check if a structural common factor is ALREADY sitting visibly on top & bottom!
+    _, preview_cancelled = _structural_cancel(expr)
+    if preview_cancelled:
+        cf_txt = " · ".join(preview_cancelled)
+        return {
+            "form_badge": f"Cancel {cf_txt}",
+            "form_status": "resolved",
+            "form_summary": f"Common factor {cf_txt} visible on top and bottom — tap Cancel to cross it out!",
+        }
 
     num, den = sp.fraction(expr)
     has_den = den != 1
@@ -654,7 +800,12 @@ def _extract_factor_options(expr: sp.Expr, var: sp.Symbol, pt_kind: str, pt_sym:
         wrong_r = (x0 + 1) if x0 != -1 else sp.Integer(2)
         _add("wrong_fac", f"Pull out ({var} - {wrong_r}) [test wrong factor]", var - wrong_r)
     else:
-        # At +-oo: dominant powers of var and exp bases!
+        # At +-oo: dynamically include exact highest power of var (even x^4+), exp bases, and p^n!
+        num_p, den_p = sp.fraction(expr)
+        for part in (num_p, den_p):
+            hp = _highest_poly_power(part, var)
+            if hp is not None:
+                _add(f"dom_{_plain_tex_short(hp)}", f"Pull out {_plain_tex_short(hp)} (dominant!)", hp)
         _add("pull_x", f"Pull out {var}", var)
         _add("pull_x2", f"Pull out {var}²", var ** 2)
         _add("pull_x3", f"Pull out {var}³", var ** 3)
@@ -662,13 +813,12 @@ def _extract_factor_options(expr: sp.Expr, var: sp.Symbol, pt_kind: str, pt_sym:
             _add("pull_ex", f"Pull out e^{var}", sp.exp(var))
             _add("pull_e2x", f"Pull out e^(2{var})", sp.exp(2 * var))
         if var == N:
-            # Exponential bases like 3**n, 4**n, 2**n
             for p_node in expr.atoms(sp.Pow):
                 if p_node.exp.has(N) and p_node.base.is_Integer and p_node.base > 1:
                     _add(f"base_{p_node.base}", f"Pull out {p_node.base}^n", p_node.base ** N)
         _add("wrong_fac", f"Pull out ({var} + 1) [test wrong factor]", var + 1)
 
-    return opts[:8]
+    return opts[:9]
 
 
 def _extract_pivot_options(expr: sp.Expr, var: sp.Symbol, pt_kind: str, pt_sym: str, side: str) -> list[dict[str, Any]]:
@@ -918,17 +1068,93 @@ def apply_sandbox_action(
         if clean_div:
             note = f"Clean factorization by {_plain_tex_short(fac)}! Check if it cancels with the other side."
             kind = "ok"
+        elif _is_dominant_factor_move(fac, target_part, var, pt_kind):
+            note = f"Correct Dominant Term move! Pulled out {_plain_tex_short(fac)} — repeat on the other side or tap Cancel."
+            kind = "ok"
         else:
-            note = f"Valid algebra (forced pull-out of {_plain_tex_short(fac)}). Notice it leaves fractions inside — useful at ±∞ (dominant term), or try Undo."
+            note = f"Valid algebra (forced pull-out of {_plain_tex_short(fac)}). Notice it leaves fractions inside — try another factor or Undo."
             kind = "warn"
         return make_state_dict(new_expr, var_name, pt_kind, pt_sym, side, action_label=label, note=note, note_kind=kind)
 
-    # 2) CANCEL COMMON FACTOR
+    # 1b) ONE-TAP DOMINANT TERM (factors highest power/base on numerator AND denominator without expanding!)
+    if action == "dominant":
+        def _pull_dom(sub: sp.Expr) -> tuple[sp.Expr, sp.Expr | None]:
+            hp = _highest_poly_power(sub, var)
+            if hp is None:
+                return sub, None
+            if isinstance(sub, sp.Add):
+                quot = sp.Add(*[sp.simplify(t_i / hp) for t_i in sub.args], evaluate=False)
+                return sp.Mul(hp, quot, evaluate=False), hp
+            return sub, None
+
+        nf_list, df_list = _split_num_den_factors(expr)
+        if df_list:
+            num_raw = nf_list[0] if len(nf_list) == 1 else sp.Mul(*nf_list, evaluate=False)
+            den_raw = df_list[0] if len(df_list) == 1 else sp.Mul(*df_list, evaluate=False)
+            new_n, hn = _pull_dom(num_raw)
+            new_d, hd = _pull_dom(den_raw)
+            if hn is None and hd is None:
+                return make_state_dict(expr, var_name, pt_kind, pt_sym, side, action_label="Dominant Term", note="Already pulled out (or no polynomial/exponential sum found) — try Cancel or Evaluate.", note_kind="warn")
+            new_expr = sp.Mul(new_n, sp.Pow(new_d, -1, evaluate=False), evaluate=False)
+            parts = []
+            if hn is not None:
+                parts.append(f"top: {_plain_tex_short(hn)}")
+            if hd is not None:
+                parts.append(f"bottom: {_plain_tex_short(hd)}")
+            return make_state_dict(
+                new_expr, var_name, pt_kind, pt_sym, side,
+                action_label="Dominant Term",
+                note=f"Pulled out dominant terms ({', '.join(parts)})! Now tap Cancel to simplify.",
+                note_kind="ok",
+            )
+        new_expr, hp = _pull_dom(expr)
+        if hp is None:
+            return make_state_dict(expr, var_name, pt_kind, pt_sym, side, action_label="Dominant Term", note="No polynomial/exponential sum found to factor by dominant term.", note_kind="warn")
+        return make_state_dict(
+            new_expr, var_name, pt_kind, pt_sym, side,
+            action_label="Dominant Term",
+            note=f"Pulled out dominant term {_plain_tex_short(hp)}! Now tap Evaluate.",
+            note_kind="ok",
+        )
+
+    # 2) CANCEL COMMON FACTOR (structural first — NEVER re-expands factored dominant terms!)
     if action == "cancel":
-        new_expr = sp.cancel(expr)
-        changed = (sp.srepr(new_expr) != sp.srepr(expr))
-        note = "Cancelled common factors between numerator and denominator!" if changed else "No common factor found to cancel yet — try Factor first."
-        return make_state_dict(new_expr, var_name, pt_kind, pt_sym, side, action_label="Cancel Common Factor", note=note, note_kind="ok" if changed else "warn")
+        struct_expr, cancelled_names = _structural_cancel(expr)
+        if cancelled_names:
+            cf_str = " · ".join(cancelled_names)
+            return make_state_dict(
+                struct_expr, var_name, pt_kind, pt_sym, side,
+                action_label="Cancel Common Factor",
+                note=f"Cancelled {cf_str} from numerator and denominator!",
+                note_kind="ok",
+            )
+        # Never run sp.cancel() on dominant-term expressions containing 1/x^k (it would re-expand them!)
+        has_neg_pow = any(
+            isinstance(p.exp, (sp.Integer, sp.Rational)) and p.exp < 0 and p.base.has(var)
+            for p in expr.atoms(sp.Pow)
+        )
+        if has_neg_pow:
+            return make_state_dict(
+                expr, var_name, pt_kind, pt_sym, side,
+                action_label="Cancel Common Factor",
+                note="Already cancelled — no common factor left! Tap Evaluate Limit Now.",
+                note_kind="ok",
+            )
+        cand = sp.cancel(expr)
+        changed = (sp.srepr(cand) != sp.srepr(expr))
+        if changed:
+            return make_state_dict(
+                cand, var_name, pt_kind, pt_sym, side,
+                action_label="Cancel Common Factor",
+                note="Cancelled common polynomial factors between top and bottom!",
+                note_kind="ok",
+            )
+        return make_state_dict(
+            expr, var_name, pt_kind, pt_sym, side,
+            action_label="Cancel Common Factor",
+            note="No common factor found to cancel yet — try Factor or Dominant Term first.",
+            note_kind="warn",
+        )
 
     # 3) CONJUGATE ORDER 2
     if action == "conj_2":
