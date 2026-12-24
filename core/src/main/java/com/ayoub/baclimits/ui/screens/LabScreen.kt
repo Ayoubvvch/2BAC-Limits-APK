@@ -1,0 +1,902 @@
+package com.ayoub.baclimits.ui.screens
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Redo
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCut
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Exposure
+import androidx.compose.material.icons.rounded.Functions
+import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.MergeType
+import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Tag
+import androidx.compose.material.icons.rounded.UnfoldMore
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.ZoomOutMap
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ayoub.baclimits.data.SandboxOption
+import com.ayoub.baclimits.data.SandboxOptions
+import com.ayoub.baclimits.data.SandboxState
+import com.ayoub.baclimits.ui.LabUiState
+import com.ayoub.baclimits.ui.components.KaTeXFormulaView
+import com.ayoub.baclimits.ui.i18n.AppStrings
+import com.ayoub.baclimits.ui.theme.OledColors
+
+private val LAB_TECHNIQUES: List<Pair<String, String>> = listOf(
+    "poly_factor" to "Factoring & 0/0",
+    "sqrt_conjugate" to "Square-Root Conjugate",
+    "trig" to "Trig Limits",
+    "nth_root" to "n-th Roots",
+    "ln_limits" to "Logarithmic (ln)",
+    "exp_limits" to "Exponential (exp)",
+    "add_sub_zero" to "Add & Subtract ±0",
+    "hybrid" to "Hybrid Multi-Tool",
+    "seq_limits" to "Sequence Limits"
+)
+
+private enum class LabSheetKind {
+    None,
+    PickTechnique,
+    PickDifficulty,
+    Factor,
+    Conj2,
+    ConjN,
+    Expand,
+    CommonDenom,
+    Pivot,
+    Subst,
+    Identity
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LabScreen(
+    lab: LabUiState,
+    strings: AppStrings,
+    onSelectTechnique: (String) -> Unit,
+    onSelectDifficulty: (Int) -> Unit,
+    onNewRandom: () -> Unit,
+    onOpenSeedDialog: () -> Unit,
+    onApplyAction: (action: String, scope: String, optionId: String, optionPayloadJson: String) -> Unit,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    onReset: () -> Unit,
+    onJumpToStep: (Int) -> Unit,
+    onToggleExpectedPlan: () -> Unit,
+    onOpenFullscreen: (String) -> Unit
+) {
+    var activeSheet by remember { mutableStateOf(LabSheetKind.None) }
+    val curState = lab.currentState
+    val opts = lab.options
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(OledColors.Background)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        // Intro Hero Card (Beginner-Friendly)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = OledColors.Surface,
+            border = BorderStroke(1.dp, OledColors.Teal.copy(alpha = 0.45f))
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Rounded.Science, contentDescription = null, tint = OledColors.Teal, modifier = Modifier.size(18.dp))
+                        Text(strings.labTitle, style = MaterialTheme.typography.titleMedium, color = OledColors.Teal)
+                    }
+                    Surface(color = OledColors.GreenSoft, shape = RoundedCornerShape(99.dp)) {
+                        Text(
+                            text = strings.labNoPressureBadge,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = OledColors.Green,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = strings.labIntroDesc,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = OledColors.TextSecondary
+                )
+            }
+        }
+
+        // Control Bar: Any Technique | Any Level | Random | Seed
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            val techLabel = LAB_TECHNIQUES.firstOrNull { it.first == lab.technique }?.second ?: lab.technique
+            LabPickerChip(
+                text = techLabel,
+                modifier = Modifier.weight(1.35f),
+                onClick = { activeSheet = LabSheetKind.PickTechnique }
+            )
+            val diffLabel = when (lab.difficulty) {
+                1 -> "L1 Basic"
+                2 -> "L2 Exam"
+                else -> "L3 Hard"
+            }
+            LabPickerChip(
+                text = diffLabel,
+                modifier = Modifier.weight(0.85f),
+                onClick = { activeSheet = LabSheetKind.PickDifficulty }
+            )
+            LabIconBtn(Icons.Rounded.Refresh, "New random limit", OledColors.Primary, onNewRandom)
+            LabIconBtn(Icons.Rounded.Tag, "Open seed", OledColors.Amber, onOpenSeedDialog)
+        }
+
+        if (lab.error != null) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = OledColors.RedSoft,
+                border = BorderStroke(1.dp, OledColors.Red.copy(alpha = 0.5f))
+            ) {
+                Text(
+                    text = lab.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = OledColors.Red,
+                    modifier = Modifier.padding(10.dp)
+                )
+            }
+        }
+
+        if (lab.isBusy && curState == null) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().height(150.dp),
+                shape = RoundedCornerShape(18.dp),
+                color = OledColors.Surface,
+                border = BorderStroke(1.dp, OledColors.Border)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator(color = OledColors.Teal, strokeWidth = 2.5.dp, modifier = Modifier.size(30.dp))
+                        Text("Loading SymPy Sandbox...", style = MaterialTheme.typography.bodySmall, color = OledColors.TextSecondary)
+                    }
+                }
+            }
+        } else if (curState != null) {
+            // Live Formula + X-Ray Form Card
+            val (badgeBg, badgeColor) = when (curState.formStatus) {
+                "indet" -> OledColors.RedSoft to OledColors.Red
+                "resolved" -> OledColors.GreenSoft to OledColors.Green
+                "needs_sign" -> OledColors.AmberSoft to OledColors.Amber
+                else -> OledColors.PrimarySoft to Color(0xFF93C5FD)
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = OledColors.Surface,
+                border = BorderStroke(1.dp, OledColors.BorderStrong)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Surface(color = badgeBg, shape = RoundedCornerShape(99.dp)) {
+                                Text(
+                                    text = "Form: ${curState.formBadge}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = badgeColor,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                )
+                            }
+                            Surface(color = OledColors.SurfaceElevated, shape = RoundedCornerShape(99.dp)) {
+                                Text(
+                                    text = "Step ${lab.cursor}/${lab.history.lastIndex.coerceAtLeast(0)}",
+                                    fontSize = 10.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = OledColors.TextSecondary,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (lab.isBusy) {
+                                CircularProgressIndicator(color = OledColors.Teal, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                            }
+                            IconButton(
+                                onClick = { onOpenFullscreen(curState.limitLatex) },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(Icons.Rounded.ZoomOutMap, contentDescription = "Expand", tint = OledColors.Primary, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+
+                    // Live KaTeX expression
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = OledColors.Background,
+                        border = BorderStroke(1.dp, OledColors.Border)
+                    ) {
+                        KaTeXFormulaView(
+                            latex = curState.limitLatex,
+                            displayMode = true,
+                            fontPx = 21f,
+                            minScale = 0.65f,
+                            centerWhenFits = true,
+                            minHeightDp = 82,
+                            onTap = { onOpenFullscreen(curState.limitLatex) }
+                        )
+                    }
+
+                    // Plain-English Form X-ray Summary
+                    Text(
+                        text = curState.formSummary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = badgeColor
+                    )
+
+                    // Feedback note from last move
+                    if (curState.note.isNotBlank()) {
+                        val (nBg, nColor, nIcon) = when (curState.noteKind) {
+                            "ok" -> Triple(OledColors.GreenSoft, OledColors.Green, Icons.Rounded.CheckCircle)
+                            "trap" -> Triple(OledColors.RedSoft, OledColors.Red, Icons.Rounded.ErrorOutline)
+                            "warn" -> Triple(OledColors.AmberSoft, OledColors.Amber, Icons.Rounded.WarningAmber)
+                            else -> Triple(OledColors.PrimarySoft, Color(0xFF93C5FD), Icons.Rounded.Lightbulb)
+                        }
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(11.dp),
+                            color = nBg,
+                            border = BorderStroke(1.dp, nColor.copy(alpha = 0.45f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Icon(nIcon, contentDescription = null, tint = nColor, modifier = Modifier.size(16.dp))
+                                Text(curState.note, style = MaterialTheme.typography.bodySmall, color = OledColors.TextPrimary)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Time-Travel Bar: Undo | Redo | Reset | Peek Plan
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onUndo,
+                    enabled = lab.cursor > 0 && !lab.isBusy,
+                    modifier = Modifier.weight(1f).height(38.dp),
+                    shape = RoundedCornerShape(11.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp),
+                    border = BorderStroke(1.dp, if (lab.cursor > 0) OledColors.Primary.copy(alpha = 0.6f) else OledColors.Border)
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Undo", fontSize = 12.sp, maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = onRedo,
+                    enabled = lab.cursor < lab.history.lastIndex && !lab.isBusy,
+                    modifier = Modifier.weight(1f).height(38.dp),
+                    shape = RoundedCornerShape(11.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp),
+                    border = BorderStroke(1.dp, if (lab.cursor < lab.history.lastIndex) OledColors.Primary.copy(alpha = 0.6f) else OledColors.Border)
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Redo", fontSize = 12.sp, maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = onReset,
+                    enabled = lab.cursor > 0 && !lab.isBusy,
+                    modifier = Modifier.weight(1f).height(38.dp),
+                    shape = RoundedCornerShape(11.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp),
+                    border = BorderStroke(1.dp, OledColors.BorderStrong)
+                ) {
+                    Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Reset", fontSize = 12.sp, maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = onToggleExpectedPlan,
+                    enabled = lab.expectedPlan.isNotEmpty(),
+                    modifier = Modifier.weight(1f).height(38.dp),
+                    shape = RoundedCornerShape(11.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp),
+                    border = BorderStroke(1.dp, OledColors.Amber.copy(alpha = 0.5f))
+                ) {
+                    Icon(Icons.Rounded.Lightbulb, contentDescription = null, tint = OledColors.Amber, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Text("Guide", fontSize = 12.sp, color = OledColors.Amber, maxLines = 1)
+                }
+            }
+
+            // Optional collapsible strategy guide
+            AnimatedVisibility(visible = lab.showExpectedPlan && lab.expectedPlan.isNotEmpty()) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = OledColors.AmberSoft,
+                    border = BorderStroke(1.dp, OledColors.Amber.copy(alpha = 0.45f))
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Suggested order for this limit (optional peek):", style = MaterialTheme.typography.labelSmall, color = OledColors.Amber)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            lab.expectedPlan.forEachIndexed { idx, tid ->
+                                Surface(color = OledColors.Background.copy(alpha = 0.55f), shape = RoundedCornerShape(8.dp)) {
+                                    Text("${idx + 1}. $tid", fontSize = 11.sp, color = OledColors.TextPrimary, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Interactive Sandbox Action Deck (every button clearly states what it does!)
+            Text(
+                text = "Tap any move (zero typing — choose exact options in popup):",
+                style = MaterialTheme.typography.labelSmall,
+                color = OledColors.TextSecondary,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+
+            val enabled = !lab.isBusy
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    LabActionTile("Factor", "Pull out factor (top/bottom)", Icons.Rounded.Functions, Color(0xFF3B82F6), enabled, Modifier.weight(1f)) {
+                        activeSheet = LabSheetKind.Factor
+                    }
+                    LabActionTile("Cancel", "Cross out matching factors", Icons.Rounded.ContentCut, Color(0xFF4ADE80), enabled, Modifier.weight(1f)) {
+                        onApplyAction("cancel", "whole", "", "{}")
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    val hasConj2 = opts.conj2Options.isNotEmpty()
+                    LabActionTile(
+                        title = "Conjugate²",
+                        caption = if (hasConj2) "Pick right or wrong sign" else "No √ sum/diff right now",
+                        icon = Icons.Rounded.AutoFixHigh,
+                        accent = Color(0xFF2DD4BF),
+                        enabled = enabled && hasConj2,
+                        modifier = Modifier.weight(1f)
+                    ) { activeSheet = LabSheetKind.Conj2 }
+
+                    val hasConjN = opts.conjNOptions.isNotEmpty()
+                    LabActionTile(
+                        title = "n-th Conjugate",
+                        caption = if (hasConjN) "Order 3 or 4 conjugate" else "No ∛ / ∜ right now",
+                        icon = Icons.Rounded.AutoFixHigh,
+                        accent = Color(0xFFA78BFA),
+                        enabled = enabled && hasConjN,
+                        modifier = Modifier.weight(1f)
+                    ) { activeSheet = LabSheetKind.ConjN }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    LabActionTile("Expand", "Distribute parentheses", Icons.Rounded.OpenInFull, Color(0xFF60A5FA), enabled, Modifier.weight(1f)) {
+                        if (opts.hasFraction) activeSheet = LabSheetKind.Expand
+                        else onApplyAction("expand", "whole", "", "{}")
+                    }
+                    LabActionTile("Common Denom", "Combine into one fraction", Icons.Rounded.MergeType, Color(0xFFF472B6), enabled, Modifier.weight(1f)) {
+                        if (opts.hasFraction) activeSheet = LabSheetKind.CommonDenom
+                        else onApplyAction("common_denom", "whole", "", "{}")
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    LabActionTile("Add ± Pivot", "Insert +c − c to separate", Icons.Rounded.Exposure, Color(0xFFFBBF24), enabled, Modifier.weight(1f)) {
+                        activeSheet = LabSheetKind.Pivot
+                    }
+                    val hasSubst = opts.substOptions.isNotEmpty()
+                    LabActionTile(
+                        title = "Substitute t",
+                        caption = if (hasSubst) "t = 1/x, −x, x−x₀..." else "Not applicable for n",
+                        icon = Icons.Rounded.SwapHoriz,
+                        accent = Color(0xFFFB923C),
+                        enabled = enabled && hasSubst,
+                        modifier = Modifier.weight(1f)
+                    ) { activeSheet = LabSheetKind.Subst }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    LabActionTile("Algebra Rule", "|x|=±x, tan, ln, exp, split", Icons.Rounded.UnfoldMore, Color(0xFF34D399), enabled, Modifier.weight(1f)) {
+                        activeSheet = LabSheetKind.Identity
+                    }
+                    LabActionTile("Simplify", "Clean messy expression", Icons.Rounded.Bolt, Color(0xFF38BDF8), enabled, Modifier.weight(1f)) {
+                        onApplyAction("simplify", "whole", "", "{}")
+                    }
+                }
+                Button(
+                    onClick = { onApplyAction("evaluate", "whole", "", "{}") },
+                    enabled = enabled,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = OledColors.Green, contentColor = Color.Black)
+                ) {
+                    Icon(Icons.Rounded.Calculate, contentDescription = null, modifier = Modifier.size(19.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Evaluate Limit Now (Check Result)", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                }
+            }
+
+            // Clickable Transformation Trail (Time-Travel)
+            if (lab.history.size > 1) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = OledColors.Surface,
+                    border = BorderStroke(1.dp, OledColors.Border)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Transformation History (tap any step to rewind)", style = MaterialTheme.typography.labelMedium, color = OledColors.TextPrimary)
+                        lab.history.forEachIndexed { idx, snap ->
+                            val isCurrent = idx == lab.cursor
+                            val isFuture = idx > lab.cursor
+                            val dotColor = when {
+                                isCurrent -> OledColors.Teal
+                                snap.noteKind == "trap" -> OledColors.Red
+                                snap.noteKind == "warn" -> OledColors.Amber
+                                else -> OledColors.Primary
+                            }
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().clickable { onJumpToStep(idx) },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isCurrent) OledColors.TealSoft else OledColors.SurfaceElevated,
+                                border = BorderStroke(1.dp, if (isCurrent) OledColors.Teal else OledColors.Border)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(if (isFuture) OledColors.TextMuted else dotColor))
+                                    Text(
+                                        text = "$idx. ${snap.actionLabel}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (isFuture) OledColors.TextMuted else OledColors.TextPrimary,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(snap.formBadge, fontSize = 10.sp, color = if (isFuture) OledColors.TextMuted else dotColor)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+    }
+
+    // ==================== CONTEXT-SENSITIVE ZERO-TYPING OPTION SHEETS ====================
+    when (activeSheet) {
+        LabSheetKind.PickTechnique -> {
+            SimpleOptionSheet(
+                title = "Choose Any Technique (All Unlocked)",
+                subtitle = "No Focus Lock in Sandbox — explore any limit type.",
+                onDismiss = { activeSheet = LabSheetKind.None }
+            ) {
+                LAB_TECHNIQUES.forEach { (id, label) ->
+                    SheetChoiceRow(label = label, selected = lab.technique == id, accent = OledColors.Teal) {
+                        activeSheet = LabSheetKind.None
+                        onSelectTechnique(id)
+                    }
+                }
+            }
+        }
+        LabSheetKind.PickDifficulty -> {
+            SimpleOptionSheet(
+                title = "Choose Any Difficulty",
+                subtitle = "Start easy at L1 or jump straight to L3 challenge limits.",
+                onDismiss = { activeSheet = LabSheetKind.None }
+            ) {
+                listOf(1 to "Level 1 — Basic (single move)", 2 to "Level 2 — Intermediate (Exam traps)", 3 to "Level 3 — Challenge (multi-layer)").forEach { (lvl, lbl) ->
+                    SheetChoiceRow(label = lbl, selected = lab.difficulty == lvl, accent = OledColors.Amber) {
+                        activeSheet = LabSheetKind.None
+                        onSelectDifficulty(lvl)
+                    }
+                }
+            }
+        }
+        LabSheetKind.Factor -> {
+            FactorOptionSheet(
+                opts = opts,
+                onApply = { scope, opt ->
+                    activeSheet = LabSheetKind.None
+                    onApplyAction("factor", scope, opt.id, opt.rawJson)
+                },
+                onDismiss = { activeSheet = LabSheetKind.None }
+            )
+        }
+        LabSheetKind.Expand -> {
+            ScopeOnlySheet(
+                title = "Where do you want to Expand?",
+                subtitle = "Distribute parentheses on top, bottom, or the whole expression.",
+                opts = opts.scopes,
+                accent = Color(0xFF60A5FA),
+                onPickScope = { sc ->
+                    activeSheet = LabSheetKind.None
+                    onApplyAction("expand", sc, "", "{}")
+                },
+                onDismiss = { activeSheet = LabSheetKind.None }
+            )
+        }
+        LabSheetKind.CommonDenom -> {
+            ScopeOnlySheet(
+                title = "Where do you want Common Denominator?",
+                subtitle = "Merge fractions on top, bottom, or everywhere.",
+                opts = opts.scopes,
+                accent = Color(0xFFF472B6),
+                onPickScope = { sc ->
+                    activeSheet = LabSheetKind.None
+                    onApplyAction("common_denom", sc, "", "{}")
+                },
+                onDismiss = { activeSheet = LabSheetKind.None }
+            )
+        }
+        LabSheetKind.Conj2 -> {
+            SimpleOptionSheet(
+                title = "Which Conjugate do you want to multiply by?",
+                subtitle = "Try the correct sign OR test the wrong sign to watch the radical blow up!",
+                onDismiss = { activeSheet = LabSheetKind.None }
+            ) {
+                opts.conj2Options.forEach { opt ->
+                    val col = when (opt.isCorrectSign) {
+                        true -> OledColors.Teal
+                        false -> OledColors.Red
+                        else -> OledColors.Primary
+                    }
+                    SheetChoiceRow(label = opt.label, selected = false, accent = col) {
+                        activeSheet = LabSheetKind.None
+                        onApplyAction("conj_2", opt.scope.ifBlank { "whole" }, opt.id, opt.rawJson)
+                    }
+                }
+            }
+        }
+        LabSheetKind.ConjN -> {
+            SimpleOptionSheet(
+                title = "Choose Order-3 / Order-4 Conjugate",
+                subtitle = "Multiply numerator & denominator using uⁿ − vⁿ.",
+                onDismiss = { activeSheet = LabSheetKind.None }
+            ) {
+                opts.conjNOptions.forEach { opt ->
+                    SheetChoiceRow(label = opt.label, selected = false, accent = Color(0xFFA78BFA)) {
+                        activeSheet = LabSheetKind.None
+                        onApplyAction("conj_n", opt.scope.ifBlank { "whole" }, opt.id, opt.rawJson)
+                    }
+                }
+            }
+        }
+        LabSheetKind.Pivot -> {
+            PivotOptionSheet(
+                opts = opts,
+                onApply = { scope, opt ->
+                    activeSheet = LabSheetKind.None
+                    onApplyAction("add_zero", scope, opt.id, opt.rawJson)
+                },
+                onDismiss = { activeSheet = LabSheetKind.None }
+            )
+        }
+        LabSheetKind.Subst -> {
+            SimpleOptionSheet(
+                title = "Choose Change of Variable (t = ...)",
+                subtitle = "SymPy updates BOTH the expression and the limit point automatically.",
+                onDismiss = { activeSheet = LabSheetKind.None }
+            ) {
+                opts.substOptions.forEach { opt ->
+                    SheetChoiceRow(label = opt.label, selected = false, accent = Color(0xFFFB923C)) {
+                        activeSheet = LabSheetKind.None
+                        onApplyAction("subst", "whole", opt.id, opt.rawJson)
+                    }
+                }
+            }
+        }
+        LabSheetKind.Identity -> {
+            SimpleOptionSheet(
+                title = "Apply Algebraic / Trig / ln / exp Rule",
+                subtitle = "Pick any rule to rewrite the expression — including sign traps to test!",
+                onDismiss = { activeSheet = LabSheetKind.None }
+            ) {
+                opts.identityOptions.forEach { opt ->
+                    val col = if (opt.label.contains("trap", ignoreCase = true)) OledColors.Red else Color(0xFF34D399)
+                    SheetChoiceRow(label = opt.label, selected = false, accent = col) {
+                        activeSheet = LabSheetKind.None
+                        onApplyAction("identity", "whole", opt.id, opt.rawJson)
+                    }
+                }
+            }
+        }
+        LabSheetKind.None -> {}
+    }
+}
+
+@Composable
+private fun FactorOptionSheet(
+    opts: SandboxOptions,
+    onApply: (scope: String, opt: SandboxOption) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var selectedScope by remember(opts) { mutableStateOf(if (opts.hasFraction) "num" else "whole") }
+    SimpleOptionSheet(
+        title = "Factor: Choose Where & By What",
+        subtitle = "1. Pick numerator, denominator, or whole.  2. Pick exact factor to pull out.",
+        onDismiss = onDismiss
+    ) {
+        if (opts.hasFraction) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                opts.scopes.forEach { sc ->
+                    val sel = selectedScope == sc.id
+                    Surface(
+                        modifier = Modifier.weight(1f).height(38.dp).clickable { selectedScope = sc.id },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (sel) OledColors.PrimarySoft else OledColors.SurfaceElevated,
+                        border = BorderStroke(1.dp, if (sel) OledColors.Primary else OledColors.Border)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(sc.label.substringBefore(" "), fontSize = 11.5.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, color = if (sel) Color(0xFF93C5FD) else OledColors.TextSecondary)
+                        }
+                    }
+                }
+            }
+        }
+        opts.factorOptions.forEach { opt ->
+            val col = if (opt.id == "wrong_fac") OledColors.Amber else OledColors.Primary
+            SheetChoiceRow(label = opt.label, selected = false, accent = col) {
+                onApply(selectedScope, opt)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PivotOptionSheet(
+    opts: SandboxOptions,
+    onApply: (scope: String, opt: SandboxOption) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var selectedScope by remember(opts) { mutableStateOf(if (opts.hasFraction) "num" else "whole") }
+    SimpleOptionSheet(
+        title = "Add & Subtract a Pivot (+c − c)",
+        subtitle = "Inserts zero in disguise so you can separate mixed roots or terms.",
+        onDismiss = onDismiss
+    ) {
+        if (opts.hasFraction) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                opts.scopes.forEach { sc ->
+                    val sel = selectedScope == sc.id
+                    Surface(
+                        modifier = Modifier.weight(1f).height(38.dp).clickable { selectedScope = sc.id },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (sel) OledColors.AmberSoft else OledColors.SurfaceElevated,
+                        border = BorderStroke(1.dp, if (sel) OledColors.Amber else OledColors.Border)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(sc.label.substringBefore(" "), fontSize = 11.5.sp, color = if (sel) OledColors.Amber else OledColors.TextSecondary)
+                        }
+                    }
+                }
+            }
+        }
+        opts.pivotOptions.forEach { opt ->
+            SheetChoiceRow(label = opt.label, selected = false, accent = OledColors.Amber) {
+                onApply(selectedScope, opt)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScopeOnlySheet(
+    title: String,
+    subtitle: String,
+    opts: List<SandboxOption>,
+    accent: Color,
+    onPickScope: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    SimpleOptionSheet(title = title, subtitle = subtitle, onDismiss = onDismiss) {
+        opts.forEach { sc ->
+            SheetChoiceRow(label = sc.label, selected = false, accent = accent) {
+                onPickScope(sc.id)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SimpleOptionSheet(
+    title: String,
+    subtitle: String,
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = OledColors.Surface,
+        contentColor = OledColors.TextPrimary
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                IconButton(onClick = onDismiss, modifier = Modifier.size(30.dp)) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Close", tint = OledColors.TextSecondary)
+                }
+            }
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = OledColors.TextSecondary)
+            content()
+            Spacer(modifier = Modifier.height(14.dp))
+        }
+    }
+}
+
+@Composable
+private fun SheetChoiceRow(label: String, selected: Boolean, accent: Color, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable { onClick() },
+        shape = RoundedCornerShape(13.dp),
+        color = if (selected) accent.copy(alpha = 0.2f) else OledColors.SurfaceElevated,
+        border = BorderStroke(1.dp, if (selected) accent else OledColors.BorderStrong)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = if (selected) accent else OledColors.TextPrimary, modifier = Modifier.weight(1f))
+            if (selected) Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun LabActionTile(
+    title: String,
+    caption: String,
+    icon: ImageVector,
+    accent: Color,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val alpha = if (enabled) 1f else 0.38f
+    Surface(
+        modifier = modifier
+            .height(64.dp)
+            .clickable(enabled = enabled) { onClick() },
+        shape = RoundedCornerShape(13.dp),
+        color = if (enabled) accent.copy(alpha = 0.12f) else OledColors.Surface,
+        border = BorderStroke(1.dp, if (enabled) accent.copy(alpha = 0.55f) else OledColors.Border)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(icon, contentDescription = null, tint = accent.copy(alpha = alpha), modifier = Modifier.size(20.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(title, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = OledColors.TextPrimary.copy(alpha = alpha), maxLines = 1)
+                Text(caption, fontSize = 9.5.sp, color = OledColors.TextSecondary.copy(alpha = alpha), maxLines = 2, lineHeight = 11.sp, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LabPickerChip(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(
+        modifier = modifier.height(38.dp).clickable { onClick() },
+        shape = RoundedCornerShape(11.dp),
+        color = OledColors.Surface,
+        border = BorderStroke(1.dp, OledColors.BorderStrong)
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+            Text(text, style = MaterialTheme.typography.labelSmall, color = OledColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun LabIconBtn(icon: ImageVector, desc: String, tint: Color, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.size(38.dp).clickable { onClick() },
+        shape = RoundedCornerShape(11.dp),
+        color = OledColors.Surface,
+        border = BorderStroke(1.dp, OledColors.BorderStrong)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = desc, tint = tint, modifier = Modifier.size(18.dp))
+        }
+    }
+}

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -74,6 +75,7 @@ import com.ayoub.baclimits.ui.components.TechniquePickerSheet
 import com.ayoub.baclimits.ui.components.ToolGuideSheet
 import com.ayoub.baclimits.ui.i18n.AppStrings
 import com.ayoub.baclimits.ui.screens.HistoryScreen
+import com.ayoub.baclimits.ui.screens.LabScreen
 import com.ayoub.baclimits.ui.screens.PracticeScreen
 import com.ayoub.baclimits.ui.screens.ProgressScreen
 import com.ayoub.baclimits.ui.screens.SettingsScreen
@@ -193,7 +195,26 @@ private fun BacLimitsRootApp(viewModel: BacLimitsViewModel) {
                                     onToggleProof = { viewModel.toggleProofExpanded() },
                                     onToggleHighlighted = { viewModel.toggleHighlighted() },
                                     onOpenToolGuide = { viewModel.setShowToolGuideSheet(true) },
+                                    onOpenInLab = { seed -> viewModel.openExerciseInLab(seed) },
                                     onSeedCopied = { msg -> viewModel.showSnackbar(msg) }
+                                )
+
+                                MainTab.Lab -> LabScreen(
+                                    lab = ui.lab,
+                                    strings = strings,
+                                    onSelectTechnique = { viewModel.selectLabTechnique(it) },
+                                    onSelectDifficulty = { viewModel.selectLabDifficulty(it) },
+                                    onNewRandom = { viewModel.loadLabSession(seed = null) },
+                                    onOpenSeedDialog = { viewModel.setShowLabSeedDialog(true) },
+                                    onApplyAction = { action, scope, optionId, payload ->
+                                        viewModel.applyLabAction(action, scope, optionId, payload)
+                                    },
+                                    onUndo = { viewModel.labUndo() },
+                                    onRedo = { viewModel.labRedo() },
+                                    onReset = { viewModel.labReset() },
+                                    onJumpToStep = { viewModel.labJumpToStep(it) },
+                                    onToggleExpectedPlan = { viewModel.toggleLabExpectedPlan() },
+                                    onOpenFullscreen = { viewModel.openFullscreenFormula(it) }
                                 )
 
                                 MainTab.Progress -> ProgressScreen(
@@ -261,6 +282,14 @@ private fun BacLimitsRootApp(viewModel: BacLimitsViewModel) {
                 strings = strings,
                 onConfirmSeed = { seed -> viewModel.loadNextExercise(seed = seed) },
                 onDismiss = { viewModel.setShowSeedDialog(false) }
+            )
+        }
+
+        if (ui.showLabSeedDialog) {
+            LoadSeedDialog(
+                strings = strings,
+                onConfirmSeed = { seed -> viewModel.openExerciseInLab(seed) },
+                onDismiss = { viewModel.setShowLabSeedDialog(false) }
             )
         }
 
@@ -467,6 +496,13 @@ private fun NativeBottomNav(
                 onClick = { onSelectTab(MainTab.Practice) },
                 icon = { Icon(Icons.Rounded.Functions, contentDescription = strings.tabPractice) },
                 label = { Text(strings.tabPractice, maxLines = 1, fontWeight = FontWeight.SemiBold) },
+                colors = itemColors
+            )
+            NavigationBarItem(
+                selected = selectedTab == MainTab.Lab,
+                onClick = { onSelectTab(MainTab.Lab) },
+                icon = { Icon(Icons.Rounded.Science, contentDescription = strings.tabLab) },
+                label = { Text(strings.tabLab, maxLines = 1, fontWeight = FontWeight.SemiBold) },
                 colors = itemColors
             )
             NavigationBarItem(

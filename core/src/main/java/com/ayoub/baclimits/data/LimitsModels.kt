@@ -322,6 +322,58 @@ data class SubmitStrategyResult(
     val isCompleted: Boolean = false
 )
 
+// ==================== INTERACTIVE CAS SANDBOX ('LAB') MODELS ====================
+
+data class SandboxState(
+    val exprSrepr: String,
+    val varName: String,
+    val pointKind: String,
+    val pointSympy: String,
+    val side: String,
+    val exprLatex: String,
+    val limitLatex: String,
+    val actionLabel: String,
+    val note: String,
+    val noteKind: String, // "ok" | "warn" | "info" | "trap"
+    val formBadge: String,
+    val formStatus: String, // "indet" | "resolved" | "needs_sign" | "info"
+    val formSummary: String,
+    val rawJson: String
+)
+
+data class SandboxOption(
+    val id: String,
+    val label: String,
+    val scope: String = "",
+    val isCorrectSign: Boolean? = null,
+    val rawJson: String = "{}"
+)
+
+data class SandboxOptions(
+    val hasFraction: Boolean,
+    val scopes: List<SandboxOption>,
+    val factorOptions: List<SandboxOption>,
+    val conj2Options: List<SandboxOption>,
+    val conjNOptions: List<SandboxOption>,
+    val pivotOptions: List<SandboxOption>,
+    val substOptions: List<SandboxOption>,
+    val identityOptions: List<SandboxOption>
+)
+
+data class SandboxSessionResult(
+    val seed: String,
+    val technique: String,
+    val difficulty: Int,
+    val expectedPlan: List<String>,
+    val state: SandboxState,
+    val options: SandboxOptions
+)
+
+data class SandboxStepResult(
+    val state: SandboxState,
+    val options: SandboxOptions
+)
+
 internal fun JSONObject.optCleanString(key: String, fallback: String = ""): String {
     if (!has(key) || isNull(key)) return fallback
     val s = optString(key, fallback)
@@ -654,5 +706,58 @@ object LimitsJsonParser {
             )
         }
         return out
+    }
+
+    fun parseSandboxState(obj: JSONObject): SandboxState {
+        return SandboxState(
+            exprSrepr = obj.optCleanString("expr_srepr"),
+            varName = obj.optCleanString("var_name", "x"),
+            pointKind = obj.optCleanString("point_kind", "finite"),
+            pointSympy = obj.optCleanString("point_sympy", "0"),
+            side = obj.optCleanString("side", "both"),
+            exprLatex = obj.optCleanString("expr_latex"),
+            limitLatex = obj.optCleanString("limit_latex"),
+            actionLabel = obj.optCleanString("action_label", "Start"),
+            note = obj.optCleanString("note"),
+            noteKind = obj.optCleanString("note_kind", "info"),
+            formBadge = obj.optCleanString("form_badge"),
+            formStatus = obj.optCleanString("form_status", "info"),
+            formSummary = obj.optCleanString("form_summary"),
+            rawJson = obj.toString()
+        )
+    }
+
+    private fun parseSandboxOptList(arr: JSONArray?): List<SandboxOption> {
+        if (arr == null) return emptyList()
+        val out = mutableListOf<SandboxOption>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            out.add(
+                SandboxOption(
+                    id = o.optCleanString("id"),
+                    label = o.optCleanString("label"),
+                    scope = o.optCleanString("scope"),
+                    isCorrectSign = if (o.has("is_correct_sign") && !o.isNull("is_correct_sign")) o.optBoolean("is_correct_sign") else null,
+                    rawJson = o.toString()
+                )
+            )
+        }
+        return out
+    }
+
+    fun parseSandboxOptions(obj: JSONObject?): SandboxOptions {
+        if (obj == null) {
+            return SandboxOptions(false, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
+        }
+        return SandboxOptions(
+            hasFraction = obj.optBoolean("has_fraction", false),
+            scopes = parseSandboxOptList(obj.optJSONArray("scopes")),
+            factorOptions = parseSandboxOptList(obj.optJSONArray("factor_options")),
+            conj2Options = parseSandboxOptList(obj.optJSONArray("conj2_options")),
+            conjNOptions = parseSandboxOptList(obj.optJSONArray("conjn_options")),
+            pivotOptions = parseSandboxOptList(obj.optJSONArray("pivot_options")),
+            substOptions = parseSandboxOptList(obj.optJSONArray("subst_options")),
+            identityOptions = parseSandboxOptList(obj.optJSONArray("identity_options"))
+        )
     }
 }

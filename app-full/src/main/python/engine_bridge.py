@@ -28,6 +28,11 @@ from engine import (
 )
 from engine.mental_chain import build_highlighted_latex, build_mental_chain
 from engine.readiness import evaluate_readiness
+from engine.sandbox import (
+    apply_sandbox_action,
+    create_sandbox_session,
+    get_sandbox_options,
+)
 from engine.twins import generate_twin_exercise
 
 
@@ -412,3 +417,73 @@ def get_solution_json(seed: str) -> str:
         })
     except Exception as exc:
         return json.dumps({"status": "error", "error": str(exc)})
+
+
+# ==================== INTERACTIVE CAS SANDBOX ('LAB') BRIDGE ====================
+
+def create_sandbox_json(
+    technique: str = "poly_factor",
+    difficulty: int = 1,
+    explicit_seed: str | None = None,
+) -> str:
+    """Create a fresh zero-pressure Sandbox session + dynamic options."""
+    try:
+        sess = create_sandbox_session(
+            technique=technique or "poly_factor",
+            difficulty=int(difficulty or 1),
+            explicit_seed=explicit_seed,
+        )
+        opts = get_sandbox_options(sess["state"])
+        return json.dumps({
+            "status": "ok",
+            "session": sess,
+            "options": opts,
+        })
+    except Exception as exc:
+        return json.dumps({
+            "status": "error",
+            "error": str(exc),
+            "traceback": traceback.format_exc(),
+        })
+
+
+def get_sandbox_options_json(state_json: str) -> str:
+    """Return live dynamic options for the current Sandbox expression."""
+    try:
+        st = _safe_loads(state_json, {})
+        opts = get_sandbox_options(st if isinstance(st, dict) else {})
+        return json.dumps({"status": "ok", "options": opts})
+    except Exception as exc:
+        return json.dumps({"status": "error", "error": str(exc)})
+
+
+def apply_sandbox_action_json(
+    state_json: str,
+    action: str,
+    scope: str = "whole",
+    option_id: str = "",
+    option_payload_json: str | None = None,
+) -> str:
+    """Execute any chosen Sandbox transform live via SymPy (even wrong moves)."""
+    try:
+        st = _safe_loads(state_json, {})
+        payload = _safe_loads(option_payload_json, {})
+        new_st = apply_sandbox_action(
+            state=st if isinstance(st, dict) else {},
+            action=action or "",
+            scope=scope or "whole",
+            option_id=option_id or "",
+            option_payload=payload if isinstance(payload, dict) else {},
+        )
+        opts = get_sandbox_options(new_st)
+        return json.dumps({
+            "status": "ok",
+            "state": new_st,
+            "options": opts,
+        })
+    except Exception as exc:
+        return json.dumps({
+            "status": "error",
+            "error": str(exc),
+            "traceback": traceback.format_exc(),
+        })

@@ -12,6 +12,8 @@ import com.ayoub.baclimits.data.LocalizedMessage
 import com.ayoub.baclimits.data.OfflineLimitsEngine
 import com.ayoub.baclimits.data.OutcomeEvaluationData
 import com.ayoub.baclimits.data.ReadinessVerdict
+import com.ayoub.baclimits.data.SandboxSessionResult
+import com.ayoub.baclimits.data.SandboxStepResult
 import com.ayoub.baclimits.data.SolutionData
 import com.ayoub.baclimits.data.StrategyGradeResult
 import com.ayoub.baclimits.data.StrategyTool
@@ -278,6 +280,60 @@ class FullPythonLimitsEngine(private val context: Context) : OfflineLimitsEngine
             Log.e(TAG, "evaluateReadiness error: ${e.message}", e)
             null
         }
+    }
+
+    override fun createSandbox(
+        technique: String,
+        difficulty: Int,
+        explicitSeed: String?
+    ): SandboxSessionResult {
+        val bridge = requireBridge()
+        val resStr = bridge.callAttr(
+            "create_sandbox_json",
+            technique,
+            difficulty,
+            explicitSeed
+        ).toString()
+        val resJson = JSONObject(resStr)
+        if (resJson.optString("status") != "ok") {
+            throw IllegalStateException(resJson.optString("error", "Sandbox init error"))
+        }
+        val sess = resJson.getJSONObject("session")
+        val state = LimitsJsonParser.parseSandboxState(sess.getJSONObject("state"))
+        val opts = LimitsJsonParser.parseSandboxOptions(resJson.optJSONObject("options"))
+        return SandboxSessionResult(
+            seed = sess.optString("seed"),
+            technique = sess.optString("technique", technique),
+            difficulty = sess.optInt("difficulty", difficulty),
+            expectedPlan = LimitsJsonParser.parseStringList(sess.optJSONArray("expected_plan")),
+            state = state,
+            options = opts
+        )
+    }
+
+    override fun applySandboxAction(
+        stateJson: String,
+        action: String,
+        scope: String,
+        optionId: String,
+        optionPayloadJson: String
+    ): SandboxStepResult {
+        val bridge = requireBridge()
+        val resStr = bridge.callAttr(
+            "apply_sandbox_action_json",
+            stateJson,
+            action,
+            scope,
+            optionId,
+            optionPayloadJson
+        ).toString()
+        val resJson = JSONObject(resStr)
+        if (resJson.optString("status") != "ok") {
+            throw IllegalStateException(resJson.optString("error", "Sandbox transform error"))
+        }
+        val state = LimitsJsonParser.parseSandboxState(resJson.getJSONObject("state"))
+        val opts = LimitsJsonParser.parseSandboxOptions(resJson.optJSONObject("options"))
+        return SandboxStepResult(state = state, options = opts)
     }
 
     override fun getSolution(seed: String): SolutionData {

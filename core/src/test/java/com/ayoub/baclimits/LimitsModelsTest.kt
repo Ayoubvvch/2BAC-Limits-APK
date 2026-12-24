@@ -222,4 +222,37 @@ class LimitsModelsTest {
         assertEquals("common_denom" to "conj_2", gradeWithConf!!.orderViolation)
         assertEquals(listOf("factor" to "direct"), gradeWithConf.confusionPairs)
     }
+
+    @Test
+    fun `parse sandbox state and options cleanly`() {
+        val stJson = JSONObject()
+            .put("expr_srepr", "Symbol('x')")
+            .put("var_name", "x")
+            .put("point_kind", "finite")
+            .put("point_sympy", "1")
+            .put("side", "both")
+            .put("expr_latex", "\\frac{x^2-1}{x-1}")
+            .put("limit_latex", "\\lim_{x \\to 1} \\frac{x^2-1}{x-1}")
+            .put("action_label", "Factor (numerator)")
+            .put("note", "Clean factorization")
+            .put("note_kind", "ok")
+            .put("form_badge", "0 / 0")
+            .put("form_status", "indet")
+            .put("form_summary", "Indeterminate 0/0")
+        val st = LimitsJsonParser.parseSandboxState(stJson)
+        assertEquals("0 / 0", st.formBadge)
+        assertEquals("indet", st.formStatus)
+        assertEquals("ok", st.noteKind)
+
+        val optsJson = JSONObject()
+            .put("has_fraction", true)
+            .put("scopes", JSONArray().put(JSONObject().put("id", "num").put("label", "Numerator (top)")))
+            .put("factor_options", JSONArray().put(JSONObject().put("id", "full_factor").put("label", "Full SymPy Factor")))
+            .put("conj2_options", JSONArray().put(JSONObject().put("id", "conj_bad|1").put("label", "Same sign").put("scope", "num").put("is_correct_sign", false)))
+        val opts = LimitsJsonParser.parseSandboxOptions(optsJson)
+        assertTrue(opts.hasFraction)
+        assertEquals(1, opts.scopes.size)
+        assertEquals("num", opts.scopes[0].id)
+        assertEquals(false, opts.conj2Options[0].isCorrectSign)
+    }
 }

@@ -69,6 +69,20 @@ interface OfflineLimitsEngine {
         recentHistoryJson: String,
         orderConfusionsJson: String
     ): ReadinessVerdict?
+
+    fun createSandbox(
+        technique: String,
+        difficulty: Int,
+        explicitSeed: String? = null
+    ): SandboxSessionResult
+
+    fun applySandboxAction(
+        stateJson: String,
+        action: String,
+        scope: String = "whole",
+        optionId: String = "",
+        optionPayloadJson: String = "{}"
+    ): SandboxStepResult
 }
 
 object OfflineLimitsEngineHolder {

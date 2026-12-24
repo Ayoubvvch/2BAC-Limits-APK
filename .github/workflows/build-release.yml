@@ -55,7 +55,13 @@ jobs:
           assert tw_res["status"] == "ok" and tw_res["exercise"].get("twin_note")
           rd_res = json.loads(bridge.evaluate_readiness_json("limits", "{}", "[]", "[]"))
           assert rd_res["status"] == "ok" and rd_res["readiness"]["verdict_code"] == "not_ready"
-          print("CI Python v2.1 strategy, chain, twin, readiness & SymPy smoke checks PASSED!")
+          # v2.2 Sandbox CAS smoke checks
+          sb_res = json.loads(bridge.create_sandbox_json("poly_factor", 1))
+          assert sb_res["status"] == "ok" and sb_res["options"]["factor_options"]
+          st0 = json.dumps(sb_res["session"]["state"])
+          sb_step = json.loads(bridge.apply_sandbox_action_json(st0, "factor", "whole", "full_factor", "{}"))
+          assert sb_step["status"] == "ok" and sb_step["state"]["expr_latex"]
+          print("CI Python v2.2 strategy, chain, twin, readiness, CAS sandbox & SymPy smoke checks PASSED!")
           EOF
 
       - name: Set up JDK 17
@@ -79,7 +85,7 @@ jobs:
               VERSION="${GITHUB_REF_NAME#v}"
             else
               PATCH_NUM=$(( ${{ github.run_number }} ))
-              VERSION="2.1.${PATCH_NUM}"
+              VERSION="2.2.${PATCH_NUM}"
             fi
           fi
           VERSION_CODE=$(( ${{ github.run_number }} + 20 ))
@@ -125,12 +131,12 @@ jobs:
           tag_name: ${{ steps.prepare_apk.outputs.tag_name }}
           name: "2BAC Limits Full v${{ steps.prepare_apk.outputs.version }} (100% Offline • English)"
           body: |
-            ### 2BAC Limits Full — v${{ steps.prepare_apk.outputs.version }} (100% Offline • English)
+            ### 2BAC Limits Full — v${{ steps.prepare_apk.outputs.version }} (100% Offline • English • CAS Sandbox)
 
             Standalone **Full** edition (zero server, zero internet permission):
-            * **Crash fix for Blitz 60s**: Removed early `return@Column` inside Compose inline lambda, refactored `BlitzArenaView` to clean `when`, hardened WebView disposal via `AndroidView.onRelease` with disposed guards & parent detachment, and randomized Blitz across unlocked techniques & difficulties.
-            * **Step-by-Step (Mental Chain) as default mode**: Opens directly into live KaTeX step-by-step transitions + final sign/category check.
-            * **100% English (LTR)**: All UI strings, tool catalog, strategy blueprints, trap notes, hints, proofs, twin notes, confusion matrix, readiness gate, and adaptive coach messages.
+            * **NEW: Interactive SymPy CAS Math Sandbox (`Lab` tab)**: Zero timer, zero score, zero Focus Lock. Pick any technique or difficulty (`L1–L3`), tap any move — **even wrong ones** (wrong factor, wrong conjugate sign, wrong `|x| = +x` at `−∞`) — and watch SymPy transform the expression live! Zero typing: context-sensitive option sheets ask *where* (numerator/denominator/whole) and *which exact factor / conjugate / pivot / substitution / algebra rule*. Includes full `Undo / Redo / Reset` and clickable Transformation History!
+            * **Beginner-Friendly Clarity**: Every mode pill and every Lab button displays a crisp plain-English caption + live Form X-ray badge (`0/0`, `∞/∞`, `∞−∞`, `k/0±`, `Direct ✓`).
+            * **Step-by-Step default** + **100% English (LTR)** + **Blitz 60s** crash fix & mixed pool.
           files: |
             ${{ steps.prepare_apk.outputs.full_path }}
           draft: false

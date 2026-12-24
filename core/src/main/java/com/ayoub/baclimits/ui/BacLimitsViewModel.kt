@@ -11,6 +11,8 @@ import com.ayoub.baclimits.data.FluencyRating
 import com.ayoub.baclimits.data.LimitsRepository
 import com.ayoub.baclimits.data.LocalizedMessage
 import com.ayoub.baclimits.data.OfflineLimitsEngineHolder
+import com.ayoub.baclimits.data.SandboxOptions
+import com.ayoub.baclimits.data.SandboxState
 import com.ayoub.baclimits.data.SolutionData
 import com.ayoub.baclimits.data.StrategyGradeResult
 import com.ayoub.baclimits.data.StrategyTool
@@ -25,9 +27,26 @@ import java.util.concurrent.Executors
 
 enum class MainTab {
     Practice,
+    Lab,
     Progress,
     History,
     Settings
+}
+
+data class LabUiState(
+    val technique: String = "poly_factor",
+    val difficulty: Int = 1,
+    val seed: String = "",
+    val expectedPlan: List<String> = emptyList(),
+    val history: List<SandboxState> = emptyList(),
+    val cursor: Int = -1,
+    val options: SandboxOptions = SandboxOptions(false, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList()),
+    val showExpectedPlan: Boolean = false,
+    val isBusy: Boolean = false,
+    val error: String? = null
+) {
+    val currentState: SandboxState?
+        get() = history.getOrNull(cursor)
 }
 
 enum class HistoryFilter {
@@ -93,6 +112,9 @@ data class BacLimitsUiState(
     val chainWrongCount: Int = 0,
     // Blitz 60s state
     val blitz: BlitzState = BlitzState(),
+    // Free Sandbox Lab state (zero timer, zero score, zero Focus Lock)
+    val lab: LabUiState = LabUiState(),
+    val showLabSeedDialog: Boolean = false,
     val isLoadingExercise: Boolean = false,
     val isStartingExercise: Boolean = false,
     val isPausingExercise: Boolean = false,
@@ -333,7 +355,128 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { it.copy(selectedTab = tab) }
         if (tab == MainTab.Progress || tab == MainTab.History) {
             refreshStatsSilently()
+        } else if (tab == MainTab.Lab && _uiState.value.lab.currentState == null && !_uiState.value.lab.isBusy) {
+            loadLabSession(seed = null)
         }
+    }
+
+    // ==================== INTERACTIVE CAS SANDBOX ('LAB') ACTIONS ====================
+
+    fun setShowLabSeedDialog(show: Boolean) = _uiState.update { it.copy(showLabSeedDialog = show) }
+
+    fun selectLabTechnique(technique: String) {
+        _uiState.update { it.copy(lab = it.lab.copy(technique = technique)) }
+        loadLabSession(technique = technique, difficulty = _uiState.value.lab.difficulty, seed = null)
+    }
+
+    fun selectLabDifficulty(difficulty: Int) {
+        _uiState.update { it.copy(lab = it.lab.copy(difficulty = difficulty)) }
+        loadLabSession(technique = _uiState.value.lab.technique, difficulty = difficulty, seed = null)
+    }
+
+    fun openExerciseInLab(seed: String) {
+        _uiState.update { it.copy(selectedTab = MainTab.Lab, showLabSeedDialog = false) }
+        loadLabSession(seed = seed)
+    }
+
+    fun loadLabSession(
+        technique: String = _uiState.value.lab.technique,
+        difficulty: Int = _uiState.value.lab.difficulty,
+        seed: String? = null
+    ) {
+        _uiState.update { it.copy(showLabSeedDialog = false, lab = it.lab.copy(isBusy = true, error = null, showExpectedPlan = false)) }
+        ioExecutor.execute {
+            try {
+                val res = OfflineLimitsEngineHolder.get().createSandbox(
+                    technique = technique,
+                    difficulty = difficulty,
+                    explicitSeed = seed
+                )
+                mainHandler.post {
+                    _uiState.update {
+                        it.copy(
+                            lab = it.lab.copy(
+                                technique = res.technique,
+                                difficulty = res.difficulty,
+                                seed = res.seed,
+                                expectedPlan = res.expectedPlan,
+                                history = listOf(res.state),
+                                cursor = 0,
+                                options = res.options,
+                                showExpectedPlan = false,
+                                isBusy = false,
+                                error = null
+                            )
+                        )
+                    }
+                }
+            } catch (t: Throwable) {
+                mainHandler.post {
+                    _uiState.update {
+                        it.copy(lab = it.lab.copy(isBusy = false, error = t.message ?: "Could not load Sandbox exercise"))
+                    }
+                }
+            }
+        }
+    }
+
+    fun applyLabAction(action: String, scope: String, optionId: String, optionPayloadJson: String) {
+        val lab = _uiState.value.lab
+        val cur = lab.currentState ?: return
+        if (lab.isBusy) return
+        _uiState.update { it.copy(lab = it.lab.copy(isBusy = true, error = null)) }
+        ioExecutor.execute {
+            try {
+                val step = OfflineLimitsEngineHolder.get().applySandboxAction(
+                    stateJson = cur.rawJson,
+                    action = action,
+                    scope = scope,
+                    optionId = optionId,
+                    optionPayloadJson = optionPayloadJson
+                )
+                mainHandler.post {
+                    _uiState.update { st ->
+                        val base = st.lab.history.take(st.lab.cursor + 1)
+                        val nextHist = base + step.state
+                        st.copy(
+                            lab = st.lab.copy(
+                                history = nextHist,
+                                cursor = nextHist.lastIndex,
+                                options = step.options,
+                                isBusy = false,
+                                error = null
+                            )
+                        )
+                    }
+                }
+            } catch (t: Throwable) {
+                mainHandler.post {
+                    _uiState.update {
+                        it.copy(lab = it.lab.copy(isBusy = false, error = t.message ?: "Transform failed — try Undo or another tool"))
+                    }
+                }
+            }
+        }
+    }
+
+    fun labUndo() = _uiState.update { st ->
+        if (st.lab.cursor > 0) st.copy(lab = st.lab.copy(cursor = st.lab.cursor - 1, error = null)) else st
+    }
+
+    fun labRedo() = _uiState.update { st ->
+        if (st.lab.cursor < st.lab.history.lastIndex) st.copy(lab = st.lab.copy(cursor = st.lab.cursor + 1, error = null)) else st
+    }
+
+    fun labReset() = _uiState.update { st ->
+        if (st.lab.history.isNotEmpty()) st.copy(lab = st.lab.copy(cursor = 0, error = null)) else st
+    }
+
+    fun labJumpToStep(index: Int) = _uiState.update { st ->
+        if (index in st.lab.history.indices) st.copy(lab = st.lab.copy(cursor = index, error = null)) else st
+    }
+
+    fun toggleLabExpectedPlan() = _uiState.update { st ->
+        st.copy(lab = st.lab.copy(showExpectedPlan = !st.lab.showExpectedPlan))
     }
 
     fun setHistoryFilter(filter: HistoryFilter) = _uiState.update { it.copy(historyFilter = filter) }

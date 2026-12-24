@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.Timer
@@ -135,6 +136,7 @@ fun PracticeScreen(
     onToggleProof: () -> Unit,
     onToggleHighlighted: () -> Unit,
     onOpenToolGuide: () -> Unit,
+    onOpenInLab: (String) -> Unit,
     onSeedCopied: (String) -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
@@ -181,19 +183,32 @@ fun PracticeScreen(
         }
 
         // Mode Switcher Bar: Step-by-Step (Default) | Plan (DAG) | Blitz 60s
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            ModePill(strings.modeChainLabel, ui.practiceMode == PracticeMode.Chain, OledColors.Teal, Modifier.weight(1.15f)) {
-                onSelectPracticeMode(PracticeMode.Chain)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                ModePill(strings.modeChainLabel, ui.practiceMode == PracticeMode.Chain, OledColors.Teal, Modifier.weight(1.15f)) {
+                    onSelectPracticeMode(PracticeMode.Chain)
+                }
+                ModePill(strings.modePlanLabel, ui.practiceMode == PracticeMode.Plan, OledColors.Primary, Modifier.weight(0.95f)) {
+                    onSelectPracticeMode(PracticeMode.Plan)
+                }
+                ModePill(strings.modeBlitzLabel, ui.practiceMode == PracticeMode.Blitz, OledColors.Amber, Modifier.weight(1f)) {
+                    onSelectPracticeMode(PracticeMode.Blitz)
+                }
             }
-            ModePill(strings.modePlanLabel, ui.practiceMode == PracticeMode.Plan, OledColors.Primary, Modifier.weight(0.95f)) {
-                onSelectPracticeMode(PracticeMode.Plan)
+            val modeHint = when (ui.practiceMode) {
+                PracticeMode.Chain -> strings.modeChainHint
+                PracticeMode.Plan -> strings.modePlanHint
+                PracticeMode.Blitz -> strings.modeBlitzHint
             }
-            ModePill(strings.modeBlitzLabel, ui.practiceMode == PracticeMode.Blitz, OledColors.Amber, Modifier.weight(1f)) {
-                onSelectPracticeMode(PracticeMode.Blitz)
-            }
+            Text(
+                text = modeHint,
+                style = MaterialTheme.typography.labelSmall,
+                color = OledColors.TextSecondary,
+                maxLines = 2
+            )
         }
 
         // ==================== BLITZ 60s ARENA ====================
@@ -411,6 +426,23 @@ fun PracticeScreen(
                                 }
                             }
                             if (ex.isRevealed) {
+                                if (ex.technique !in setOf("seq_arith_geo", "seq_fixed_point", "seq_homographic")) {
+                                    Surface(
+                                        shape = RoundedCornerShape(7.dp),
+                                        color = OledColors.TealSoft,
+                                        border = BorderStroke(1.dp, OledColors.Teal.copy(alpha = 0.5f)),
+                                        modifier = Modifier.clickable { onOpenInLab(ex.seed) }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            Icon(Icons.Rounded.Science, contentDescription = strings.openInLabBtn, tint = OledColors.Teal, modifier = Modifier.size(12.dp))
+                                            Text(strings.openInLabBtn, fontSize = 10.sp, color = OledColors.Teal, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
                                 IconButton(onClick = { onOpenFullscreenFormula(activeFormulaLatex) }, modifier = Modifier.size(28.dp)) {
                                     Icon(Icons.Rounded.ZoomOutMap, contentDescription = strings.expandFormula, tint = OledColors.Primary, modifier = Modifier.size(16.dp))
                                 }
