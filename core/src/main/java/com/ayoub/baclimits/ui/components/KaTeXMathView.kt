@@ -184,6 +184,18 @@ private fun createConfiguredMathWebView(
     }
 }
 
+private fun safeDestroyWebView(wv: MathCanvasWebView) {
+    try {
+        wv.onTapFormula = null
+        wv.stopLoading()
+        wv.removeJavascriptInterface("AndroidMathBridge")
+        (wv.parent as? ViewGroup)?.removeView(wv)
+        wv.clearHistory()
+        wv.destroy()
+    } catch (_: Throwable) {
+    }
+}
+
 @Composable
 fun KaTeXFormulaView(
     latex: String,
@@ -200,6 +212,7 @@ fun KaTeXFormulaView(
     var measuredHeightDp by remember { mutableIntStateOf(minHeightDp) }
     var overflows by remember { mutableStateOf(false) }
     var pageReady by remember { mutableStateOf(false) }
+    var isDisposed by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<MathCanvasWebView?>(null) }
 
     val latestLatex by rememberUpdatedState(latex)
@@ -211,15 +224,21 @@ fun KaTeXFormulaView(
     val latestOnTap by rememberUpdatedState(onTap)
 
     fun pushRender(wv: WebView) {
-        val quoted = JSONObject.quote(latestLatex)
-        val js = "window.renderFormula($quoted, $latestDisplay, $latestFontPx, $latestMinScale, $latestCenter);"
-        wv.evaluateJavascript(js, null)
+        if (isDisposed) return
+        try {
+            val quoted = JSONObject.quote(latestLatex)
+            val js = "window.renderFormula($quoted, $latestDisplay, $latestFontPx, $latestMinScale, $latestCenter);"
+            wv.evaluateJavascript(js, null)
+        } catch (_: Throwable) {
+        }
     }
 
     val bridge = remember {
         AndroidMathBridge { heightCssPx, isOverflow ->
+            if (isDisposed) return@AndroidMathBridge
             val clampedH = heightCssPx.coerceIn(minHeightDp, 460)
             webViewRef?.post {
+                if (isDisposed) return@post
                 measuredHeightDp = clampedH
                 overflows = isOverflow
                 webViewRef?.allowHorizontalPan = isOverflow
@@ -230,8 +249,10 @@ fun KaTeXFormulaView(
 
     val webView = remember {
         createConfiguredMathWebView(context, bridge) { wv ->
-            pageReady = true
-            pushRender(wv)
+            if (!isDisposed) {
+                pageReady = true
+                pushRender(wv)
+            }
         }.also { webViewRef = it }
     }
 
@@ -240,23 +261,23 @@ fun KaTeXFormulaView(
     }
 
     LaunchedEffect(pageReady, latex, displayMode, fontPx, minScale, centerWhenFits) {
-        if (pageReady) {
+        if (pageReady && !isDisposed) {
             pushRender(webView)
-        }
-    }
-
-    DisposableEffect(webView) {
-        onDispose {
-            webView.stopLoading()
-            webView.destroy()
         }
     }
 
     AndroidView(
         factory = { webView },
         update = { view ->
-            view.onTapFormula = latestOnTap
-            view.allowHorizontalPan = overflows
+            if (!isDisposed) {
+                view.onTapFormula = latestOnTap
+                view.allowHorizontalPan = overflows
+            }
+        },
+        onRelease = { view ->
+            isDisposed = true
+            webViewRef = null
+            safeDestroyWebView(view)
         },
         modifier = modifier
             .fillMaxWidth()
@@ -275,6 +296,7 @@ fun KaTeXStepsView(
     val context = LocalContext.current
     var measuredHeightDp by remember { mutableIntStateOf(minHeightDp) }
     var pageReady by remember { mutableStateOf(false) }
+    var isDisposed by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<MathCanvasWebView?>(null) }
 
     val payloadJson = remember(lang, hints, steps) {
@@ -294,7 +316,7 @@ fun KaTeXStepsView(
             }
         }
         JSONObject()
-            .put("lang", if (lang == "fr") "fr" else "ar")
+            .put("lang", "en")
             .put("hints", hintsArr)
             .put("steps", stepsArr)
             .toString()
@@ -303,13 +325,19 @@ fun KaTeXStepsView(
     val latestPayload by rememberUpdatedState(payloadJson)
 
     fun pushDoc(wv: WebView) {
-        wv.evaluateJavascript("window.renderStepsDocument($latestPayload);", null)
+        if (isDisposed) return
+        try {
+            wv.evaluateJavascript("window.renderStepsDocument($latestPayload);", null)
+        } catch (_: Throwable) {
+        }
     }
 
     val bridge = remember {
         AndroidMathBridge { heightCssPx, _ ->
+            if (isDisposed) return@AndroidMathBridge
             val clampedH = heightCssPx.coerceIn(minHeightDp, 4200)
             webViewRef?.post {
+                if (isDisposed) return@post
                 measuredHeightDp = clampedH
             }
         }
@@ -317,8 +345,10 @@ fun KaTeXStepsView(
 
     val webView = remember {
         createConfiguredMathWebView(context, bridge) { wv ->
-            pageReady = true
-            pushDoc(wv)
+            if (!isDisposed) {
+                pageReady = true
+                pushDoc(wv)
+            }
         }.also {
             it.allowHorizontalPan = true
             webViewRef = it
@@ -326,20 +356,18 @@ fun KaTeXStepsView(
     }
 
     LaunchedEffect(pageReady, payloadJson) {
-        if (pageReady) {
+        if (pageReady && !isDisposed) {
             pushDoc(webView)
-        }
-    }
-
-    DisposableEffect(webView) {
-        onDispose {
-            webView.stopLoading()
-            webView.destroy()
         }
     }
 
     AndroidView(
         factory = { webView },
+        onRelease = { view ->
+            isDisposed = true
+            webViewRef = null
+            safeDestroyWebView(view)
+        },
         modifier = modifier
             .fillMaxWidth()
             .height(measuredHeightDp.dp)
@@ -369,24 +397,31 @@ fun KaTeXProseView(
     val context = LocalContext.current
     var measuredHeightDp by remember { mutableIntStateOf(minHeightDp) }
     var pageReady by remember { mutableStateOf(false) }
+    var isDisposed by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<MathCanvasWebView?>(null) }
 
     val latestText by rememberUpdatedState(text)
-    val latestDir by rememberUpdatedState(if (lang == "fr") "ltr" else "rtl")
+    val latestDir by rememberUpdatedState("ltr")
     val latestFontPx by rememberUpdatedState(fontPx)
     val latestColor by rememberUpdatedState(colorHex)
 
     fun pushProse(wv: WebView) {
-        val qText = JSONObject.quote(latestText)
-        val qDir = JSONObject.quote(latestDir)
-        val qColor = JSONObject.quote(latestColor)
-        wv.evaluateJavascript("window.renderProse($qText, $qDir, $latestFontPx, $qColor);", null)
+        if (isDisposed) return
+        try {
+            val qText = JSONObject.quote(latestText)
+            val qDir = JSONObject.quote(latestDir)
+            val qColor = JSONObject.quote(latestColor)
+            wv.evaluateJavascript("window.renderProse($qText, $qDir, $latestFontPx, $qColor);", null)
+        } catch (_: Throwable) {
+        }
     }
 
     val bridge = remember {
         AndroidMathBridge { heightCssPx, _ ->
+            if (isDisposed) return@AndroidMathBridge
             val clampedH = heightCssPx.coerceIn(minHeightDp, 900)
             webViewRef?.post {
+                if (isDisposed) return@post
                 measuredHeightDp = clampedH
             }
         }
@@ -394,8 +429,10 @@ fun KaTeXProseView(
 
     val webView = remember {
         createConfiguredMathWebView(context, bridge) { wv ->
-            pageReady = true
-            pushProse(wv)
+            if (!isDisposed) {
+                pageReady = true
+                pushProse(wv)
+            }
         }.also {
             it.allowHorizontalPan = false
             webViewRef = it
@@ -403,20 +440,18 @@ fun KaTeXProseView(
     }
 
     LaunchedEffect(pageReady, text, lang, fontPx, colorHex) {
-        if (pageReady) {
+        if (pageReady && !isDisposed) {
             pushProse(webView)
-        }
-    }
-
-    DisposableEffect(webView) {
-        onDispose {
-            webView.stopLoading()
-            webView.destroy()
         }
     }
 
     AndroidView(
         factory = { webView },
+        onRelease = { view ->
+            isDisposed = true
+            webViewRef = null
+            safeDestroyWebView(view)
+        },
         modifier = modifier
             .fillMaxWidth()
             .height(measuredHeightDp.coerceAtLeast(minHeightDp).dp)

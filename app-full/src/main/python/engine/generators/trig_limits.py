@@ -166,8 +166,8 @@ def _build_basic_sin_tan_ratio(rng: random.Random, seed: str) -> tuple[Generated
             den_e = den_e * w_e
             den_t = rf"{den_t}\,{w_t}"
             slope_den *= w_v
-        extra_desc_ar = rf" مع تعويض $\cos(0)=1$ في العامل ${w_t}={value_latex(w_v)}$"
-        extra_desc_fr = rf" avec $\cos(0)=1$ dans le facteur ${w_t}={value_latex(w_v)}$"
+        extra_desc_ar = rf" with $\cos(0)=1$ in the factor ${w_t}={value_latex(w_v)}$"
+        extra_desc_fr = rf" with $\cos(0)=1$ in the factor ${w_t}={value_latex(w_v)}$"
 
     full_expr = num_e / den_e
     expr_tex = rf"\frac{{{num_t}}}{{{den_t}}}"
@@ -176,28 +176,28 @@ def _build_basic_sin_tan_ratio(rng: random.Random, seed: str) -> tuple[Generated
 
     hints = [
         BilingualText(
-            ar=r"بالتعويض المباشر في $0$ نجد $\frac{0}{0}$. فكّر في القسمة على $x$ لاستعمال $\lim_{x\to 0}\frac{\sin(ax)}{ax}=1$ و $\lim_{x\to 0}\frac{\tan(ax)}{ax}=1$.",
-            fr=r"La substitution directe en $0$ donne $\frac{0}{0}$. Divisez numérateur et dénominateur par $x$ pour faire apparaître $\frac{\sin(ax)}{ax}$ ou $\frac{\tan(ax)}{ax}$.",
+            ar=r"Direct substitution at $0$ gives $\frac{0}{0}$. Divide numerator and denominator by $x$ to reveal $\frac{\sin(ax)}{ax}$ or $\frac{\tan(ax)}{ax}$.",
+            fr=r"Direct substitution at $0$ gives $\frac{0}{0}$. Divide numerator and denominator by $x$ to reveal $\frac{\sin(ax)}{ax}$ or $\frac{\tan(ax)}{ax}$.",
         ),
         BilingualText(
-            ar=rf"تذكّر أن $\lim_{{x\to 0}}\frac{{\sin(ax)}}{{x}} = a$ و $\lim_{{x\to 0}}\frac{{\tan(ax)}}{{x}} = a${extra_desc_ar}.",
-            fr=rf"Rappel : $\lim_{{x\to 0}}\frac{{\sin(ax)}}{{x}} = a$ et $\lim_{{x\to 0}}\frac{{\tan(ax)}}{{x}} = a${extra_desc_fr}.",
+            ar=rf"Recall the Standard Limits: $\lim_{{x\to 0}}\frac{{\sin(ax)}}{{x}} = a$ and $\lim_{{x\to 0}}\frac{{\tan(ax)}}{{x}} = a${extra_desc_ar}.",
+            fr=rf"Recall the Standard Limits: $\lim_{{x\to 0}}\frac{{\sin(ax)}}{{x}} = a$ and $\lim_{{x\to 0}}\frac{{\tan(ax)}}{{x}} = a${extra_desc_fr}.",
         ),
     ]
     steps = [
         SolutionStep(
-            title=BilingualText(ar="التعويض المباشر", fr="Forme indéterminée"),
+            title=BilingualText(ar="Direct Substitution", fr="Direct Substitution"),
             explanation=BilingualText(
-                ar=r"بما أن $\sin(0)=0$ و $\tan(0)=0$، نحصل بالتعويض على الشكل غير المحدد $\frac{0}{0}$.",
-                fr=r"Comme $\sin(0)=0$ et $\tan(0)=0$, on obtient la forme indéterminée $\frac{0}{0}$.",
+                ar=r"Since $\sin(0)=0$ and $\tan(0)=0$, direct substitution gives the Indeterminate Form $\frac{0}{0}$.",
+                fr=r"Since $\sin(0)=0$ and $\tan(0)=0$, direct substitution gives the Indeterminate Form $\frac{0}{0}$.",
             ),
-            latex=rf"\lim_{{x \to 0}} {expr_tex} \quad \left(\text{{FI }} \frac{{0}}{{0}}\right)",
+            latex=rf"\lim_{{x \to 0}} {expr_tex} \quad \left(\text{{Indet. Form }} \frac{{0}}{{0}}\right)",
         ),
         SolutionStep(
-            title=BilingualText(ar="إظهار النهايات المثلثية الاعتيادية", fr="Apparition des limites usuelles"),
+            title=BilingualText(ar="Apply Standard Trigonometric Limits", fr="Apply Standard Trigonometric Limits"),
             explanation=BilingualText(
-                ar=rf"بقسمة البسط والمقام على $x$ (أو بتعويض $\frac{{\{k1 if k1!='lin' else k2}(ax)}}{{x}} \to a$) نحسب نهاية كل عامل:",
-                fr=r"En divisant le numérateur et le dénominateur par $x$ puis en passant à la limite en $0$ :",
+                ar=r"Divide numerator and denominator by $x$ and take the limit as $x \to 0$:",
+                fr=r"Divide numerator and denominator by $x$ and take the limit as $x \to 0$:",
             ),
             latex=rf"\lim_{{x \to 0}} {expr_tex} = \frac{{{value_latex(slope_num)}}}{{{value_latex(slope_den)}}} = {value_latex(expected)}",
         ),
@@ -240,31 +240,31 @@ def _build_basic_one_minus_cos(rng: random.Random, seed: str) -> tuple[Generated
     point = LimitPoint(kind="finite", value=0, side=ApproachSide.BOTH)
     hints = [
         BilingualText(
-            ar=r"استعمل النهاية الاعتيادية $\lim_{t \to 0} \frac{1 - \cos(t)}{t^2} = \frac{1}{2}$.",
-            fr=r"Utilisez la limite usuelle $\lim_{t \to 0} \frac{1 - \cos(t)}{t^2} = \frac{1}{2}$.",
+            ar=r"Use the Standard Limit $\lim_{t \to 0} \frac{1 - \cos(t)}{t^2} = \frac{1}{2}$.",
+            fr=r"Use the Standard Limit $\lim_{t \to 0} \frac{1 - \cos(t)}{t^2} = \frac{1}{2}$.",
         ),
         BilingualText(
-            ar=rf"اضرب واقسم على $({a_tex})^2 = {a*a}x^2$ لإبراز $\frac{{1 - \cos({a_tex})}}{{({a_tex})^2}}$.",
-            fr=rf"Faites apparaître $\frac{{1 - \cos({a_tex})}}{{({a_tex})^2}}$ avec $({a_tex})^2 = {a*a}x^2$.",
+            ar=rf"Multiply and divide by $({a_tex})^2 = {a*a}x^2$ to reveal $\frac{{1 - \cos({a_tex})}}{{({a_tex})^2}}$.",
+            fr=rf"Multiply and divide by $({a_tex})^2 = {a*a}x^2$ to reveal $\frac{{1 - \cos({a_tex})}}{{({a_tex})^2}}$.",
         ),
     ]
     steps = [
         SolutionStep(
-            title=BilingualText(ar="التحقق من الشكل غير المحدد", fr="Forme indéterminée"),
+            title=BilingualText(ar="Identify the Indeterminate Form", fr="Identify the Indeterminate Form"),
             explanation=BilingualText(
-                ar=r"عند $x = 0$ لدينا $\cos(0)=1$، فنحصل على الشكل غير المحدد $\frac{0}{0}$.",
-                fr=r"En $x = 0$, $\cos(0)=1$, donc on obtient la forme indéterminée $\frac{0}{0}$.",
+                ar=r"At $x = 0$, $\cos(0)=1$, giving the Indeterminate Form $\frac{0}{0}$.",
+                fr=r"At $x = 0$, $\cos(0)=1$, giving the Indeterminate Form $\frac{0}{0}$.",
             ),
-            latex=rf"\lim_{{x \to 0}} {expr_tex} \quad \left(\text{{FI }} \frac{{0}}{{0}}\right)",
+            latex=rf"\lim_{{x \to 0}} {expr_tex} \quad \left(\text{{Indet. Form }} \frac{{0}}{{0}}\right)",
         ),
         SolutionStep(
             title=BilingualText(
-                ar=r"تطبيق النهاية الاعتيادية $\frac{1-\cos(ax)}{(ax)^2}$",
-                fr=r"Utilisation de la limite usuelle en $1 - \cos(ax)$",
+                ar=r"Apply the Standard Limit $\frac{1-\cos(ax)}{(ax)^2}$",
+                fr=r"Apply the Standard Limit $\frac{1-\cos(ax)}{(ax)^2}$",
             ),
             explanation=BilingualText(
-                ar=rf"نعلم أن $\lim_{{x\to 0}} \frac{{{cos_part_t}}}{{x^2}} = {'-' if negate_top else ''}\frac{{{a}^2}}{{2}} = {value_latex(cos_coeff)}$.",
-                fr=rf"On sait que $\lim_{{x\to 0}} \frac{{{cos_part_t}}}{{x^2}} = {value_latex(cos_coeff)}$.",
+                ar=rf"We know $\lim_{{x\to 0}} \frac{{{cos_part_t}}}{{x^2}} = {value_latex(cos_coeff)}$.",
+                fr=rf"We know $\lim_{{x\to 0}} \frac{{{cos_part_t}}}{{x^2}} = {value_latex(cos_coeff)}$.",
             ),
             latex=rf"\lim_{{x \to 0}} {expr_tex} = {value_latex(expected)}",
         ),
@@ -308,28 +308,28 @@ def _build_basic_poly_trig_sum(rng: random.Random, seed: str) -> tuple[Generated
 
     hints = [
         BilingualText(
-            ar=r"اقسم البسط والمقام معاً على $x$ (لأن $x \neq 0$ بجوار $0$).",
-            fr=r"Divisez le numérateur et le dénominateur par $x$ (au voisinage de $0$, $x \neq 0$).",
+            ar=r"Divide numerator and denominator by $x$ (since $x \neq 0$ near $0$).",
+            fr=r"Divide numerator and denominator by $x$ (since $x \neq 0$ near $0$).",
         ),
         BilingualText(
-            ar=rf"بسطاً نجد ${p} + {q}\cdot\frac{{{t_n_trig}}}{{x}} \to {p + q*a}$، ومقاماً نجد ${r} + {s}\cdot\frac{{{t_d_trig}}}{{x}} \to {den_slope}$.",
-            fr=rf"Au numérateur : ${p} + {q}\cdot\frac{{{t_n_trig}}}{{x}} \to {p + q*a}$, et au dénominateur : ${r} + {s}\cdot\frac{{{t_d_trig}}}{{x}} \to {den_slope}$.",
+            ar=rf"Numerator: ${p} + {q}\cdot\frac{{{t_n_trig}}}{{x}} \to {p + q*a}$; denominator: ${r} + {s}\cdot\frac{{{t_d_trig}}}{{x}} \to {den_slope}$.",
+            fr=rf"Numerator: ${p} + {q}\cdot\frac{{{t_n_trig}}}{{x}} \to {p + q*a}$; denominator: ${r} + {s}\cdot\frac{{{t_d_trig}}}{{x}} \to {den_slope}$.",
         ),
     ]
     steps = [
         SolutionStep(
-            title=BilingualText(ar=r"القسمة على $x$", fr=r"Factorisation et division par $x$"),
+            title=BilingualText(ar=r"Divide by $x$", fr=r"Divide by $x$"),
             explanation=BilingualText(
-                ar=r"بالتعويض المباشر نجد $\frac{0}{0}$. نقسم كلاً من البسط والمقام على $x$:",
-                fr=r"La substitution en $0$ donne $\frac{0}{0}$. On divise numérateur et dénominateur par $x$ :",
+                ar=r"Direct substitution at $0$ gives $\frac{0}{0}$. Divide numerator and denominator by $x$:",
+                fr=r"Direct substitution at $0$ gives $\frac{0}{0}$. Divide numerator and denominator by $x$:",
             ),
             latex=rf"{expr_tex} = \frac{{\frac{{{num_tex}}}{{x}}}}{{\frac{{{den_tex}}}{{x}}}}",
         ),
         SolutionStep(
-            title=BilingualText(ar="المرور إلى النهاية", fr="Passage à la limite"),
+            title=BilingualText(ar="Take the Limit", fr="Take the Limit"),
             explanation=BilingualText(
-                ar=r"باستعمال النهايات الاعتيادية عند $0$:",
-                fr=r"À l'aide des limites usuelles en $0$ :",
+                ar=r"Applying the Standard Limits at $0$:",
+                fr=r"Applying the Standard Limits at $0$:",
             ),
             latex=rf"\lim_{{x \to 0}} {expr_tex} = \frac{{{value_latex(num_slope)}}}{{{den_slope}}} = {value_latex(expected)}",
         ),
@@ -366,8 +366,8 @@ def _order2_block(rng: random.Random, family: str) -> tuple[sp.Expr, str, sp.Exp
             sp.cos(sp.Integer(a) * X) - sp.cos(sp.Integer(b) * X),
             rf"\cos({ta}) - \cos({tb})",
             sp.Rational(b * b - a * a, 2),
-            rf"اكتب $\cos({ta}) - \cos({tb}) = (1 - \cos({tb})) - (1 - \cos({ta}))$",
-            rf"écrire $\cos({ta}) - \cos({tb}) = (1 - \cos({tb})) - (1 - \cos({ta}))$",
+            rf"rewrite $\cos({ta}) - \cos({tb}) = (1 - \cos({tb})) - (1 - \cos({ta}))$",
+            rf"rewrite $\cos({ta}) - \cos({tb}) = (1 - \cos({tb})) - (1 - \cos({ta}))$",
         )
     if family == "sin_sin":
         a = _nonzero_int(rng, -5, 5)
@@ -406,8 +406,8 @@ def _order2_block(rng: random.Random, family: str) -> tuple[sp.Expr, str, sp.Exp
         sp.Integer(k) * (X**2),
         _coeff_var_tex(k, "x^{2}", True),
         sp.Integer(k),
-        rf"المعامل ${k}$",
-        rf"le coefficient ${k}$",
+        rf"the coefficient ${k}$",
+        rf"the coefficient ${k}$",
     )
 
 
@@ -430,28 +430,28 @@ def _build_inter_order2_combo(rng: random.Random, seed: str) -> tuple[GeneratedE
 
     hints = [
         BilingualText(
-            ar=r"البسط والمقام ينعدمان من الرتبة 2 عند $0$. اقسم البسط والمقام على $x^2$.",
-            fr=r"Numérateur et dénominateur s'annulent à l'ordre 2 en $0$. Divisez par $x^2$.",
+            ar=r"Numerator and denominator vanish to order 2 at $0$. Divide both by $x^2$.",
+            fr=r"Numerator and denominator vanish to order 2 at $0$. Divide both by $x^2$.",
         ),
         BilingualText(
-            ar=rf"استفد من: {h_ar_n} وكذلك {h_ar_d}.",
-            fr=rf"Utilisez : {h_fr_n} et {h_fr_d}.",
+            ar=rf"Use: {h_ar_n} and {h_ar_d}.",
+            fr=rf"Use: {h_fr_n} and {h_fr_d}.",
         ),
     ]
     steps = [
         SolutionStep(
-            title=BilingualText(ar=r"القسمة على $x^2$", fr=r"Division par $x^2$"),
+            title=BilingualText(ar=r"Divide by $x^2$", fr=r"Divide by $x^2$"),
             explanation=BilingualText(
-                ar=r"نحصل بالتعويض في $0$ على $\frac{0}{0}$. نقسم البسط والمقام معاً على $x^2$:",
-                fr=r"En $0$, on a une FI $\frac{0}{0}$. On divise numérateur et dénominateur par $x^2$ :",
+                ar=r"At $0$, we get the Indeterminate Form $\frac{0}{0}$. Divide numerator and denominator by $x^2$:",
+                fr=r"At $0$, we get the Indeterminate Form $\frac{0}{0}$. Divide numerator and denominator by $x^2$:",
             ),
             latex=rf"{expr_tex} = \frac{{\frac{{{num_t}}}{{x^2}}}}{{\frac{{{den_t}}}{{x^2}}}}",
         ),
         SolutionStep(
-            title=BilingualText(ar="حساب نهاية البسط والمقام", fr="Calcul des deux limites"),
+            title=BilingualText(ar="Evaluate Numerator and Denominator Limits", fr="Evaluate Numerator and Denominator Limits"),
             explanation=BilingualText(
-                ar=rf"لدينا $\lim_{{x\to 0}} \frac{{{num_t}}}{{x^2}} = {value_latex(c2_num)}$ و $\lim_{{x\to 0}} \frac{{{den_t}}}{{x^2}} = {value_latex(c2_den)}$، إذن:",
-                fr=rf"On a $\lim_{{x\to 0}} \frac{{{num_t}}}{{x^2}} = {value_latex(c2_num)}$ et $\lim_{{x\to 0}} \frac{{{den_t}}}{{x^2}} = {value_latex(c2_den)}$, d'où :",
+                ar=rf"We have $\lim_{{x\to 0}} \frac{{{num_t}}}{{x^2}} = {value_latex(c2_num)}$ and $\lim_{{x\to 0}} \frac{{{den_t}}}{{x^2}} = {value_latex(c2_den)}$, hence:",
+                fr=rf"We have $\lim_{{x\to 0}} \frac{{{num_t}}}{{x^2}} = {value_latex(c2_num)}$ and $\lim_{{x\to 0}} \frac{{{den_t}}}{{x^2}} = {value_latex(c2_den)}$, hence:",
             ),
             latex=rf"\lim_{{x \to 0}} {expr_tex} = \frac{{{value_latex(c2_num)}}}{{{value_latex(c2_den)}}} = {value_latex(expected)}",
         ),
@@ -487,28 +487,28 @@ def _build_inter_squeeze_or_recip(rng: random.Random, seed: str) -> tuple[Genera
 
         hints = [
             BilingualText(
-                ar=rf"الدالة $\{fn}$ محدودة: $-1 \le {trig_tex} \le 1$ مهما كان $x \in \mathbb{{R}}$.",
-                fr=rf"La fonction $\{fn}$ est bornée : $-1 \le {trig_tex} \le 1$ pour tout $x \in \mathbb{{R}}$.",
+                ar=rf"The function $\{fn}$ is bounded: $-1 \le {trig_tex} \le 1$ for all $x \in \mathbb{{R}}$.",
+                fr=rf"The function $\{fn}$ is bounded: $-1 \le {trig_tex} \le 1$ for all $x \in \mathbb{{R}}$.",
             ),
             BilingualText(
-                ar=r"أطّر البسط ثم اقسم على المقام (مع الانتباه لإشارة $x$ عند $-\infty$) وطبق مبرهنة التأطير.",
-                fr=r"Encadrez le numérateur, divisez par le dénominateur (attention au signe si $x \to -\infty$), puis appliquez le théorème des gendarmes.",
+                ar=r"Bound the numerator, divide by the denominator (watch the sign as $x \to -\infty$), then apply the Squeeze Theorem.",
+                fr=r"Bound the numerator, divide by the denominator (watch the sign as $x \to -\infty$), then apply the Squeeze Theorem.",
             ),
         ]
         steps = [
             SolutionStep(
-                title=BilingualText(ar="التأطير (مبرهنة الحصر)", fr="Encadrement (Théorème des gendarmes)"),
+                title=BilingualText(ar="Bounding (Squeeze Theorem)", fr="Bounding (Squeeze Theorem)"),
                 explanation=BilingualText(
-                    ar=rf"لكل $x \in \mathbb{{R}}$ لدينا $|{b}\,{trig_tex}| \le {abs(b)}$، وبما أن $\lim_{{x\to{point.point_latex()}}} \frac{{{abs(b)}}}{{{den_tex}}} = 0$:",
-                    fr=rf"Pour tout $x \in \mathbb{{R}}$, $|{b}\,{trig_tex}| \le {abs(b)}$, et $\lim_{{x\to{point.point_latex()}}} \frac{{{abs(b)}}}{{{den_tex}}} = 0$ :",
+                    ar=rf"For all $x \in \mathbb{{R}}$, $|{b}\,{trig_tex}| \le {abs(b)}$, and $\lim_{{x\to{point.point_latex()}}} \frac{{{abs(b)}}}{{{den_tex}}} = 0$:",
+                    fr=rf"For all $x \in \mathbb{{R}}$, $|{b}\,{trig_tex}| \le {abs(b)}$, and $\lim_{{x\to{point.point_latex()}}} \frac{{{abs(b)}}}{{{den_tex}}} = 0$:",
                 ),
                 latex=rf"\frac{{{poly_latex(sp.Integer(a)*X)} - {abs(b)}}}{{{den_tex}}} \le {expr_tex} \le \frac{{{poly_latex(sp.Integer(a)*X)} + {abs(b)}}}{{{den_tex}}}",
             ),
             SolutionStep(
-                title=BilingualText(ar="النتيجة بمبرهنة التأطير", fr="Conclusion par encadrement"),
+                title=BilingualText(ar="Conclusion by the Squeeze Theorem", fr="Conclusion by the Squeeze Theorem"),
                 explanation=BilingualText(
-                    ar=rf"بما أن حدي التأطير يؤولان معاً إلى $\frac{{{a}}}{{{d}}} = {value_latex(expected)}$ عند ${point.point_latex()}$:",
-                    fr=rf"Comme les deux bornes tendent vers $\frac{{{a}}}{{{d}}} = {value_latex(expected)}$ en ${point.point_latex()}$ :",
+                    ar=rf"Since both bounds tend to $\frac{{{a}}}{{{d}}} = {value_latex(expected)}$ as $x \to {point.point_latex()}$:",
+                    fr=rf"Since both bounds tend to $\frac{{{a}}}{{{d}}} = {value_latex(expected)}$ as $x \to {point.point_latex()}$:",
                 ),
                 latex=rf"\lim_{{x \to {point.point_latex()}}} {expr_tex} = {value_latex(expected)}",
             ),
@@ -540,28 +540,28 @@ def _build_inter_squeeze_or_recip(rng: random.Random, seed: str) -> tuple[Genera
 
         hints = [
             BilingualText(
-                ar=rf"استعمل $|\cos(u)| \le 1$ و $|\sin(v)| \le 1$ لتأطير البسط: $|{num_tex}| \le {bound}$.",
-                fr=rf"Utilisez $|\cos(u)| \le 1$ et $|\sin(v)| \le 1$ pour majorer le numérateur par ${bound}$.",
+                ar=rf"Use $|\cos(u)| \le 1$ and $|\sin(v)| \le 1$ to bound the numerator: $|{num_tex}| \le {bound}$.",
+                fr=rf"Use $|\cos(u)| \le 1$ and $|\sin(v)| \le 1$ to bound the numerator: $|{num_tex}| \le {bound}$.",
             ),
             BilingualText(
-                ar=rf"بما أن $\lim_{{x\to{point.point_latex()}}} \frac{{{bound}}}{{|{den_tex}|}} = 0$ نستنتج النهاية.",
-                fr=rf"Comme $\lim_{{x\to{point.point_latex()}}} \frac{{{bound}}}{{|{den_tex}|}} = 0$, on conclut par comparaison.",
+                ar=rf"Since $\lim_{{x\to{point.point_latex()}}} \frac{{{bound}}}{{|{den_tex}|}} = 0$, conclude by the Squeeze Theorem.",
+                fr=rf"Since $\lim_{{x\to{point.point_latex()}}} \frac{{{bound}}}{{|{den_tex}|}} = 0$, conclude by the Squeeze Theorem.",
             ),
         ]
         steps = [
             SolutionStep(
-                title=BilingualText(ar="حصر البسط", fr="Majoration du numérateur"),
+                title=BilingualText(ar="Bound the Numerator", fr="Bound the Numerator"),
                 explanation=BilingualText(
-                    ar=rf"بالمثلثية لدينا لكل $x \in \mathbb{{R}}$: $-{bound} \le {num_tex} \le {bound}$.",
-                    fr=rf"Pour tout $x \in \mathbb{{R}}$, on a $-{bound} \le {num_tex} \le {bound}$.",
+                    ar=rf"For all $x \in \mathbb{{R}}$, $-{bound} \le {num_tex} \le {bound}$.",
+                    fr=rf"For all $x \in \mathbb{{R}}$, $-{bound} \le {num_tex} \le {bound}$.",
                 ),
                 latex=rf"\left|{expr_tex}\right| \le \frac{{{bound}}}{{|{den_tex}|}}",
             ),
             SolutionStep(
-                title=BilingualText(ar="تطبيق مبرهنة التأطير", fr="Application du théorème des gendarmes"),
+                title=BilingualText(ar="Apply the Squeeze Theorem", fr="Apply the Squeeze Theorem"),
                 explanation=BilingualText(
-                    ar=rf"ولما كان $|{den_tex}| \to +\infty$ فإن $\frac{{{bound}}}{{|{den_tex}|}} \to 0$، ومنه:",
-                    fr=rf"Comme $|{den_tex}| \to +\infty$, on a $\frac{{{bound}}}{{|{den_tex}|}} \to 0$, d'où :",
+                    ar=rf"Since $|{den_tex}| \to +\infty$, we have $\frac{{{bound}}}{{|{den_tex}|}} \to 0$, hence:",
+                    fr=rf"Since $|{den_tex}| \to +\infty$, we have $\frac{{{bound}}}{{|{den_tex}|}} \to 0$, hence:",
                 ),
                 latex=rf"\lim_{{x \to {point.point_latex()}}} {expr_tex} = 0",
             ),
@@ -588,28 +588,28 @@ def _build_inter_squeeze_or_recip(rng: random.Random, seed: str) -> tuple[Genera
 
         hints = [
             BilingualText(
-                ar=rf"لا تبحث عن نهاية $\{fn}\left({frac_arg}\right)$ وحدها عند $0$ (لا نهاية لها)، بل أطّرها بـ $[-1, 1]$.",
-                fr=rf"$\{fn}\left({frac_arg}\right)$ n'a pas de limite en $0$ : utilisez l'encadrement $-1 \le \{fn}\left({frac_arg}\right) \le 1$.",
+                ar=rf"$\{fn}\left({frac_arg}\right)$ has no limit at $0$; bound it inside $[-1, 1]$ instead.",
+                fr=rf"$\{fn}\left({frac_arg}\right)$ has no limit at $0$; bound it inside $[-1, 1]$ instead.",
             ),
             BilingualText(
-                ar=rf"اضرب المتفاوتة في $|{xk_tex}| \to 0$ وطبق مبرهنة التأطير.",
-                fr=rf"Multipliez par $|{xk_tex}| \to 0$ et concluez par le théorème des gendarmes.",
+                ar=rf"Multiply by $|{xk_tex}| \to 0$ and apply the Squeeze Theorem.",
+                fr=rf"Multiply by $|{xk_tex}| \to 0$ and apply the Squeeze Theorem.",
             ),
         ]
         steps = [
             SolutionStep(
-                title=BilingualText(ar=r"التأطير حول $0$", fr=r"Encadrement au voisinage de $0$"),
+                title=BilingualText(ar=r"Bound Near $0$", fr=r"Bound Near $0$"),
                 explanation=BilingualText(
-                    ar=rf"لكل $x \neq 0$ لدينا $\left|\{fn}\left({frac_arg}\right)\right| \le 1$، وبالتالي:",
-                    fr=rf"Pour tout $x \neq 0$, $\left|\{fn}\left({frac_arg}\right)\right| \le 1$, donc :",
+                    ar=rf"For all $x \neq 0$, $\left|\{fn}\left({frac_arg}\right)\right| \le 1$, so:",
+                    fr=rf"For all $x \neq 0$, $\left|\{fn}\left({frac_arg}\right)\right| \le 1$, so:",
                 ),
                 latex=rf"\left|{expr_tex}\right| \le {abs(b)}|x|" + ("" if k == 1 else "^{2}"),
             ),
             SolutionStep(
-                title=BilingualText(ar="النتيجة", fr="Conclusion"),
+                title=BilingualText(ar="Conclusion", fr="Conclusion"),
                 explanation=BilingualText(
-                    ar=r"بما أن الطرف الأيمن يؤول إلى $0$ عند $x \to 0$، فإن:",
-                    fr=r"Comme le majorant tend vers $0$ lorsque $x \to 0$, on obtient :",
+                    ar=r"Since the upper bound tends to $0$ as $x \to 0$, we obtain:",
+                    fr=r"Since the upper bound tends to $0$ as $x \to 0$, we obtain:",
                 ),
                 latex=rf"\lim_{{x \to 0}} {expr_tex} = 0",
             ),
@@ -646,28 +646,28 @@ def _build_inter_squeeze_or_recip(rng: random.Random, seed: str) -> tuple[Genera
 
     hints = [
         BilingualText(
-            ar=rf"تواجه شكلاً غير محدد $\infty \times 0$. ضع تغيير المتغير $t = \frac{{1}}{{x}}$ بحيث عندما $x \to {point.point_latex()}$ فإن $t \to 0$.",
-            fr=rf"Forme indéterminée $\infty \times 0$. Posez $t = \frac{{1}}{{x}}$ ; lorsque $x \to {point.point_latex()}$, on a $t \to 0$.",
+            ar=rf"Indeterminate Form $\infty \times 0$. Substitute $t = \frac{{1}}{{x}}$ so that $t \to 0$ as $x \to {point.point_latex()}$.",
+            fr=rf"Indeterminate Form $\infty \times 0$. Substitute $t = \frac{{1}}{{x}}$ so that $t \to 0$ as $x \to {point.point_latex()}$.",
         ),
         BilingualText(
-            ar=r"ستعود مباشرة لإحدى النهايات المثلثية الاعتيادية في $0$.",
-            fr=r"On se ramène directement à une limite trigonométrique usuelle en $0$.",
+            ar=r"This reduces directly to a Standard Trigonometric Limit at $0$.",
+            fr=r"This reduces directly to a Standard Trigonometric Limit at $0$.",
         ),
     ]
     steps = [
         SolutionStep(
-            title=BilingualText(ar=r"تغيير المتغير $t = \frac{1}{x}$", fr=r"Changement de variable $t = \frac{1}{x}$"),
+            title=BilingualText(ar=r"Substitution $t = \frac{1}{x}$", fr=r"Substitution $t = \frac{1}{x}$"),
             explanation=BilingualText(
-                ar=rf"نضع $t = \frac{{1}}{{x}}$؛ عند $x \to {point.point_latex()}$ لدينا $t \to 0$ وتصبح العبارة:",
-                fr=rf"On pose $t = \frac{{1}}{{x}}$ ; quand $x \to {point.point_latex()}$, $t \to 0$ et l'expression devient :",
+                ar=rf"Set $t = \frac{{1}}{{x}}$; as $x \to {point.point_latex()}$, we have $t \to 0$ and the expression becomes:",
+                fr=rf"Set $t = \frac{{1}}{{x}}$; as $x \to {point.point_latex()}$, we have $t \to 0$ and the expression becomes:",
             ),
             latex=rf"{expr_tex} = {t_tex}",
         ),
         SolutionStep(
-            title=BilingualText(ar=r"حساب النهاية عند $t \to 0$", fr=r"Calcul de la limite en $t \to 0$"),
+            title=BilingualText(ar=r"Evaluate the Limit as $t \to 0$", fr=r"Evaluate the Limit as $t \to 0$"),
             explanation=BilingualText(
-                ar=r"بتطبيق النهاية الاعتيادية عند $t \to 0$:",
-                fr=r"En appliquant la limite usuelle lorsque $t \to 0$ :",
+                ar=r"Applying the Standard Limit as $t \to 0$:",
+                fr=r"Applying the Standard Limit as $t \to 0$:",
             ),
             latex=rf"\lim_{{t \to 0}} \left({t_tex}\right) = {value_latex(expected)}",
         ),
@@ -704,39 +704,39 @@ def _build_inter_shift_pi_or_x0(rng: random.Random, seed: str) -> tuple[Generate
         lin_tex = linear_factor_latex("x", x0)
 
         id_note_ar = (
-            rf"$\sin({pi_arg_tex}) = \sin({k}\pi({x0} + t)) = {'(-1)^{'+str(k*x0)+'}' if sign_factor < 0 else ''}\sin({k}\pi t)$"
+            rf"$\sin({pi_arg_tex}) = \sin({k}\pi({x0} + t)) = {'-' if sign_factor < 0 else ''}\sin({k}\pi t)$"
             if fn == "sin"
-            else rf"$\tan({pi_arg_tex}) = \tan({k}\pi({x0} + t)) = \tan({k}\pi t)$ (للدورية $\pi$)"
+            else rf"$\tan({pi_arg_tex}) = \tan({k}\pi({x0} + t)) = \tan({k}\pi t)$ ($\pi$-periodic)"
         )
         id_note_fr = (
             rf"$\sin({pi_arg_tex}) = \sin({k}\pi({x0} + t)) = {'-' if sign_factor < 0 else ''}\sin({k}\pi t)$"
             if fn == "sin"
-            else rf"$\tan({pi_arg_tex}) = \tan({k}\pi({x0} + t)) = \tan({k}\pi t)$ ($\pi$-périodique)"
+            else rf"$\tan({pi_arg_tex}) = \tan({k}\pi({x0} + t)) = \tan({k}\pi t)$ ($\pi$-periodic)"
         )
         hints = [
             BilingualText(
-                ar=rf"ضع تغيير المتغير $t = {lin_tex} \to 0$ وعوّض $x = {x0} + t$ في $\{fn}({pi_arg_tex})$.",
-                fr=rf"Posez $t = {lin_tex} \to 0$ et remplacez $x = {x0} + t$ dans $\{fn}({pi_arg_tex})$.",
+                ar=rf"Substitute $t = {lin_tex} \to 0$ and replace $x = {x0} + t$ inside $\{fn}({pi_arg_tex})$.",
+                fr=rf"Substitute $t = {lin_tex} \to 0$ and replace $x = {x0} + t$ inside $\{fn}({pi_arg_tex})$.",
             ),
             BilingualText(
-                ar=rf"عمّل المقام بـ $({lin_tex})$: ${den_tex} = ({lin_tex})({poly_latex(sp.Integer(c)*X + d)})$.",
-                fr=rf"Factorisez le dénominateur : ${den_tex} = ({lin_tex})({poly_latex(sp.Integer(c)*X + d)})$.",
+                ar=rf"Factor the denominator by $({lin_tex})$: ${den_tex} = ({lin_tex})({poly_latex(sp.Integer(c)*X + d)})$.",
+                fr=rf"Factor the denominator by $({lin_tex})$: ${den_tex} = ({lin_tex})({poly_latex(sp.Integer(c)*X + d)})$.",
             ),
         ]
         steps = [
             SolutionStep(
-                title=BilingualText(ar="تعميل المقام وتغيير المتغير", fr="Factorisation et changement de variable"),
+                title=BilingualText(ar="Factor Denominator and Substitute", fr="Factor Denominator and Substitute"),
                 explanation=BilingualText(
-                    ar=rf"بوضع $t = {lin_tex} \to 0$ نجد {id_note_ar}:",
-                    fr=rf"Avec $t = {lin_tex} \to 0$, on a {id_note_fr} :",
+                    ar=rf"With $t = {lin_tex} \to 0$, we have {id_note_ar}:",
+                    fr=rf"With $t = {lin_tex} \to 0$, we have {id_note_fr}:",
                 ),
                 latex=rf"\lim_{{x \to {x0}}} {expr_tex} = \lim_{{t \to 0}} \frac{{{'-' if sign_factor < 0 else ''}\{fn}({k}\pi t)}}{{t}} \cdot \frac{{1}}{{{poly_latex(sp.Integer(c)*X + d)}}}",
             ),
             SolutionStep(
-                title=BilingualText(ar="الحساب النهائي", fr="Conclusion"),
+                title=BilingualText(ar="Final Calculation", fr="Final Calculation"),
                 explanation=BilingualText(
-                    ar=r"نطبّق النهاية الاعتيادية عند $0$ مع $\lim \frac{1}{" + poly_latex(sp.Integer(c) * X + d) + rf"}} = \frac{{1}}{{{c*x0 + d}}}$:",
-                    fr=r"En utilisant la limite usuelle en $0$ :",
+                    ar=r"Apply the Standard Limit at $0$ with $\lim \frac{1}{" + poly_latex(sp.Integer(c) * X + d) + rf"}} = \frac{{1}}{{{c*x0 + d}}}$:",
+                    fr=r"Apply the Standard Limit at $0$ with $\lim \frac{1}{" + poly_latex(sp.Integer(c) * X + d) + rf"}} = \frac{{1}}{{{c*x0 + d}}}$:",
                 ),
                 latex=rf"\lim_{{x \to {x0}}} {expr_tex} = \frac{{{'-' if sign_factor < 0 else ''}{_pi_mult_tex(k, '')}}}{{{c * x0 + d}}} = {value_latex(expected)}",
             ),
@@ -760,29 +760,29 @@ def _build_inter_shift_pi_or_x0(rng: random.Random, seed: str) -> tuple[Generate
 
         hints = [
             BilingualText(
-                ar=r"ضع $t = x - \pi \to 0$ أي $x = \pi + t$.",
-                fr=r"Posez $t = x - \pi \to 0$, c'est-à-dire $x = \pi + t$.",
+                ar=r"Substitute $t = x - \pi \to 0$, i.e., $x = \pi + t$.",
+                fr=r"Substitute $t = x - \pi \to 0$, i.e., $x = \pi + t$.",
             ),
             BilingualText(
-                ar=rf"استعمل الصيغة المثلثية $\sin({k}\pi + {k}t) = (-1)^{{{k}}}\sin({k}t)$.",
-                fr=rf"Utilisez la formule $\sin({k}\pi + {k}t) = (-1)^{{{k}}}\sin({k}t)$.",
+                ar=rf"Use the identity $\sin({k}\pi + {k}t) = (-1)^{{{k}}}\sin({k}t)$.",
+                fr=rf"Use the identity $\sin({k}\pi + {k}t) = (-1)^{{{k}}}\sin({k}t)$.",
             ),
         ]
         sign_str = "-" if (k % 2 == 1) else ""
         steps = [
             SolutionStep(
-                title=BilingualText(ar=r"تغيير المتغير $t = x - \pi$", fr=r"Changement de variable $t = x - \pi$"),
+                title=BilingualText(ar=r"Substitution $t = x - \pi$", fr=r"Substitution $t = x - \pi$"),
                 explanation=BilingualText(
-                    ar=rf"بوضع $t = x - \pi \to 0$ لدينا ${den_tex} = {a}t$ و $\sin({k}(\pi + t)) = {sign_str}\sin({k}t)$.",
-                    fr=rf"En posant $t = x - \pi \to 0$, on a ${den_tex} = {a}t$ et $\sin({k}(\pi + t)) = {sign_str}\sin({k}t)$.",
+                    ar=rf"Setting $t = x - \pi \to 0$ gives ${den_tex} = {a}t$ and $\sin({k}(\pi + t)) = {sign_str}\sin({k}t)$.",
+                    fr=rf"Setting $t = x - \pi \to 0$ gives ${den_tex} = {a}t$ and $\sin({k}(\pi + t)) = {sign_str}\sin({k}t)$.",
                 ),
                 latex=rf"\lim_{{x \to \pi}} {expr_tex} = \lim_{{t \to 0}} \frac{{{sign_str}\sin({_lin_arg_tex(k, 't')})}}{{{_lin_arg_tex(a, 't')}}}",
             ),
             SolutionStep(
-                title=BilingualText(ar="النتيجة", fr="Résultat"),
+                title=BilingualText(ar="Result", fr="Result"),
                 explanation=BilingualText(
-                    ar=r"باستعمال النهاية الاعتيادية عند $0$:",
-                    fr=r"Par limite usuelle en $0$ :",
+                    ar=r"Applying the Standard Limit at $0$:",
+                    fr=r"Applying the Standard Limit at $0$:",
                 ),
                 latex=rf"= {value_latex(expected)}",
             ),
@@ -819,28 +819,28 @@ def _build_inter_shift_pi_or_x0(rng: random.Random, seed: str) -> tuple[Generate
 
     hints = [
         BilingualText(
-            ar=r"ضع تغيير المتغير $t = x - \frac{\pi}{2} \to 0$ أي $x = \frac{\pi}{2} + t$.",
-            fr=r"Posez $t = x - \frac{\pi}{2} \to 0$, soit $x = \frac{\pi}{2} + t$.",
+            ar=r"Substitute $t = x - \frac{\pi}{2} \to 0$, i.e., $x = \frac{\pi}{2} + t$.",
+            fr=r"Substitute $t = x - \frac{\pi}{2} \to 0$, i.e., $x = \frac{\pi}{2} + t$.",
         ),
         BilingualText(
-            ar=r"تذكّر أن $\cos\left(\frac{\pi}{2} + u\right) = -\sin(u)$ و $\cos\left(\frac{3\pi}{2} + u\right) = +\sin(u)$.",
-            fr=r"Rappel : $\cos\left(\frac{\pi}{2} + u\right) = -\sin(u)$ et $\cos\left(\frac{3\pi}{2} + u\right) = +\sin(u)$.",
+            ar=r"Recall $\cos\left(\frac{\pi}{2} + u\right) = -\sin(u)$ and $\cos\left(\frac{3\pi}{2} + u\right) = +\sin(u)$.",
+            fr=r"Recall $\cos\left(\frac{\pi}{2} + u\right) = -\sin(u)$ and $\cos\left(\frac{3\pi}{2} + u\right) = +\sin(u)$.",
         ),
     ]
     steps = [
         SolutionStep(
-            title=BilingualText(ar=r"تغيير المتغير عند $\frac{\pi}{2}$", fr=r"Changement de variable en $\frac{\pi}{2}$"),
+            title=BilingualText(ar=r"Substitution at $\frac{\pi}{2}$", fr=r"Substitution at $\frac{\pi}{2}$"),
             explanation=BilingualText(
-                ar=r"نضع $t = x - \frac{\pi}{2} \to 0$ ونستعمل $\cos\left(k\left(\frac{\pi}{2}+t\right)\right) = -\sin\left(\frac{k\pi}{2}\right)\sin(kt)$.",
-                fr=r"On pose $t = x - \frac{\pi}{2} \to 0$ et on utilise $\cos\left(k\left(\frac{\pi}{2}+t\right)\right) = -\sin\left(\frac{k\pi}{2}\right)\sin(kt)$.",
+                ar=r"Set $t = x - \frac{\pi}{2} \to 0$ and use $\cos\left(k\left(\frac{\pi}{2}+t\right)\right) = -\sin\left(\frac{k\pi}{2}\right)\sin(kt)$.",
+                fr=r"Set $t = x - \frac{\pi}{2} \to 0$ and use $\cos\left(k\left(\frac{\pi}{2}+t\right)\right) = -\sin\left(\frac{k\pi}{2}\right)\sin(kt)$.",
             ),
             latex=rf"\lim_{{x \to \frac{{\pi}}{{2}}}} {expr_tex} \quad (t = x - \tfrac{{\pi}}{{2}} \to 0)",
         ),
         SolutionStep(
-            title=BilingualText(ar="المرور إلى النهاية", fr="Passage à la limite"),
+            title=BilingualText(ar="Take the Limit", fr="Take the Limit"),
             explanation=BilingualText(
-                ar=r"باستعمال $\lim_{t \to 0} \frac{\sin(kt)}{t} = k$ نحصل على:",
-                fr=r"À l'aide de $\lim_{t \to 0} \frac{\sin(kt)}{t} = k$, on obtient :",
+                ar=r"Using the Standard Limit $\lim_{t \to 0} \frac{\sin(kt)}{t} = k$:",
+                fr=r"Using the Standard Limit $\lim_{t \to 0} \frac{\sin(kt)}{t} = k$:",
             ),
             latex=rf"\lim_{{x \to \frac{{\pi}}{{2}}}} {expr_tex} = {value_latex(expected)}",
         ),
@@ -895,28 +895,28 @@ def _build_challenge_tan_minus_sin(rng: random.Random, seed: str) -> tuple[Gener
     point = LimitPoint(kind="finite", value=0, side=ApproachSide.BOTH)
     hints = [
         BilingualText(
-            ar=rf"عمّل بـ $\tan({a_tex})$ أو بـ $\sin({a_tex})$ في $\tan({a_tex}) - \sin({a_tex})$: تذكّر أن $\tan u - \sin u = \tan u(1 - \cos u)$.",
-            fr=rf"Factorisez $\tan({a_tex}) - \sin({a_tex}) = \tan({a_tex})\left(1 - \cos({a_tex})\right)$.",
+            ar=rf"Factor $\tan({a_tex}) - \sin({a_tex}) = \tan({a_tex})\left(1 - \cos({a_tex})\right)$.",
+            fr=rf"Factor $\tan({a_tex}) - \sin({a_tex}) = \tan({a_tex})\left(1 - \cos({a_tex})\right)$.",
         ),
         BilingualText(
-            ar=rf"هذا المقدار ينعدم من الرتبة 3: $\frac{{\tan({a_tex})}}{{x}} \cdot \frac{{1 - \cos({a_tex})}}{{x^2}} \to \frac{{{a}^3}}{{2}}$.",
-            fr=rf"Le terme est d'ordre 3 : $\frac{{\tan({a_tex})}}{{x}} \cdot \frac{{1 - \cos({a_tex})}}{{x^2}} \to \frac{{{a}^3}}{{2}}$.",
+            ar=rf"This expression vanishes to order 3: $\frac{{\tan({a_tex})}}{{x}} \cdot \frac{{1 - \cos({a_tex})}}{{x^2}} \to \frac{{{a}^3}}{{2}}$.",
+            fr=rf"This expression vanishes to order 3: $\frac{{\tan({a_tex})}}{{x}} \cdot \frac{{1 - \cos({a_tex})}}{{x^2}} \to \frac{{{a}^3}}{{2}}$.",
         ),
     ]
     steps = [
         SolutionStep(
-            title=BilingualText(ar="التعميل بالمتطابقة المثلثية", fr="Factorisation trigonométrique clé"),
+            title=BilingualText(ar="Key Trigonometric Factoring", fr="Key Trigonometric Factoring"),
             explanation=BilingualText(
-                ar=r"نكتب $\tan u = \frac{\sin u}{\cos u}$ فنجد $\tan u - \sin u = \tan u(1 - \cos u)$:",
-                fr=r"En écrivant $\tan u = \frac{\sin u}{\cos u}$, on factorise :",
+                ar=r"Write $\tan u = \frac{\sin u}{\cos u}$ to get $\tan u - \sin u = \tan u(1 - \cos u)$:",
+                fr=r"Write $\tan u = \frac{\sin u}{\cos u}$ to get $\tan u - \sin u = \tan u(1 - \cos u)$:",
             ),
             latex=rf"\tan({a_tex}) - \sin({a_tex}) = \tan({a_tex})\left(1 - \cos({a_tex})\right)",
         ),
         SolutionStep(
-            title=BilingualText(ar=r"القسمة على $x^3$ والمرور للنهاية", fr=r"Division par $x^3$ et conclusion"),
+            title=BilingualText(ar=r"Divide by $x^3$ and Take the Limit", fr=r"Divide by $x^3$ and Take the Limit"),
             explanation=BilingualText(
-                ar=rf"لدينا $\lim_{{x\to 0}}\frac{{\tan({a_tex})(1 - \cos({a_tex}))}}{{x^3}} = {a}\cdot\frac{{{a}^2}}{{2}} = {value_latex(c3_num)}$، وبالتالي:",
-                fr=rf"Comme $\lim_{{x\to 0}}\frac{{\tan({a_tex})(1 - \cos({a_tex}))}}{{x^3}} = {value_latex(c3_num)}$, on conclut :",
+                ar=rf"Since $\lim_{{x\to 0}}\frac{{\tan({a_tex})(1 - \cos({a_tex}))}}{{x^3}} = {a}\cdot\frac{{{a}^2}}{{2}} = {value_latex(c3_num)}$, we conclude:",
+                fr=rf"Since $\lim_{{x\to 0}}\frac{{\tan({a_tex})(1 - \cos({a_tex}))}}{{x^3}} = {a}\cdot\frac{{{a}^2}}{{2}} = {value_latex(c3_num)}$, we conclude:",
             ),
             latex=rf"\lim_{{x \to 0}} {expr_tex} = {value_latex(expected)}",
         ),
@@ -956,35 +956,35 @@ def _build_challenge_sqrt_one_minus_cos(rng: random.Random, seed: str) -> tuple[
     abs_slope_top = sp.Rational(a, 1) / sp.sqrt(2)
     expected = sp.simplify((abs_slope_top if side == ApproachSide.RIGHT else -abs_slope_top) / den_slope)
 
-    sign_word_ar = "موجب ($x > 0$)" if side == ApproachSide.RIGHT else "سالب ($x < 0$)"
-    sign_word_fr = "positif ($x > 0$)" if side == ApproachSide.RIGHT else "négatif ($x < 0$)"
+    sign_word_ar = "positive ($x > 0$)" if side == ApproachSide.RIGHT else "negative ($x < 0$)"
+    sign_word_fr = "positive ($x > 0$)" if side == ApproachSide.RIGHT else "negative ($x < 0$)"
     abs_sign = "" if side == ApproachSide.RIGHT else "-"
     half_arg = rf"\frac{{{a}x}}{{2}}" if (a % 2 != 0) else _lin_arg_tex(a // 2)
 
     hints = [
         BilingualText(
-            ar=rf"استعمل العلاقة $1 - \cos({a_tex}) = 2\sin^2\left({half_arg}\right)$ لإخراج الجذر المربع.",
-            fr=rf"Utilisez l'identité $1 - \cos({a_tex}) = 2\sin^2\left({half_arg}\right)$ pour simplifier la racine.",
+            ar=rf"Use $1 - \cos({a_tex}) = 2\sin^2\left({half_arg}\right)$ to eliminate the square root.",
+            fr=rf"Use $1 - \cos({a_tex}) = 2\sin^2\left({half_arg}\right)$ to eliminate the square root.",
         ),
         BilingualText(
-            ar=rf"انتبه للفخ! $\sqrt{{\sin^2(u)}} = |\sin(u)|$؛ وبما أن $x$ {sign_word_ar} فإن $\left|\sin\left({half_arg}\right)\right| = {abs_sign}\sin\left({half_arg}\right)$.",
-            fr=rf"Attention au piège ! $\sqrt{{\sin^2(u)}} = |\sin(u)|$ ; comme $x$ est {sign_word_fr}, $\left|\sin\left({half_arg}\right)\right| = {abs_sign}\sin\left({half_arg}\right)$.",
+            ar=rf"Watch the trap! $\sqrt{{\sin^2(u)}} = |\sin(u)|$; since $x$ is {sign_word_ar}, $\left|\sin\left({half_arg}\right)\right| = {abs_sign}\sin\left({half_arg}\right)$.",
+            fr=rf"Watch the trap! $\sqrt{{\sin^2(u)}} = |\sin(u)|$; since $x$ is {sign_word_fr}, $\left|\sin\left({half_arg}\right)\right| = {abs_sign}\sin\left({half_arg}\right)$.",
         ),
     ]
     steps = [
         SolutionStep(
-            title=BilingualText(ar="تبسيط الجذر باستعمال القيمة المطلقة", fr="Simplification avec valeur absolue"),
+            title=BilingualText(ar="Simplify the Radical Using Absolute Value", fr="Simplify the Radical Using Absolute Value"),
             explanation=BilingualText(
-                ar=rf"لدينا $1 - \cos({a_tex}) = 2\sin^2\left({half_arg}\right)$، ومنه بجوار ${point.point_latex()}$ حيث $\sin\left({half_arg}\right)$ {sign_word_ar}:",
-                fr=rf"On a $1 - \cos({a_tex}) = 2\sin^2\left({half_arg}\right)$, et au voisinage de ${point.point_latex()}$ :",
+                ar=rf"We have $1 - \cos({a_tex}) = 2\sin^2\left({half_arg}\right)$, and near ${point.point_latex()}$ where $\sin\left({half_arg}\right)$ is {sign_word_ar}:",
+                fr=rf"We have $1 - \cos({a_tex}) = 2\sin^2\left({half_arg}\right)$, and near ${point.point_latex()}$ where $\sin\left({half_arg}\right)$ is {sign_word_fr}:",
             ),
             latex=rf"{num_tex} = \sqrt{{2}}\left|\sin\left({half_arg}\right)\right| = {abs_sign}\sqrt{{2}}\sin\left({half_arg}\right)",
         ),
         SolutionStep(
-            title=BilingualText(ar=r"القسمة على $x$ وحساب النهاية", fr=r"Division par $x$ et conclusion"),
+            title=BilingualText(ar=r"Divide by $x$ and Evaluate", fr=r"Divide by $x$ and Evaluate"),
             explanation=BilingualText(
-                ar=r"نقسم البسط والمقام على $x$ ونستعمل $\lim_{x\to 0}\frac{\sin(kx)}{x} = k$:",
-                fr=r"En divisant numérateur et dénominateur par $x$ :",
+                ar=r"Divide numerator and denominator by $x$ and apply $\lim_{x\to 0}\frac{\sin(kx)}{x} = k$:",
+                fr=r"Divide numerator and denominator by $x$ and apply $\lim_{x\to 0}\frac{\sin(kx)}{x} = k$:",
             ),
             latex=rf"\lim_{{x \to {point.point_latex()}}} {expr_tex} = \frac{{{abs_sign}{value_latex(abs_slope_top)}}}{{{value_latex(den_slope)}}} = {value_latex(expected)}",
         ),
@@ -1015,20 +1015,20 @@ def _build_challenge_trig_radical_or_pi_cos(rng: random.Random, seed: str) -> tu
 
         hints = [
             BilingualText(
-                ar=r"ضع تغيير المتغير $t = \sqrt{x} \to 0^+$ فتصبح $x = t^2$.",
-                fr=r"Posez $t = \sqrt{x} \to 0^+$, donc $x = t^2$.",
+                ar=r"Substitute $t = \sqrt{x} \to 0^+$, so $x = t^2$.",
+                fr=r"Substitute $t = \sqrt{x} \to 0^+$, so $x = t^2$.",
             ),
             BilingualText(
-                ar=rf"تتحول النهاية إلى $\lim_{{t \to 0^+}} \frac{{1 - \cos({a}t)}}{{{b}t^2 + ({c})t^4}}$.",
-                fr=rf"La limite devient $\lim_{{t \to 0^+}} \frac{{1 - \cos({a}t)}}{{{b}t^2 + ({c})t^4}}$.",
+                ar=rf"The limit becomes $\lim_{{t \to 0^+}} \frac{{1 - \cos({a}t)}}{{{b}t^2 + ({c})t^4}}$.",
+                fr=rf"The limit becomes $\lim_{{t \to 0^+}} \frac{{1 - \cos({a}t)}}{{{b}t^2 + ({c})t^4}}$.",
             ),
         ]
         steps = [
             SolutionStep(
-                title=BilingualText(ar=r"تغيير المتغير $t = \sqrt{x}$", fr=r"Changement de variable $t = \sqrt{x}$"),
+                title=BilingualText(ar=r"Substitution $t = \sqrt{x}$", fr=r"Substitution $t = \sqrt{x}$"),
                 explanation=BilingualText(
-                    ar=r"بوضع $t = \sqrt{x}$ لدينا $x = t^2$ وعند $x \to 0^+$ يؤول $t \to 0^+$:",
-                    fr=r"En posant $t = \sqrt{x}$, on a $x = t^2$ et $t \to 0^+$ :",
+                    ar=r"Setting $t = \sqrt{x}$ gives $x = t^2$, and $t \to 0^+$ as $x \to 0^+$:",
+                    fr=r"Setting $t = \sqrt{x}$ gives $x = t^2$, and $t \to 0^+$ as $x \to 0^+$:",
                 ),
                 latex=rf"\lim_{{x \to 0^+}} {expr_tex} = \lim_{{t \to 0^+}} \frac{{1 - \cos({a}t)}}{{t^2({poly_latex(sp.Integer(b) + sp.Integer(c)*sp.Symbol('t')**2, sp.Symbol('t'))})}} = {value_latex(expected)}",
             ),
@@ -1068,28 +1068,28 @@ def _build_challenge_trig_radical_or_pi_cos(rng: random.Random, seed: str) -> tu
 
         hints = [
             BilingualText(
-                ar=rf"ضع $t = {lin_tex} \to 0$. بما أن ${x0}$ عدد فردي فإن $\cos(\pi({x0} + t)) = -\cos(\pi t)$.",
-                fr=rf"Posez $t = {lin_tex} \to 0$. Comme ${x0}$ est impair, $\cos(\pi({x0} + t)) = -\cos(\pi t)$.",
+                ar=rf"Substitute $t = {lin_tex} \to 0$. Since ${x0}$ is odd, $\cos(\pi({x0} + t)) = -\cos(\pi t)$.",
+                fr=rf"Substitute $t = {lin_tex} \to 0$. Since ${x0}$ is odd, $\cos(\pi({x0} + t)) = -\cos(\pi t)$.",
             ),
             BilingualText(
-                ar=r"إذن يصبح البسط $1 - \cos(\pi t)$ وهو ينعدم من الرتبة 2: $\lim_{t\to 0}\frac{1 - \cos(\pi t)}{t^2} = \frac{\pi^2}{2}$.",
-                fr=r"Le numérateur devient $1 - \cos(\pi t)$, avec $\lim_{t\to 0}\frac{1 - \cos(\pi t)}{t^2} = \frac{\pi^2}{2}$.",
+                ar=r"The numerator becomes $1 - \cos(\pi t)$ (order 2): $\lim_{t\to 0}\frac{1 - \cos(\pi t)}{t^2} = \frac{\pi^2}{2}$.",
+                fr=r"The numerator becomes $1 - \cos(\pi t)$ (order 2): $\lim_{t\to 0}\frac{1 - \cos(\pi t)}{t^2} = \frac{\pi^2}{2}$.",
             ),
         ]
         steps = [
             SolutionStep(
-                title=BilingualText(ar="تغيير المتغير واستغلال الدورية", fr=r"Changement de variable et parité en $\pi$"),
+                title=BilingualText(ar=r"Substitution and Periodicity at $\pi$", fr=r"Substitution and Periodicity at $\pi$"),
                 explanation=BilingualText(
-                    ar=rf"بوضع $t = {lin_tex} \to 0$ وبما أن ${x0}$ فردي، $\cos(\pi({x0} + t)) = \cos({x0}\pi + \pi t) = -\cos(\pi t)$.",
-                    fr=rf"Avec $t = {lin_tex} \to 0$, comme ${x0}$ est impair, $\cos(\pi({x0}+t)) = -\cos(\pi t)$.",
+                    ar=rf"With $t = {lin_tex} \to 0$ and ${x0}$ odd, $\cos(\pi({x0} + t)) = \cos({x0}\pi + \pi t) = -\cos(\pi t)$.",
+                    fr=rf"With $t = {lin_tex} \to 0$ and ${x0}$ odd, $\cos(\pi({x0} + t)) = \cos({x0}\pi + \pi t) = -\cos(\pi t)$.",
                 ),
                 latex=rf"1 + \cos(\pi x) = 1 - \cos(\pi t)",
             ),
             SolutionStep(
-                title=BilingualText(ar="النتيجة النهائية", fr="Calcul final"),
+                title=BilingualText(ar="Final Result", fr="Final Result"),
                 explanation=BilingualText(
-                    ar=r"باستعمال $\lim_{t\to 0}\frac{1-\cos(\pi t)}{t^2} = \frac{\pi^2}{2}$:",
-                    fr=r"À l'aide de $\lim_{t\to 0}\frac{1-\cos(\pi t)}{t^2} = \frac{\pi^2}{2}$ :",
+                    ar=r"Using the Standard Limit $\lim_{t\to 0}\frac{1-\cos(\pi t)}{t^2} = \frac{\pi^2}{2}$:",
+                    fr=r"Using the Standard Limit $\lim_{t\to 0}\frac{1-\cos(\pi t)}{t^2} = \frac{\pi^2}{2}$:",
                 ),
                 latex=rf"\lim_{{x \to {x0}}} {expr_tex} = \frac{{\pi^2}}{{2 \cdot ({value_latex(w_val)})}} = {value_latex(expected)}",
             ),
@@ -1121,28 +1121,28 @@ def _build_challenge_trig_radical_or_pi_cos(rng: random.Random, seed: str) -> tu
 
     hints = [
         BilingualText(
-            ar=rf"هنا نجمع بين المرافق التربيعي في المقام (${root_latex(inner_tex, 2)} + {k}$) والنهاية المثلثية في البسط.",
-            fr=rf"Combinez l'expression conjuguée au dénominateur (${root_latex(inner_tex, 2)} + {k}$) et la limite usuelle en $\{fn}$.",
+            ar=rf"Combine the denominator Conjugate (${root_latex(inner_tex, 2)} + {k}$) with the Standard Trigonometric Limit in the numerator.",
+            fr=rf"Combine the denominator Conjugate (${root_latex(inner_tex, 2)} + {k}$) with the Standard Trigonometric Limit in the numerator.",
         ),
         BilingualText(
-            ar=r"بعد الضرب في المرافق يظهر العامل $x$ في المقام، فاستعمل $\frac{\sin(ax)}{x}$ أو $\frac{\tan(ax)}{x}$.",
-            fr=r"Après multiplication par le conjugué, $x$ apparaît au dénominateur.",
+            ar=r"Multiplying by the Conjugate brings out $x$ in the denominator, letting you use $\frac{\sin(ax)}{x}$ or $\frac{\tan(ax)}{x}$.",
+            fr=r"Multiplying by the Conjugate brings out $x$ in the denominator, letting you use $\frac{\sin(ax)}{x}$ or $\frac{\tan(ax)}{x}$.",
         ),
     ]
     steps = [
         SolutionStep(
-            title=BilingualText(ar="الضرب في المرافق التربيعي", fr="Expression conjuguée au dénominateur"),
+            title=BilingualText(ar="Multiply by the Conjugate", fr="Multiply by the Conjugate"),
             explanation=BilingualText(
-                ar=rf"نضرب البسط والمقام في مرافق المقام $({root_latex(inner_tex, 2)} + {k})$:",
-                fr=rf"On multiplie numérateur et dénominateur par $({root_latex(inner_tex, 2)} + {k})$ :",
+                ar=rf"Multiply numerator and denominator by the denominator's Conjugate $({root_latex(inner_tex, 2)} + {k})$:",
+                fr=rf"Multiply numerator and denominator by the denominator's Conjugate $({root_latex(inner_tex, 2)} + {k})$:",
             ),
             latex=rf"{expr_tex} = \frac{{{num_tex}\left({root_latex(inner_tex, 2)} + {k}\right)}}{{{_lin_arg_tex(m)}}}",
         ),
         SolutionStep(
-            title=BilingualText(ar="النهاية المثلثية والنتيجة", fr="Limite trigonométrique et conclusion"),
+            title=BilingualText(ar="Trigonometric Limit and Conclusion", fr="Trigonometric Limit and Conclusion"),
             explanation=BilingualText(
-                ar=rf"لدينا $\lim_{{x\to 0}}\frac{{{num_tex}}}{{x}} = {a}$ و $\lim_{{x\to 0}}\left({root_latex(inner_tex, 2)} + {k}\right) = {2*k}$:",
-                fr=rf"Comme $\lim_{{x\to 0}}\frac{{{num_tex}}}{{x}} = {a}$ et $\lim_{{x\to 0}}\left({root_latex(inner_tex, 2)} + {k}\right) = {2*k}$ :",
+                ar=rf"Since $\lim_{{x\to 0}}\frac{{{num_tex}}}{{x}} = {a}$ and $\lim_{{x\to 0}}\left({root_latex(inner_tex, 2)} + {k}\right) = {2*k}$:",
+                fr=rf"Since $\lim_{{x\to 0}}\frac{{{num_tex}}}{{x}} = {a}$ and $\lim_{{x\to 0}}\left({root_latex(inner_tex, 2)} + {k}\right) = {2*k}$:",
             ),
             latex=rf"\lim_{{x \to 0}} {expr_tex} = \frac{{{a} \cdot {2*k}}}{{{m}}} = {value_latex(expected)}",
         ),
@@ -1181,8 +1181,8 @@ def _build_challenge_special_angles(rng: random.Random, seed: str) -> tuple[Gene
         den_tex = _coeff_var_tex(b, rf"\{fn}(3x)", True)
         expr_tex = rf"\frac{{{num_tex}}}{{{den_tex}}}"
         expected = sp.simplify(sp.sqrt(3) / sp.Integer(3 * b))
-        id_ar = rf"$2\cos\left(\frac{{\pi}}{{3}} + t\right) - 1 = (\cos t - 1) - \sqrt{{3}}\sin t$ و $\{fn}(\pi + 3t) = {'-' if fn=='sin' else ''}\{fn}(3t)$"
-        id_fr = rf"$2\cos\left(\frac{{\pi}}{{3}} + t\right) - 1 = (\cos t - 1) - \sqrt{{3}}\sin t$ et $\{fn}(\pi + 3t) = {'-' if fn=='sin' else ''}\{fn}(3t)$"
+        id_ar = rf"$2\cos\left(\frac{{\pi}}{{3}} + t\right) - 1 = (\cos t - 1) - \sqrt{{3}}\sin t$ and $\{fn}(\pi + 3t) = {'-' if fn=='sin' else ''}\{fn}(3t)$"
+        id_fr = rf"$2\cos\left(\frac{{\pi}}{{3}} + t\right) - 1 = (\cos t - 1) - \sqrt{{3}}\sin t$ and $\{fn}(\pi + 3t) = {'-' if fn=='sin' else ''}\{fn}(3t)$"
     elif sub == "pi_6_linear":
         k = _nonzero_int(rng, -4, 4)
         a = 6 * k
@@ -1205,8 +1205,8 @@ def _build_challenge_special_angles(rng: random.Random, seed: str) -> tuple[Gene
         den_tex = _coeff_var_tex(b, r"\cos(3x)", True)
         expr_tex = rf"\frac{{{num_tex}}}{{{den_tex}}}"
         expected = sp.simplify(-sp.sqrt(3) / sp.Integer(3 * b))
-        id_ar = r"$2\sin\left(\frac{\pi}{6} + t\right) - 1 = (\cos t - 1) + \sqrt{3}\sin t$ و $\cos\left(\frac{\pi}{2} + 3t\right) = -\sin(3t)$"
-        id_fr = r"$2\sin\left(\frac{\pi}{6} + t\right) - 1 = (\cos t - 1) + \sqrt{3}\sin t$ et $\cos\left(\frac{\pi}{2} + 3t\right) = -\sin(3t)$"
+        id_ar = r"$2\sin\left(\frac{\pi}{6} + t\right) - 1 = (\cos t - 1) + \sqrt{3}\sin t$ and $\cos\left(\frac{\pi}{2} + 3t\right) = -\sin(3t)$"
+        id_fr = r"$2\sin\left(\frac{\pi}{6} + t\right) - 1 = (\cos t - 1) + \sqrt{3}\sin t$ and $\cos\left(\frac{\pi}{2} + 3t\right) = -\sin(3t)$"
     elif sub == "pi_4_tan_minus_1":
         a = _nonzero_int(rng, -5, 5)
         point = LimitPoint(kind="finite", sympy_str="pi/4")
@@ -1235,25 +1235,25 @@ def _build_challenge_special_angles(rng: random.Random, seed: str) -> tuple[Gene
     pt_tex = point.point_latex()
     hints = [
         BilingualText(
-            ar=rf"ضع تغيير المتغير $t = x - {pt_tex} \to 0$ (أو استعمل المتطابقة المناسبة للزاوية الخاصة ${pt_tex}$).",
-            fr=rf"Posez $t = x - {pt_tex} \to 0$ ou factorisez à l'aide des formules d'addition en ${pt_tex}$.",
+            ar=rf"Substitute $t = x - {pt_tex} \to 0$ (or apply the addition formula for the special angle ${pt_tex}$).",
+            fr=rf"Substitute $t = x - {pt_tex} \to 0$ (or apply the addition formula for the special angle ${pt_tex}$).",
         ),
-        BilingualText(ar=f"استفد من: {id_ar}", fr=f"Utilisez : {id_fr}"),
+        BilingualText(ar=f"Use: {id_ar}", fr=f"Use: {id_fr}"),
     ]
     steps = [
         SolutionStep(
-            title=BilingualText(ar=rf"تغيير المتغير عند الزاوية ${pt_tex}$", fr=rf"Changement de variable en ${pt_tex}$"),
+            title=BilingualText(ar=rf"Substitution at ${pt_tex}$", fr=rf"Substitution at ${pt_tex}$"),
             explanation=BilingualText(
-                ar=rf"نستعمل صيغ الجمع المثلثية: {id_ar}.",
-                fr=rf"À l'aide des formules d'addition : {id_fr}.",
+                ar=rf"Use the trigonometric addition formula: {id_ar}.",
+                fr=rf"Use the trigonometric addition formula: {id_fr}.",
             ),
-            latex=rf"\lim_{{x \to {pt_tex}}} {expr_tex} \quad \left(\text{{FI }} \frac{{0}}{{0}}\right)",
+            latex=rf"\lim_{{x \to {pt_tex}}} {expr_tex} \quad \left(\text{{Indet. Form }} \frac{{0}}{{0}}\right)",
         ),
         SolutionStep(
-            title=BilingualText(ar="تبسيط والمرور إلى النهاية", fr="Simplification et conclusion"),
+            title=BilingualText(ar="Simplify and Take the Limit", fr="Simplify and Take the Limit"),
             explanation=BilingualText(
-                ar=r"نختزل أو نقسم على $t \to 0$ باستعمال النهايات الاعتيادية $\frac{\sin t}{t} \to 1$ و $\frac{\cos t - 1}{t} \to 0$:",
-                fr=r"En passant à la limite lorsque $t \to 0$ (avec $\frac{\sin t}{t} \to 1$ et $\frac{\cos t - 1}{t} \to 0$) :",
+                ar=r"Cancel or divide by $t \to 0$ using the Standard Limits $\frac{\sin t}{t} \to 1$ and $\frac{\cos t - 1}{t} \to 0$:",
+                fr=r"Cancel or divide by $t \to 0$ using the Standard Limits $\frac{\sin t}{t} \to 1$ and $\frac{\cos t - 1}{t} \to 0$:",
             ),
             latex=rf"\lim_{{x \to {pt_tex}}} {expr_tex} = {value_latex(expected)}",
         ),

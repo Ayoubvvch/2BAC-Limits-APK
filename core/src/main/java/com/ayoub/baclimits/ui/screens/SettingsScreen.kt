@@ -2,7 +2,6 @@ package com.ayoub.baclimits.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -150,22 +149,19 @@ fun SettingsScreen(
             icon = Icons.Rounded.Translate,
             accent = OledColors.Teal
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            Surface(
+                modifier = Modifier.fillMaxWidth().height(44.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = OledColors.PrimarySoft,
+                border = BorderStroke(1.dp, OledColors.Primary)
             ) {
-                LanguageChoicePill(
-                    label = "العربية",
-                    selected = lang == "ar",
-                    modifier = Modifier.weight(1f),
-                    onClick = { onSwitchLanguage("ar") }
-                )
-                LanguageChoicePill(
-                    label = "Français (BIOF)",
-                    selected = lang == "fr",
-                    modifier = Modifier.weight(1f),
-                    onClick = { onSwitchLanguage("fr") }
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "English (LTR)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color(0xFF93C5FD)
+                    )
+                }
             }
         }
 
@@ -220,31 +216,6 @@ private fun SettingsSectionCard(
                 Text(title, style = MaterialTheme.typography.titleMedium)
             }
             content()
-        }
-    }
-}
-
-@Composable
-private fun LanguageChoicePill(
-    label: String,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = modifier
-            .height(44.dp)
-            .clickable { onClick() },
-        shape = RoundedCornerShape(12.dp),
-        color = if (selected) OledColors.PrimarySoft else OledColors.SurfaceElevated,
-        border = BorderStroke(1.dp, if (selected) OledColors.Primary else OledColors.Border)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (selected) Color(0xFF93C5FD) else OledColors.TextSecondary
-            )
         }
     }
 }

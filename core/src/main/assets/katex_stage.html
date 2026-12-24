@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -281,20 +281,21 @@
         root.style.display = "block";
         root.innerHTML = "";
 
-        var lang = (payload && payload.lang === "fr") ? "fr" : "ar";
-        root.dir = (lang === "ar") ? "rtl" : "ltr";
+        var lang = "en";
+        var field = "fr";
+        root.dir = "ltr";
 
         var hints = (payload && Array.isArray(payload.hints)) ? payload.hints : [];
         if (hints.length > 0) {
           var hTitle = document.createElement("div");
           hTitle.className = "doc-section-title";
-          hTitle.textContent = (lang === "ar") ? "التلميحات المفتوحة" : "Indices débloqués";
+          hTitle.textContent = "Unlocked hints";
           root.appendChild(hTitle);
 
           for (var i = 0; i < hints.length; i++) {
             var hc = document.createElement("div");
             hc.className = "hint-card";
-            var hText = (hints[i] && hints[i][lang]) ? hints[i][lang] : "";
+            var hText = (hints[i] && hints[i][field]) ? hints[i][field] : "";
             renderMixedProse(hc, (i + 1) + ". " + hText);
             root.appendChild(hc);
           }
@@ -308,13 +309,13 @@
 
           var titleEl = document.createElement("div");
           titleEl.className = "step-title";
-          var titleStr = (st.title && st.title[lang]) ? st.title[lang] : "";
+          var titleStr = (st.title && st.title[field]) ? st.title[field] : "";
           titleEl.textContent = (j + 1) + ". " + titleStr;
           card.appendChild(titleEl);
 
           var explEl = document.createElement("div");
           explEl.className = "step-expl";
-          var explStr = (st.explanation && st.explanation[lang]) ? st.explanation[lang] : "";
+          var explStr = (st.explanation && st.explanation[field]) ? st.explanation[field] : "";
           renderMixedProse(explEl, explStr);
           card.appendChild(explEl);
 

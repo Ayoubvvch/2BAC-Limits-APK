@@ -153,7 +153,7 @@ def get_curriculum_status(
     status[Technique.POLY_FACTOR] = {
         "unlocked": True,
         "stage": 1,
-        "hint": BilingualText(ar="متاح منذ البداية", fr="Disponible dès le début"),
+        "hint": BilingualText(ar="Available from the start", fr="Available from the start"),
     }
 
     sqrt_open = (
@@ -166,8 +166,8 @@ def get_curriculum_status(
         "unlocked": sqrt_open,
         "stage": 2,
         "hint": BilingualText(
-            ar="يُفتح بعد تثبيت أساسيات التعميل (تمرينان صحيحان).",
-            fr="Débloqué après les bases de factorisation (2 réussites).",
+            ar="Unlocks after mastering factoring basics (2 correct exercises).",
+            fr="Unlocks after mastering factoring basics (2 correct exercises).",
         ),
     }
 
@@ -180,8 +180,8 @@ def get_curriculum_status(
         "unlocked": trig_open,
         "stage": 2,
         "hint": BilingualText(
-            ar="يُفتح بعد حل 3 تمارين أساسية بنجاح.",
-            fr="Débloqué après 3 exercices réussis.",
+            ar="Unlocks after solving 3 foundational exercises correctly.",
+            fr="Unlocks after solving 3 foundational exercises correctly.",
         ),
     }
 
@@ -195,8 +195,8 @@ def get_curriculum_status(
         "unlocked": nth_open,
         "stage": 3,
         "hint": BilingualText(
-            ar="يُفتح بعد إتقان أساسيات المرافق التربيعي.",
-            fr="Débloqué après les bases de l'expression conjuguée.",
+            ar="Unlocks after mastering square-root conjugate basics.",
+            fr="Unlocks after mastering square-root conjugate basics.",
         ),
     }
 
@@ -209,8 +209,8 @@ def get_curriculum_status(
         "unlocked": ln_open,
         "stage": 3,
         "hint": BilingualText(
-            ar="يُفتح بعد إتقان أساسيات التعميل (4 تمارين في النهايات).",
-            fr="Débloqué après 4 réussites dans le chapitre Limites.",
+            ar="Unlocks after 4 correct exercises in the Limits chapter.",
+            fr="Unlocks after 4 correct exercises in the Limits chapter.",
         ),
     }
 
@@ -224,8 +224,8 @@ def get_curriculum_status(
         "unlocked": exp_open,
         "stage": 3,
         "hint": BilingualText(
-            ar="يُفتح بعد تثبيت أساسيات النهايات واللوغاريتم.",
-            fr="Débloqué après les bases des limites et de ln.",
+            ar="Unlocks after mastering limit and natural logarithm basics.",
+            fr="Unlocks after mastering limit and natural logarithm basics.",
         ),
     }
 
@@ -238,8 +238,8 @@ def get_curriculum_status(
         "unlocked": add0_open,
         "stage": 4,
         "hint": BilingualText(
-            ar="يُفتح بعد التمكن من المرافق التربيعي والجذور النونية.",
-            fr="Débloqué après la maîtrise du conjugué et des racines n-ièmes.",
+            ar="Unlocks after mastering square-root conjugates and n-th roots.",
+            fr="Unlocks after mastering square-root conjugates and n-th roots.",
         ),
     }
 
@@ -261,8 +261,8 @@ def get_curriculum_status(
         "unlocked": hybrid_open,
         "stage": 5,
         "hint": BilingualText(
-            ar="يُفتح بعد إتقان 3 تقنيات أساسية (مستوى الفروض المحروسة).",
-            fr="Débloqué après 3 techniques maîtrisées (niveau Devoir Surveillé).",
+            ar="Unlocks after mastering 3 core techniques (exam level).",
+            fr="Unlocks after mastering 3 core techniques (exam level).",
         ),
     }
 
@@ -270,7 +270,7 @@ def get_curriculum_status(
     status[Technique.SEQ_LIMITS] = {
         "unlocked": True,
         "stage": 1,
-        "hint": BilingualText(ar="متاح منذ البداية", fr="Disponible dès le début"),
+        "hint": BilingualText(ar="Available from the start", fr="Available from the start"),
     }
 
     ag_open = (
@@ -283,8 +283,8 @@ def get_curriculum_status(
         "unlocked": ag_open,
         "stage": 2,
         "hint": BilingualText(
-            ar="يُفتح بعد تثبيت نهايات المتتاليات (تمرينان صحيحان).",
-            fr="Débloqué après 2 réussites sur les limites de suites.",
+            ar="Unlocks after mastering basic sequence limits (2 correct exercises).",
+            fr="Unlocks after mastering basic sequence limits (2 correct exercises).",
         ),
     }
 
@@ -297,8 +297,8 @@ def get_curriculum_status(
         "unlocked": fp_open,
         "stage": 2,
         "hint": BilingualText(
-            ar="يُفتح بعد حل 3 تمارين في فصل المتتاليات.",
-            fr="Débloqué après 3 exercices réussis en suites.",
+            ar="Unlocks after solving 3 exercises in the Sequences chapter.",
+            fr="Unlocks after solving 3 exercises in the Sequences chapter.",
         ),
     }
 
@@ -312,8 +312,8 @@ def get_curriculum_status(
         "unlocked": homo_open,
         "stage": 3,
         "hint": BilingualText(
-            ar="يُفتح بعد إتقان المتتاليات الترجعية الخطية (نمط الامتحان الوطني).",
-            fr="Débloqué après les suites arithmético-géométriques (style Examen National).",
+            ar="Unlocks after mastering arithmetico-geometric sequences (National Exam style).",
+            fr="Unlocks after mastering arithmetico-geometric sequences (National Exam style).",
         ),
     }
 
@@ -332,38 +332,38 @@ def classify_fluency(
     if solution_viewed:
         return FluencyRating(
             code="revealed",
-            label=BilingualText(ar="تم عرض الحل — سنراجعه قريباً", fr="Solution consultée — révision planifiée"),
+            label=BilingualText(ar="Solution viewed — review scheduled", fr="Solution viewed — review scheduled"),
         )
     if not is_correct:
         return FluencyRating(
             code="incorrect",
-            label=BilingualText(ar="محاولة خاطئة — راجع الحساب", fr="Réponse incorrecte — vérifiez vos calculs"),
+            label=BilingualText(ar="Incorrect attempt — check your algebra", fr="Incorrect attempt — check your algebra"),
         )
     if hints_used > 0 or wrong_attempts > 0:
         return FluencyRating(
             code="assisted",
-            label=BilingualText(ar="صحيح بعد مساعدة / محاولة ثانية", fr="Exact après aide / second essai"),
+            label=BilingualText(ar="Correct after hint / second attempt", fr="Correct after hint / second attempt"),
         )
 
     bench = TIME_BENCHMARKS[difficulty]
     if solve_time_sec is None or solve_time_sec <= 0:
         return FluencyRating(
             code="good",
-            label=BilingualText(ar="إجابة صحيحة ومتقنة", fr="Réponse exacte et solide"),
+            label=BilingualText(ar="Correct and solid answer", fr="Correct and solid answer"),
         )
     if solve_time_sec <= bench["fast"]:
         return FluencyRating(
             code="fast",
-            label=BilingualText(ar="⚡ إتقان وسرعة ممتازة!", fr="⚡ Maîtrise et rapidité excellentes !"),
+            label=BilingualText(ar="⚡ Excellent fluency and speed!", fr="⚡ Excellent fluency and speed!"),
         )
     if solve_time_sec <= bench["normal"]:
         return FluencyRating(
             code="good",
-            label=BilingualText(ar="✓ وقت مثالي وحل متزن", fr="✓ Temps idéal et démarche solide"),
+            label=BilingualText(ar="✓ Ideal pace and solid work", fr="✓ Ideal pace and solid work"),
         )
     return FluencyRating(
         code="slow",
-        label=BilingualText(ar="صحيح، لكن يحتاج تحسين السرعة", fr="Exact, mais la rapidité reste à travailler"),
+        label=BilingualText(ar="Correct — work on improving speed", fr="Correct — work on improving speed"),
     )
 
 
@@ -583,13 +583,13 @@ def select_adaptive_plan(
         diff = requested_difficulty or Difficulty.BASIC
         if active_chapter == Chapter.SEQUENCES:
             reason = BilingualText(
-                ar="بداية متدرجة في المتتاليات: نبدأ بحساب نهايات المتتاليات الأساسية لتثبيت القواعد والسرعة.",
-                fr="Démarrage progressif en suites : on commence par les limites de suites de base.",
+                ar="Progressive start in Sequences: starting with basic sequence limits to build fluency and speed.",
+                fr="Progressive start in Sequences: starting with basic sequence limits to build fluency and speed.",
             )
         else:
             reason = BilingualText(
-                ar="بداية متدرجة: نبدأ بأساسيات التعميل لقياس مستواك بهدوء وبناء الثقة.",
-                fr="Démarrage progressif : on commence par la factorisation pour évaluer ton niveau en douceur.",
+                ar="Progressive start: starting with factoring basics to calibrate your level and build confidence.",
+                fr="Progressive start: starting with factoring basics to calibrate your level and build confidence.",
             )
         return AdaptivePlan(
             technique=first_tech,
@@ -623,8 +623,8 @@ def select_adaptive_plan(
             avoid_sub_patterns=avoid_subs,
             mode="review_weak" if target_sub else "balanced",
             reason=BilingualText(
-                ar="تدريب موجّه على التقنية المختارة بمستوى يناسب إتقانك الحالي.",
-                fr="Entraînement ciblé sur la technique choisie, calibré à ton niveau actuel.",
+                ar="Targeted drill on the selected technique, calibrated to your current mastery.",
+                fr="Targeted drill on the selected technique, calibrated to your current mastery.",
             ),
         )
 
@@ -645,8 +645,8 @@ def select_adaptive_plan(
             avoid_sub_patterns=avoid_subs,
             mode="recover",
             reason=BilingualText(
-                ar="تمرين تثبيت أساسي لاستعادة الثقة والتركيز قبل رفع الصعوبة مجدداً.",
-                fr="Exercice de consolidation pour reprendre confiance avant d'augmenter la difficulté.",
+                ar="Foundational consolidation drill to rebuild confidence before raising difficulty.",
+                fr="Foundational consolidation drill to rebuild confidence before raising difficulty.",
             ),
         )
 
@@ -674,8 +674,8 @@ def select_adaptive_plan(
             avoid_sub_patterns=avoid_subs,
             mode="review_weak",
             reason=BilingualText(
-                ar="مراجعة ذكية متباعدة لنمط واجهت فيه صعوبة سابقاً لترسيخه نهائياً.",
-                fr="Révision espacée ciblée sur un type d'exercice où tu as hésité récemment.",
+                ar="Spaced repetition (SM-2) review of a pattern you struggled with recently.",
+                fr="Spaced repetition (SM-2) review of a pattern you struggled with recently.",
             ),
         )
 
@@ -690,8 +690,8 @@ def select_adaptive_plan(
             avoid_sub_patterns=avoid_subs,
             mode="introduce_new",
             reason=BilingualText(
-                ar="أحسنت التقدم! فتحنا لك تقنية جديدة بمستوى تمهيدي للتعرف عليها بسلاسة.",
-                fr="Beau progrès ! Nouvelle technique débloquée en niveau d'initiation.",
+                ar="Great progress! A new technique is unlocked at an introductory level.",
+                fr="Great progress! A new technique is unlocked at an introductory level.",
             ),
         )
 
@@ -721,8 +721,8 @@ def select_adaptive_plan(
             avoid_sub_patterns=avoid_subs,
             mode="fluency",
             reason=BilingualText(
-                ar="تحسين السرعة والطلاقة: إجاباتك صحيحة، والآن نتدرب على الحل بزمن أسرع.",
-                fr="Travail de fluidité : tes réponses sont justes, visons maintenant un rythme plus rapide.",
+                ar="Fluency drill: your accuracy is solid — now aim for a faster solve time.",
+                fr="Fluency drill: your accuracy is solid — now aim for a faster solve time.",
             ),
         )
 
@@ -748,20 +748,20 @@ def select_adaptive_plan(
     if diff == Difficulty.CHALLENGE:
         mode = "challenge"
         reason = BilingualText(
-            ar="مستواك قوي في هذه التقنية — حان وقت تحدّي بمستوى الفروض المحروسة!",
-            fr="Niveau solide sur cette technique — place à un défi de niveau Devoir Surveillé !",
+            ar="Strong mastery in this technique — time for an exam-level challenge!",
+            fr="Strong mastery in this technique — time for an exam-level challenge!",
         )
     elif eff_map[tech] < 0.48:
         mode = "balanced"
         reason = BilingualText(
-            ar="تركيز تكيّفي على نقطة تحتاج تقوية بمستوى متدرج ومناسب لك.",
-            fr="Focus adaptatif sur une compétence à renforcer, à un niveau progressif.",
+            ar="Adaptive focus on a skill needing reinforcement at a progressive level.",
+            fr="Adaptive focus on a skill needing reinforcement at a progressive level.",
         )
     else:
         mode = "balanced"
         reason = BilingualText(
-            ar="اختيار ذكي متوازن لرفع إتقانك وتحضيرك للفخاخ الكلاسيكية للباك.",
-            fr="Sélection équilibrée pour consolider ta maîtrise et les pièges classiques du Bac.",
+            ar="Balanced smart pick to strengthen fluency and master classic exam traps.",
+            fr="Balanced smart pick to strengthen fluency and master classic exam traps.",
         )
 
     return AdaptivePlan(

@@ -53,26 +53,26 @@ def _build_poly_0_0(rng: random.Random, seed: str, difficulty: Difficulty) -> tu
 
         steps = [
             SolutionStep(
-                title=BilingualText(ar="التحقق من الشكل غير المحدد", fr="Identification de la forme indéterminée"),
+                title=BilingualText(ar="Identify the Indeterminate Form", fr="Identify the Indeterminate Form"),
                 explanation=BilingualText(
-                    ar=f"بتعويض $x={x0}$ نجد $\\frac{{0}}{{0}}$.",
-                    fr=f"La substitution en $x={x0}$ donne la forme indéterminée $\\frac{{0}}{{0}}$.",
+                    ar=f"Direct substitution at $x={x0}$ gives the Indeterminate Form $\\frac{{0}}{{0}}$.",
+                    fr=f"Direct substitution at $x={x0}$ gives the Indeterminate Form $\\frac{{0}}{{0}}$.",
                 ),
-                latex=rf"\lim_{{x \to {x0}}} {full_tex} \quad \left(\text{{FI }} \frac{{0}}{{0}}\right)",
+                latex=rf"\lim_{{x \to {x0}}} {full_tex} \quad \left(\text{{Indet. Form }} \frac{{0}}{{0}}\right)",
             ),
             SolutionStep(
-                title=BilingualText(ar="جذر مزدوج (الاختزال مرتين)", fr="Racine double (double factorisation)"),
+                title=BilingualText(ar="Double Root (Factor Twice)", fr="Double Root (Factor Twice)"),
                 explanation=BilingualText(
-                    ar=f"بعد القسمة الأولى على $({lin_tex})$ تبقى الحالة $\\frac{{0}}{{0}}$، لذا نُعمّل بـ $({lin_tex})^2$:",
-                    fr=f"Après une première division par $({lin_tex})$, on retrouve $\\frac{{0}}{{0}}$ ; on factorise donc par $({lin_tex})^2$ :",
+                    ar=f"Dividing once by $({lin_tex})$ still yields $\\frac{{0}}{{0}}$, so factor out $({lin_tex})^2$:",
+                    fr=f"Dividing once by $({lin_tex})$ still yields $\\frac{{0}}{{0}}$, so factor out $({lin_tex})^2$:",
                 ),
                 latex=rf"{full_tex} = \frac{{({lin_tex})^2({poly_latex(q_num)})}}{{({lin_tex})^2({poly_latex(q_den)})}} = \frac{{{poly_latex(q_num)}}}{{{poly_latex(q_den)}}}",
             ),
             SolutionStep(
-                title=BilingualText(ar="المرور إلى النهاية", fr="Passage à la limite"),
+                title=BilingualText(ar="Take the Limit", fr="Take the Limit"),
                 explanation=BilingualText(
-                    ar=f"نعوّض $x={x0}$ في الكسر المختزل:",
-                    fr=f"On remplace $x={x0}$ dans l'expression simplifiée :",
+                    ar=f"Substitute $x={x0}$ into the simplified fraction:",
+                    fr=f"Substitute $x={x0}$ into the simplified fraction:",
                 ),
                 latex=rf"\lim_{{x \to {x0}}} {full_tex} = {value_latex(expected)}",
             ),
@@ -91,8 +91,8 @@ def _build_poly_0_0(rng: random.Random, seed: str, difficulty: Difficulty) -> tu
             indeterminate_form="0/0",
             hints=[
                 BilingualText(
-                    ar=f"العدد ${x0}$ هو جذر مزدوج للبسط والمقام؛ عمّل بـ $({lin_tex})^2$.",
-                    fr=f"${x0}$ est une racine double ; factorisez numérateur et dénominateur par $({lin_tex})^2$.",
+                    ar=f"${x0}$ is a Double Root of numerator and denominator; factor out $({lin_tex})^2$.",
+                    fr=f"${x0}$ is a Double Root of numerator and denominator; factor out $({lin_tex})^2$.",
                 )
             ],
             steps=steps,
@@ -119,26 +119,26 @@ def _build_poly_0_0(rng: random.Random, seed: str, difficulty: Difficulty) -> tu
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="التحقق من الشكل غير المحدد", fr="Forme indéterminée"),
+            title=BilingualText(ar="Identify the Indeterminate Form", fr="Identify the Indeterminate Form"),
             explanation=BilingualText(
-                ar=f"عند $x \\to {x0}$ يؤول كل من الحدين إلى $\\pm\\infty$، فنحصل على شكل غير محدد $\\infty - \\infty$.",
-                fr=f"En $x \\to {x0}$, on obtient une forme indéterminée de type $\\infty - \\infty$.",
+                ar=f"As $x \\to {x0}$, both terms tend to $\\pm\\infty$, giving the Indeterminate Form $\\infty - \\infty$.",
+                fr=f"As $x \\to {x0}$, both terms tend to $\\pm\\infty$, giving the Indeterminate Form $\\infty - \\infty$.",
             ),
-            latex=rf"\lim_{{x \to {x0}}} \left({full_tex}\right) \quad (\text{{FI }} \infty - \infty)",
+            latex=rf"\lim_{{x \to {x0}}} \left({full_tex}\right) \quad (\text{{Indet. Form }} \infty - \infty)",
         ),
         SolutionStep(
-            title=BilingualText(ar="توحيد المقامات والتعميل", fr="Réduction au même dénominateur"),
+            title=BilingualText(ar="Common Denominator and Factoring", fr="Common Denominator and Factoring"),
             explanation=BilingualText(
-                ar=f"بملاحظة أن ${poly_latex(den2)} = ({lin_tex})({poly_latex(q_expr)})$، نوحّد المقامات ونختزل بـ $({lin_tex})$:",
-                fr=f"Comme ${poly_latex(den2)} = ({lin_tex})({poly_latex(q_expr)})$, on réduit au même dénominateur puis on simplifie par $({lin_tex})$ :",
+                ar=f"Since ${poly_latex(den2)} = ({lin_tex})({poly_latex(q_expr)})$, put over a common denominator and cancel $({lin_tex})$:",
+                fr=f"Since ${poly_latex(den2)} = ({lin_tex})({poly_latex(q_expr)})$, put over a common denominator and cancel $({lin_tex})$:",
             ),
             latex=rf"\frac{{{c1}\left({poly_latex(q_expr)}\right) - {wrap_parens(str(c2))}}}{{({lin_tex})({poly_latex(q_expr)})}} = \frac{{({lin_tex})({poly_latex(sp.Integer(c1) * h_expr)})}}{{({lin_tex})({poly_latex(q_expr)})}} = \frac{{{poly_latex(sp.Integer(c1) * h_expr)}}}{{{poly_latex(q_expr)}}}",
         ),
         SolutionStep(
-            title=BilingualText(ar="النتيجة النهائية", fr="Calcul de la limite"),
+            title=BilingualText(ar="Final Result", fr="Final Result"),
             explanation=BilingualText(
-                ar=f"بالتعويض بـ $x={x0}$ نجد:",
-                fr=f"Par substitution en $x={x0}$ :",
+                ar=f"Substitute $x={x0}$:",
+                fr=f"Substitute $x={x0}$:",
             ),
             latex=rf"\lim_{{x \to {x0}}} \left({full_tex}\right) = {value_latex(expected)}",
         ),
@@ -157,8 +157,8 @@ def _build_poly_0_0(rng: random.Random, seed: str, difficulty: Difficulty) -> tu
         indeterminate_form="oo - oo",
         hints=[
             BilingualText(
-                ar=f"حلّل المقام الثاني ووحّد المقامات لتختزل العامل $({lin_tex})$.",
-                fr=f"Factorisez le second dénominateur et réduisez au même dénominateur pour simplifier par $({lin_tex})$.",
+                ar=f"Factor the second denominator and combine over a common denominator to cancel $({lin_tex})$.",
+                fr=f"Factor the second denominator and combine over a common denominator to cancel $({lin_tex})$.",
             )
         ],
         steps=steps,
@@ -231,10 +231,10 @@ def _build_poly_inf(rng: random.Random, seed: str, difficulty: Difficulty) -> tu
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="قاعدة الحد الأكبر درجة", fr="Règle des termes de plus haut degré"),
+            title=BilingualText(ar="Dominant Term Rule", fr="Dominant Term Rule"),
             explanation=BilingualText(
-                ar=f"عند ${point.point_latex()}$ نحصل على الشكل غير المحدد $\\frac{{\\infty}}{{\\infty}}$. بما أن الدالة جذرية، نهايتها هي نهاية خارج الحدين الأكبر درجة:",
-                fr=f"En ${point.point_latex()}$, on obtient une forme indéterminée $\\frac{{\\infty}}{{\\infty}}$. La limite d'une fraction rationnelle est égale à celle du quotient de ses termes de plus haut degré :",
+                ar=f"As $x \\to {point.point_latex()}$, we get the Indeterminate Form $\\frac{{\\infty}}{{\\infty}}$. For a rational function at infinity, keep only the ratio of the Dominant Terms:",
+                fr=f"As $x \\to {point.point_latex()}$, we get the Indeterminate Form $\\frac{{\\infty}}{{\\infty}}$. For a rational function at infinity, keep only the ratio of the Dominant Terms:",
             ),
             latex=rf"\lim_{{x \to {point.point_latex()}}} {full_tex} = \lim_{{x \to {point.point_latex()}}} {ratio_tex} = {value_latex(expected)}",
         )
@@ -253,8 +253,8 @@ def _build_poly_inf(rng: random.Random, seed: str, difficulty: Difficulty) -> tu
         indeterminate_form="oo/oo",
         hints=[
             BilingualText(
-                ar="الدالة حدودية كسرية عند اللانهاية: خذ خارج الحدين ذوي أكبر أس (أو عمّل بأكبر أس).",
-                fr="Fraction rationnelle à l'infini : considérez le quotient des monômes de plus haut degré.",
+                ar="Rational function at infinity: take the ratio of the Dominant Terms (or factor out the highest power).",
+                fr="Rational function at infinity: take the ratio of the Dominant Terms (or factor out the highest power).",
             )
         ],
         steps=steps,
@@ -286,18 +286,18 @@ def _build_one_sided(rng: random.Random, seed: str, difficulty: Difficulty) -> t
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="حساب نهاية البسط والمقام", fr="Limites du numérateur et du dénominateur"),
+            title=BilingualText(ar="Limits of Numerator and Denominator", fr="Limits of Numerator and Denominator"),
             explanation=BilingualText(
-                ar=f"عند $x \\to {point.point_latex()}$: البسط يؤول إلى ${p0}$ والمقام ينعدم عند ${x0}$، إذن النهاية هي $\\pm\\infty$ حسب إشارة المقام.",
-                fr=f"En $x \\to {point.point_latex()}$ : le numérateur tend vers ${p0}$ et le dénominateur s'annule ; il faut étudier le signe du dénominateur.",
+                ar=f"As $x \\to {point.point_latex()}$, the numerator tends to ${p0}$ and the denominator vanishes at ${x0}$; study the denominator's sign.",
+                fr=f"As $x \\to {point.point_latex()}$, the numerator tends to ${p0}$ and the denominator vanishes at ${x0}$; study the denominator's sign.",
             ),
             latex=rf"\lim_{{x \to {point.point_latex()}}} ({p_tex}) = {p0}, \quad {q_tex} = ({lin_tex})({poly_latex(r_expr)}) \to {zero_tex}",
         ),
         SolutionStep(
-            title=BilingualText(ar="تحديد الإشارة النهائية", fr="Détermination du signe final"),
+            title=BilingualText(ar="Determine the Final Sign", fr="Determine the Final Sign"),
             explanation=BilingualText(
-                ar=f"بما أن البسط يؤول إلى ${p0}$ والمقام يؤول إلى ${zero_tex}$:",
-                fr=f"Comme le numérateur tend vers ${p0}$ et le dénominateur vers ${zero_tex}$ :",
+                ar=f"Since the numerator tends to ${p0}$ and the denominator tends to ${zero_tex}$:",
+                fr=f"Since the numerator tends to ${p0}$ and the denominator tends to ${zero_tex}$:",
             ),
             latex=rf"\lim_{{x \to {point.point_latex()}}} {full_tex} = {value_latex(expected)}",
         ),
@@ -316,8 +316,8 @@ def _build_one_sided(rng: random.Random, seed: str, difficulty: Difficulty) -> t
         indeterminate_form=f"{p0}/0",
         hints=[
             BilingualText(
-                ar=f"هذا ليس شكلاً غير محدد ($k/0$)؛ ادرس إشارة المقام على {'يمين' if side == ApproachSide.RIGHT else 'يسار'} ${x0}$.",
-                fr=f"Ce n'est pas une forme indéterminée ($k/0$) ; étudiez le signe du dénominateur à {'droite' if side == ApproachSide.RIGHT else 'gauche'} de ${x0}$.",
+                ar=f"Not an Indeterminate Form ($k/0$): study the sign of the denominator to the {'right' if side == ApproachSide.RIGHT else 'left'} of ${x0}$.",
+                fr=f"Not an Indeterminate Form ($k/0$): study the sign of the denominator to the {'right' if side == ApproachSide.RIGHT else 'left'} of ${x0}$.",
             )
         ],
         steps=steps,

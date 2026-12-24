@@ -45,156 +45,156 @@ LIMITS_TOOLS: tuple[StrategyTool, ...] = (
         id="direct",
         chapter="limits",
         group="core",
-        label_ar="تعويض مباشر / إشارة",
-        label_fr="Calcul direct / Signe",
-        short_ar="تعويض/إشارة",
-        short_fr="Direct/Signe",
+        label_ar="Direct / Sign",
+        label_fr="Direct / Sign",
+        short_ar="Direct/Sign",
+        short_fr="Direct/Sign",
         symbol_hint="k/0± • f(x₀)",
-        desc_ar="ليس شكلاً غير محدد! تعويض مباشر (مثل e⁻∞=0) أو دراسة إشارة المقام في k/0±.",
-        desc_fr="Pas de FI ! Substitution directe (ex: e⁻∞=0) ou étude de signe pour k/0±.",
+        desc_ar="Not an indeterminate form. Use direct substitution (e.g. e⁻∞ = 0) or denominator sign study for k/0±.",
+        desc_fr="Not an indeterminate form. Use direct substitution (e.g. e⁻∞ = 0) or denominator sign study for k/0±.",
         color_hex="#4ADE80",
     ),
     StrategyTool(
         id="factor",
         chapter="limits",
         group="core",
-        label_ar="تعميل واختزال",
-        label_fr="Factorisation",
-        short_ar="تعميل",
-        short_fr="Factoriser",
-        symbol_hint="(x−x₀) • متطابقة",
-        desc_ar="تعميل الحدودية بـ (x−x₀) أو (x−x₀)² أو تعميل مثلثي مثل tan u(1−cos u).",
-        desc_fr="Factoriser par (x−x₀), (x−x₀)² ou factorisation trigonométrique (tan u − sin u).",
+        label_ar="Factoring & Cancel",
+        label_fr="Factoring & Cancel",
+        short_ar="Factoring",
+        short_fr="Factoring",
+        symbol_hint="(x−x₀) • identity",
+        desc_ar="Factor polynomials by (x−x₀) or (x−x₀)², or apply trig factoring such as tan u − sin u = tan u(1−cos u).",
+        desc_fr="Factor polynomials by (x−x₀) or (x−x₀)², or apply trig factoring such as tan u − sin u = tan u(1−cos u).",
         color_hex="#3B82F6",
     ),
     StrategyTool(
         id="dominant",
         chapter="limits",
         group="core",
-        label_ar="التعميل بأكبر حد",
-        label_fr="Terme dominant",
-        short_ar="أكبر حد",
-        short_fr="Dominant",
+        label_ar="Dominant Term",
+        label_fr="Dominant Term",
+        short_ar="Dominant Term",
+        short_fr="Dominant Term",
         symbol_hint="xⁿ • |x| • eˣ",
-        desc_ar="تعميل بأكبر قوة لـ x أو eˣ أو خارج الحدين الأكبر درجة عند ±∞ (انتبه لـ |x|=−x عند −∞).",
-        desc_fr="Factoriser par xⁿ, |x|, eˣ ou rapport des termes dominants en ±∞.",
+        desc_ar="Factor out the highest power of x or eˣ, or take the ratio of dominant terms at ±∞ (watch |x| = −x at −∞).",
+        desc_fr="Factor out the highest power of x or eˣ, or take the ratio of dominant terms at ±∞ (watch |x| = −x at −∞).",
         color_hex="#38BDF8",
     ),
     StrategyTool(
         id="conj_2",
         chapter="limits",
         group="radical",
-        label_ar="مرافق تربيعي",
-        label_fr="Conjugué (ordre 2)",
-        short_ar="مرافق²",
-        short_fr="Conjugué²",
+        label_ar="Conjugate²",
+        label_fr="Conjugate²",
+        short_ar="Conjugate²",
+        short_fr="Conjugate²",
         symbol_hint="√u ± √v",
-        desc_ar="الضرب والقسمة على المرافق التربيعي لإزالة الجذر المربع.",
-        desc_fr="Multiplier et diviser par l'expression conjuguée quadratique (u−v)(u+v).",
+        desc_ar="Multiply and divide by the quadratic conjugate to eliminate the square root via (u−v)(u+v).",
+        desc_fr="Multiply and divide by the quadratic conjugate to eliminate the square root via (u−v)(u+v).",
         color_hex="#2DD4BF",
     ),
     StrategyTool(
         id="conj_n",
         chapter="limits",
         group="radical",
-        label_ar="مرافق نوني (3، 4)",
-        label_fr="Conjugué (ordre n)",
-        short_ar="مرافقⁿ",
-        short_fr="Conjuguéⁿ",
+        label_ar="n-th Root Conjugate",
+        label_fr="n-th Root Conjugate",
+        short_ar="n-th Root",
+        short_fr="n-th Root",
         symbol_hint="∛u − v • ∜u",
-        desc_ar="مرافق الجذر من الرتبة 3 أو 4 باستعمال المتطابقة uⁿ − vⁿ.",
-        desc_fr="Expression conjuguée d'ordre 3 ou 4 via uⁿ − vⁿ.",
+        desc_ar="Apply the order-3 or order-4 conjugate using the identity uⁿ − vⁿ.",
+        desc_fr="Apply the order-3 or order-4 conjugate using the identity uⁿ − vⁿ.",
         color_hex="#A78BFA",
     ),
     StrategyTool(
         id="common_denom",
         chapter="limits",
         group="radical",
-        label_ar="توحيد المقام",
-        label_fr="Même dénominateur",
-        short_ar="توحيد المقام",
-        short_fr="Dén. commun",
+        label_ar="Common Denominator",
+        label_fr="Common Denominator",
+        short_ar="Common Denom.",
+        short_fr="Common Denom.",
         symbol_hint="1/A − 1/B",
-        desc_ar="توحيد المقامات في فرق كسرين أو في البسط لتحويل التعبير إلى كسر واحد.",
-        desc_fr="Réduire au même dénominateur avant de factoriser ou multiplier par le conjugué.",
+        desc_ar="Combine fractions over a common denominator before factoring or multiplying by the conjugate.",
+        desc_fr="Combine fractions over a common denominator before factoring or multiplying by the conjugate.",
         color_hex="#F472B6",
     ),
     StrategyTool(
         id="add_zero",
         chapter="limits",
         group="transform",
-        label_ar="إضافة وطرح حد",
-        label_fr="Ajout / Retranchement",
-        short_ar="إضافة وطرح",
-        short_fr="± Pivot",
+        label_ar="Add & Subtract 0",
+        label_fr="Add & Subtract 0",
+        short_ar="Add & Sub 0",
+        short_fr="Add & Sub 0",
         symbol_hint="+L − L • ±ax",
-        desc_ar="توليد الصفر بإضافة وطرح عدد أو حد وسيط لفصل جذور مختلفة الرتبة أو جداء.",
-        desc_fr="Ajouter et retrancher un terme pivot (+L−L, ±ax, ±1) pour séparer les termes.",
+        desc_ar="Add and subtract a pivot term (+L−L, ±ax, ±1) to split mixed-order roots or products.",
+        desc_fr="Add and subtract a pivot term (+L−L, ±ax, ±1) to split mixed-order roots or products.",
         color_hex="#FBBF24",
     ),
     StrategyTool(
         id="subst",
         chapter="limits",
         group="transform",
-        label_ar="تغيير المتغير",
-        label_fr="Changement de var.",
-        short_ar="تغيير متغير",
-        short_fr="Variable t",
+        label_ar="Change of Variable",
+        label_fr="Change of Variable",
+        short_ar="Change Var.",
+        short_fr="Change Var.",
         symbol_hint="t = x−x₀, 1/x, ᵏ√",
-        desc_ar="وضع متغير مساعد t (عند x₀≠0 أو π أو 1/x عند ±∞ أو ᵏ√(ax+b)).",
-        desc_fr="Poser t = x−x₀, t = 1/x, t = √x ou t = ᵏ√(ax+b) pour simplifier la limite.",
+        desc_ar="Set an auxiliary variable t (x−x₀, 1/x at ±∞, √x, or ᵏ√(ax+b)) to simplify the limit.",
+        desc_fr="Set an auxiliary variable t (x−x₀, 1/x at ±∞, √x, or ᵏ√(ax+b)) to simplify the limit.",
         color_hex="#FB923C",
     ),
     StrategyTool(
         id="root_powers",
         chapter="limits",
         group="transform",
-        label_ar="قوى كسرية للجذور",
-        label_fr="Puissances fraction.",
-        short_ar="قوى الجذور",
-        short_fr="Exposants",
+        label_ar="Fractional Powers",
+        label_fr="Fractional Powers",
+        short_ar="Root Powers",
+        short_fr="Root Powers",
         symbol_hint="ᵖ√(xʳ)=xʳ/ᵖ",
-        desc_ar="تحويل الجذور المتداخلة إلى قوى كسرية لتحديد الأس المهيمن.",
-        desc_fr="Convertir les radicaux imbriqués en puissances rationnelles xʳ/ᵖ.",
+        desc_ar="Rewrite nested radicals as rational exponents xʳ/ᵖ to identify the dominant power.",
+        desc_fr="Rewrite nested radicals as rational exponents xʳ/ᵖ to identify the dominant power.",
         color_hex="#C084FC",
     ),
     StrategyTool(
         id="usual_lim",
         chapter="limits",
         group="special",
-        label_ar="نهاية اعتيادية",
-        label_fr="Limite usuelle",
-        short_ar="نهاية اعتيادية",
-        short_fr="Lim. usuelle",
+        label_ar="Standard Limit",
+        label_fr="Standard Limit",
+        short_ar="Standard Lim.",
+        short_fr="Standard Lim.",
         symbol_hint="sin/x • ln • eˣ",
-        desc_ar="تطبيق النهايات المرجعية: sin/x، (1−cos)/x²، ln(1+u)/u، (eᵘ−1)/u، ln x/xⁿ، eˣ/xⁿ.",
-        desc_fr="Appliquer les limites usuelles de sin, cos, tan, ln ou exp.",
+        desc_ar="Apply standard limits: sin/x, (1−cos)/x², ln(1+u)/u, (eᵘ−1)/u, ln x/xⁿ, eˣ/xⁿ.",
+        desc_fr="Apply standard limits: sin/x, (1−cos)/x², ln(1+u)/u, (eᵘ−1)/u, ln x/xⁿ, eˣ/xⁿ.",
         color_hex="#60A5FA",
     ),
     StrategyTool(
         id="func_prop",
         chapter="limits",
         group="special",
-        label_ar="متطابقة / خاصية",
-        label_fr="Identité / Propriété",
-        short_ar="متطابقة/خاصية",
-        short_fr="Propriété",
+        label_ar="Identity / Property",
+        label_fr="Identity / Property",
+        short_ar="Property",
+        short_fr="Property",
         symbol_hint="ln(A/B) • 2sin²",
-        desc_ar="خواص ln و exp (مثل ln A−ln B=ln(A/B)) أو المتطابقات المثلثية (1−cos u=2sin²(u/2)).",
-        desc_fr="Propriétés algébriques de ln/exp ou identités trigonométriques.",
+        desc_ar="Use ln/exp rules (e.g. ln A − ln B = ln(A/B)) or trig identities (1−cos u = 2sin²(u/2)).",
+        desc_fr="Use ln/exp rules (e.g. ln A − ln B = ln(A/B)) or trig identities (1−cos u = 2sin²(u/2)).",
         color_hex="#34D399",
     ),
     StrategyTool(
         id="squeeze",
         chapter="limits",
         group="special",
-        label_ar="التأطير (الحصر)",
-        label_fr="Encadrement",
-        short_ar="التأطير",
-        short_fr="Gendarmes",
+        label_ar="Squeeze Theorem",
+        label_fr="Squeeze Theorem",
+        short_ar="Squeeze Thm.",
+        short_fr="Squeeze Thm.",
         symbol_hint="−1 ≤ sin/cos ≤ 1",
-        desc_ar="مبرهنة التأطير / المقارنة للدوال المثلثية المحدودة بين −1 و 1.",
-        desc_fr="Théorème des gendarmes / comparaison via −1 ≤ sin, cos ≤ 1.",
+        desc_ar="Apply the Squeeze / Comparison Theorem using −1 ≤ sin, cos ≤ 1.",
+        desc_fr="Apply the Squeeze / Comparison Theorem using −1 ≤ sin, cos ≤ 1.",
         color_hex="#F87171",
     ),
 )
@@ -204,104 +204,104 @@ SEQ_TOOLS: tuple[StrategyTool, ...] = (
         id="power_rewrite",
         chapter="sequences",
         group="core",
-        label_ar="تفكيك / توحيد الأساس",
-        label_fr="Réécriture puissance",
-        short_ar="توحيد الأساس",
-        short_fr="Puissance",
+        label_ar="Power Rewrite",
+        label_fr="Power Rewrite",
+        short_ar="Power Rewrite",
+        short_fr="Power Rewrite",
         symbol_hint="2²ⁿ=4ⁿ • pⁿ⁺¹",
-        desc_ar="كتابة pⁿ⁺ᵏ = pᵏ·pⁿ أو تحويل 2²ⁿ إلى 4ⁿ قبل التعميل.",
-        desc_fr="Réécrire pⁿ⁺ᵏ = pᵏ·pⁿ ou 2²ⁿ = 4ⁿ avant de factoriser.",
+        desc_ar="Rewrite pⁿ⁺ᵏ = pᵏ·pⁿ or 2²ⁿ = 4ⁿ before factoring.",
+        desc_fr="Rewrite pⁿ⁺ᵏ = pᵏ·pⁿ or 2²ⁿ = 4ⁿ before factoring.",
         color_hex="#FB923C",
     ),
     StrategyTool(
         id="dominant_n",
         chapter="sequences",
         group="core",
-        label_ar="التعميل بأكبر حد",
-        label_fr="Terme dominant (n)",
-        short_ar="أكبر حد",
-        short_fr="Dominant",
+        label_ar="Dominant Term",
+        label_fr="Dominant Term",
+        short_ar="Dominant Term",
+        short_fr="Dominant Term",
         symbol_hint="nᵏ • pⁿ",
-        desc_ar="التعميل بأكبر قوة لـ n أو بأكبر أساس أسي pⁿ عند n → +∞.",
-        desc_fr="Factoriser par la plus grande puissance de n ou base dominante pⁿ.",
+        desc_ar="Factor out the highest power of n or dominant exponential base pⁿ as n → +∞.",
+        desc_fr="Factor out the highest power of n or dominant exponential base pⁿ as n → +∞.",
         color_hex="#38BDF8",
     ),
     StrategyTool(
         id="geo_rule",
         chapter="sequences",
         group="core",
-        label_ar="قاعدة الأساس q",
-        label_fr="Règle sur qⁿ",
-        short_ar="قاعدة qⁿ",
-        short_fr="Règle qⁿ",
+        label_ar="Geometric Ratio qⁿ",
+        label_fr="Geometric Ratio qⁿ",
+        short_ar="Ratio qⁿ Rule",
+        short_fr="Ratio qⁿ Rule",
         symbol_hint="|q|<1 • q>1",
-        desc_ar="استعمال |q|<1 ⇒ qⁿ→0 و q>1 ⇒ qⁿ→+∞ (مع الانتباه لإشارة المعامل).",
-        desc_fr="Utiliser |q|<1 ⇒ qⁿ→0 et q>1 ⇒ qⁿ→+∞ selon le signe du coefficient.",
+        desc_ar="Use |q|<1 ⇒ qⁿ→0 and q>1 ⇒ qⁿ→+∞, checking the coefficient sign.",
+        desc_fr="Use |q|<1 ⇒ qⁿ→0 and q>1 ⇒ qⁿ→+∞, checking the coefficient sign.",
         color_hex="#4ADE80",
     ),
     StrategyTool(
         id="squeeze_n",
         chapter="sequences",
         group="core",
-        label_ar="التأطير (الحصر)",
-        label_fr="Encadrement",
-        short_ar="التأطير",
-        short_fr="Gendarmes",
+        label_ar="Squeeze Theorem",
+        label_fr="Squeeze Theorem",
+        short_ar="Squeeze Thm.",
+        short_fr="Squeeze Thm.",
         symbol_hint="|(−1)ⁿ| ≤ 1",
-        desc_ar="حصر (−1)ⁿ أو cos(n) أو sin(n) بين −1 و 1 لتطبيق مصاديق التقارب.",
-        desc_fr="Encadrer (−1)ⁿ, cos(n) ou sin(n) entre −1 et 1.",
+        desc_ar="Bound (−1)ⁿ, cos(n), or sin(n) between −1 and 1 to apply convergence criteria.",
+        desc_fr="Bound (−1)ⁿ, cos(n), or sin(n) between −1 and 1 to apply convergence criteria.",
         color_hex="#F87171",
     ),
     StrategyTool(
         id="continuity_comp",
         chapter="sequences",
         group="special",
-        label_ar="اتصال دالة vₙ=f(uₙ)",
-        label_fr="Continuité f(uₙ)",
-        short_ar="اتصال دالة",
-        short_fr="Continuité",
+        label_ar="Continuity f(uₙ)",
+        label_fr="Continuity f(uₙ)",
+        short_ar="Continuity",
+        short_fr="Continuity",
         symbol_hint="ln • exp • √",
-        desc_ar="حساب نهاية الداخل أولاً ثم تمرير النهاية عبر اتصال الدالة f.",
-        desc_fr="Calculer la limite intérieure puis appliquer la continuité de f.",
+        desc_ar="Evaluate the inner limit first, then pass the limit through continuity of f.",
+        desc_fr="Evaluate the inner limit first, then pass the limit through continuity of f.",
         color_hex="#A78BFA",
     ),
     StrategyTool(
         id="aux_seq",
         chapter="sequences",
         group="special",
-        label_ar="المتتالية المساعدة",
-        label_fr="Suite auxiliaire",
-        short_ar="مساعدة vₙ",
-        short_fr="Suite vₙ",
+        label_ar="Auxiliary Sequence",
+        label_fr="Auxiliary Sequence",
+        short_ar="Aux. Seq. vₙ",
+        short_fr="Aux. Seq. vₙ",
         symbol_hint="vₙ₊₁=qvₙ / +r",
-        desc_ar="إيجاد طبيعة وأساس (vₙ) هندسية أو حسابية وحدها الأول v₀.",
-        desc_fr="Déterminer la raison (q ou r) et v₀ de la suite auxiliaire (vₙ).",
+        desc_ar="Find the type, common ratio or difference (q or r), and first term v₀ of (vₙ).",
+        desc_fr="Find the type, common ratio or difference (q or r), and first term v₀ of (vₙ).",
         color_hex="#2DD4BF",
     ),
     StrategyTool(
         id="isolate_un",
         chapter="sequences",
         group="special",
-        label_ar="عزل uₙ / صيغة المجموع",
-        label_fr="Isoler uₙ / Somme",
-        short_ar="عزل/مجموع",
-        short_fr="uₙ / Sₙ",
+        label_ar="Isolate uₙ / Sum",
+        label_fr="Isolate uₙ / Sum",
+        short_ar="uₙ / Sum Sₙ",
+        short_fr="uₙ / Sum Sₙ",
         symbol_hint="uₙ(n) • Sₙ",
-        desc_ar="استنتاج uₙ بدلالة n أو تطبيق صيغة مجموع حدود متتالية هندسية.",
-        desc_fr="Exprimer uₙ en fonction de n ou utiliser la somme géométrique Sₙ.",
+        desc_ar="Express uₙ in terms of n or apply the geometric sum formula Sₙ.",
+        desc_fr="Express uₙ in terms of n or apply the geometric sum formula Sₙ.",
         color_hex="#FBBF24",
     ),
     StrategyTool(
         id="fixed_point",
         chapter="sequences",
         group="special",
-        label_ar="النقطة الصامدة / الرتبة",
-        label_fr="Point fixe / Rang n₀",
+        label_ar="Fixed Point / Rank",
+        label_fr="Fixed Point / Rank",
         short_ar="f(l)=l / n₀",
         short_fr="f(l)=l / n₀",
         symbol_hint="f(l)=l • ln",
-        desc_ar="حل f(l)=l في المجال المحدد، أو تحديد أصغر رتبة n₀ بمتراجحة قوى/ln.",
-        desc_fr="Résoudre f(l)=l dans l'intervalle I ou trouver le rang seuil n₀.",
+        desc_ar="Solve f(l)=l on the given interval I, or find the smallest threshold rank n₀ via powers/ln.",
+        desc_fr="Solve f(l)=l on the given interval I, or find the smallest threshold rank n₀ via powers/ln.",
         color_hex="#3B82F6",
     ),
 )
@@ -381,22 +381,22 @@ def _fi_display(fi: str) -> tuple[str, str]:
         "oo * 0": (r"$\infty \times 0$", r"$\infty \times 0$"),
         "0 * oo": (r"$0 \times \infty$", r"$0 \times \infty$"),
         "oo*0": (r"$\infty \times 0$", r"$\infty \times 0$"),
-        "direct": ("ليس شكلاً غير محدد (تعويض مباشر!)", "Pas de forme indéterminée (direct !)"),
-        "bounded_inf": ("دالة محدودة مع $\\infty$ في البسط والمقام", "Fonction bornée avec $\\infty$"),
-        "bounded_div_inf": ("مقدار محدود مقسوم على $\\infty$", "Borné divisé par $\\infty$"),
-        "0*oscillating": ("$0 \\times$ مقدار متذبذب بدون نهاية", "$0 \\times$ fonction oscillante"),
-        "oscillation": ("تذبذب محدود عند $+\\infty$", "Oscillation bornée en $+\\infty$"),
-        "composition": ("تركيب دالة مع متتالية متقاربة", "Composition d'une fonction continue"),
-        "recurrence": ("متتالية ترجعية خطية ومساعدة", "Récurrence linéaire et auxiliaire"),
-        "homographic": ("متتالية تآلفية كسرية ومساعدة هندسية", "Suite homographique (auxiliaire géométrique)"),
-        "homographic_arith": ("متتالية تآلفية كسرية ومساعدة حسابية", "Suite homographique (auxiliaire arithmétique)"),
-        "fixed_point": ("متتالية متقاربة تحقق $f(l)=l$", "Suite convergente vérifiant $f(l)=l$"),
-        "threshold_rank": ("متراجحة تحديد الرتبة $n_0$", "Inéquation de rang seuil $n_0$"),
+        "direct": ("Not an indeterminate form (direct substitution)", "Not an indeterminate form (direct substitution)"),
+        "bounded_inf": ("Bounded function with $\\infty$ in numerator and denominator", "Bounded function with $\\infty$ in numerator and denominator"),
+        "bounded_div_inf": ("Bounded quantity divided by $\\infty$", "Bounded quantity divided by $\\infty$"),
+        "0*oscillating": ("$0 \\times$ oscillating quantity without a limit", "$0 \\times$ oscillating quantity without a limit"),
+        "oscillation": ("Bounded oscillation at $+\\infty$", "Bounded oscillation at $+\\infty$"),
+        "composition": ("Composition of a continuous function with a convergent sequence", "Composition of a continuous function with a convergent sequence"),
+        "recurrence": ("Linear recurrence and auxiliary sequence", "Linear recurrence and auxiliary sequence"),
+        "homographic": ("Homographic Sequence (geometric auxiliary sequence)", "Homographic Sequence (geometric auxiliary sequence)"),
+        "homographic_arith": ("Homographic Sequence (arithmetic auxiliary sequence)", "Homographic Sequence (arithmetic auxiliary sequence)"),
+        "fixed_point": ("Convergent sequence satisfying $f(l)=l$", "Convergent sequence satisfying $f(l)=l$"),
+        "threshold_rank": ("Threshold rank inequality for $n_0$", "Threshold rank inequality for $n_0$"),
     }
     if fi in m:
         return m[fi]
     if fi.endswith("/0"):
-        return (rf"شكل $\frac{{k}}{{0}}$ (ليس ش.غ.م!)", rf"Forme $\frac{{k}}{{0}}$ (pas une FI !)")
+        return (rf"Form $\frac{{k}}{{0}}$ (not an indeterminate form)", rf"Form $\frac{{k}}{{0}}$ (not an indeterminate form)")
     return (fi, fi)
 
 
@@ -408,23 +408,23 @@ def _build_non_spoiling_hints(
     has_trap: bool,
 ) -> list[BilingualText]:
     fi_ar, fi_fr = _fi_display(indeterminate_form)
-    trap_tail_ar = " انتبه جيداً: يوجد فخّ إشارة أو عدم حاجة لأداة مألوفة!" if has_trap else ""
-    trap_tail_fr = " Attention : vérifiez bien les signes et les pièges classiques !" if has_trap else ""
+    trap_tail_ar = " Watch out for sign traps or tools that are not needed." if has_trap else ""
+    trap_tail_fr = " Watch out for sign traps or tools that are not needed." if has_trap else ""
 
     h1 = BilingualText(
-        ar=f"الفحص الأولي: الشكل هو {fi_ar}.{trap_tail_ar}",
-        fr=f"Premier diagnostic : forme {fi_fr}.{trap_tail_fr}",
+        ar=f"First check: form {fi_ar}.{trap_tail_ar}",
+        fr=f"First check: form {fi_fr}.{trap_tail_fr}",
     )
 
     if step_count == 1:
-        shape_ar = "تكفي أداة واحدة فقط لحسم هذه النهاية!"
-        shape_fr = "Un seul outil suffit pour résoudre cette limite !"
+        shape_ar = "One tool is enough to solve this limit."
+        shape_fr = "One tool is enough to solve this limit."
     elif strict_order:
-        shape_ar = f"تحتاج {step_count} أدوات، والترتيب إلزامي (خطوة تفتح الطريق للتي تليها)."
-        shape_fr = f"Il faut {step_count} outils avec un ordre obligatoire (chaque étape débloque la suivante)."
+        shape_ar = f"Requires {step_count} tools in strict order (each step unlocks the next)."
+        shape_fr = f"Requires {step_count} tools in strict order (each step unlocks the next)."
     else:
-        shape_ar = f"تحتاج {step_count} أدوات متوازية (يمكن تطبيقها على البسط والمقام بأي ترتيب)."
-        shape_fr = f"Il faut {step_count} outils indépendants (l'ordre entre numérateur et dénominateur est libre)."
+        shape_ar = f"Requires {step_count} independent tools (numerator/denominator order is free)."
+        shape_fr = f"Requires {step_count} independent tools (numerator/denominator order is free)."
 
     return [h1, BilingualText(ar=shape_ar, fr=shape_fr)]
 
@@ -445,23 +445,23 @@ def _brick_strategy_info(
             return [["factor"]], [
                 _stage_item(
                     "factor",
-                    f"في {side_label_ar}: تعميل حدودية تقبل ${x0}$ كجذر مزدوج بـ $(x - ({x0}))^2$.",
-                    f"Au {side_label_fr} : factoriser par $(x - ({x0}))^2$ (racine double).",
+                    f"In the {side_label_ar}: factor by $(x - ({x0}))^2$ (double root at ${x0}$).",
+                    f"In the {side_label_fr}: factor by $(x - ({x0}))^2$ (double root at ${x0}$).",
                 )
             ]
         return [["factor"]], [
             _stage_item(
                 "factor",
-                f"في {side_label_ar}: تعميل الحدودية بـ $(x - ({x0}))$ للاختزال.",
-                f"Au {side_label_fr} : factoriser le polynôme par $(x - ({x0}))$.",
+                f"In the {side_label_ar}: factor the polynomial by $(x - ({x0}))$ to cancel.",
+                f"In the {side_label_fr}: factor the polynomial by $(x - ({x0}))$ to cancel.",
             )
         ]
     if family == "sqrt_conjugate":
         return [["conj_2"]], [
             _stage_item(
                 "conj_2",
-                f"في {side_label_ar}: الضرب في المرافق التربيعي لإزالة الجذر المربع.",
-                f"Au {side_label_fr} : multiplier par le conjugué quadratique.",
+                f"In the {side_label_ar}: multiply by Conjugate² to eliminate the square root.",
+                f"In the {side_label_fr}: multiply by Conjugate² to eliminate the square root.",
             )
         ]
     if family == "nth_root":
@@ -469,20 +469,20 @@ def _brick_strategy_info(
             return [["subst"], ["factor"]], [
                 _stage_item(
                     "subst",
-                    f"في {side_label_ar}: تغيير المتغير $t = \\sqrt[k]{{ax+b}}$ لتوحيد رتب الجذور.",
-                    f"Au {side_label_fr} : poser $t = \\sqrt[k]{{ax+b}}$ pour unifier les radicaux.",
+                    f"In the {side_label_ar}: set $t = \\sqrt[k]{{ax+b}}$ to unify the radical orders.",
+                    f"In the {side_label_fr}: set $t = \\sqrt[k]{{ax+b}}$ to unify the radical orders.",
                 ),
                 _stage_item(
                     "factor",
-                    f"بعد تغيير المتغير، التعميل والاختزال بـ $(t - t_0)$.",
-                    f"Après le changement de variable, factoriser et simplifier par $(t - t_0)$.",
+                    f"After the change of variable, factor and cancel $(t - t_0)$.",
+                    f"After the change of variable, factor and cancel $(t - t_0)$.",
                 ),
             ]
         return [["conj_n"]], [
             _stage_item(
                 "conj_n",
-                f"في {side_label_ar}: استعمال مرافق الجذر النوني ($u^n - v^n$).",
-                f"Au {side_label_fr} : utiliser l'expression conjuguée d'ordre n ($u^n - v^n$).",
+                f"In the {side_label_ar}: apply the n-th root conjugate ($u^n - v^n$).",
+                f"In the {side_label_fr}: apply the n-th root conjugate ($u^n - v^n$).",
             )
         ]
     if family == "add_sub_zero":
@@ -493,8 +493,8 @@ def _brick_strategy_info(
             items = [
                 _stage_item(
                     "add_zero",
-                    f"في {side_label_ar}: إضافة وطرح العدد الوسيط $L$ لفصل الجذرين مختلفي الرتبة ($p={p}, q={q}$).",
-                    f"Au {side_label_fr} : ajouter et retrancher la valeur pivot $L$ pour séparer les ordres {p} et {q}.",
+                    f"In the {side_label_ar}: add and subtract the pivot $L$ to split orders $p={p}$ and $q={q}$.",
+                    f"In the {side_label_fr}: add and subtract the pivot $L$ to split orders $p={p}$ and $q={q}$.",
                 )
             ]
             if p == 2 or q == 2:
@@ -502,8 +502,8 @@ def _brick_strategy_info(
                 items.append(
                     _stage_item(
                         "conj_2",
-                        "تطبيق المرافق التربيعي على الجذر من الرتبة 2 بعد الفصل.",
-                        "Appliquer le conjugué d'ordre 2 au radical carré séparé.",
+                        "Apply Conjugate² to the separated square root.",
+                        "Apply Conjugate² to the separated square root.",
                     )
                 )
             if p >= 3 or q >= 3:
@@ -511,8 +511,8 @@ def _brick_strategy_info(
                 items.append(
                     _stage_item(
                         "conj_n",
-                        "تطبيق المرافق النوني على الجذر من الرتبة 3 فأكثر بعد الفصل.",
-                        "Appliquer le conjugué d'ordre n ≥ 3 au radical séparé.",
+                        "Apply the n-th root conjugate to the separated root of order ≥ 3.",
+                        "Apply the n-th root conjugate to the separated root of order ≥ 3.",
                     )
                 )
             return [["add_zero"], follow], items
@@ -521,13 +521,13 @@ def _brick_strategy_info(
         items = [
             _stage_item(
                 "add_zero",
-                f"في {side_label_ar}: إضافة وطرح الحد الوسيط لتفكيك الجداء $U(x)\\sqrt[n]{{P(x)}} - U_0 L$.",
-                f"Au {side_label_fr} : ajouter et retrancher un terme intermédiaire pour casser le produit.",
+                f"In the {side_label_ar}: add and subtract an intermediate term to split $U(x)\\sqrt[n]{{P(x)}} - U_0 L$.",
+                f"In the {side_label_fr}: add and subtract an intermediate term to split $U(x)\\sqrt[n]{{P(x)}} - U_0 L$.",
             ),
             _stage_item(
                 rad_tool,
-                "معالجة فرق الجذر عن الثابت باستعمال المرافق المناسب.",
-                "Traiter le terme contenant le radical par son conjugué adapté.",
+                "Handle the radical-minus-constant term with its matching conjugate.",
+                "Handle the radical-minus-constant term with its matching conjugate.",
             ),
         ]
         return [["add_zero"], [rad_tool]], items
@@ -536,36 +536,36 @@ def _brick_strategy_info(
             return [["subst"], ["usual_lim"]], [
                 _stage_item(
                     "subst",
-                    f"في {side_label_ar}: وضع $t = x - ({x0}) \\to 0$ لنقل النهاية المثلثية إلى الصفر.",
-                    f"Au {side_label_fr} : poser $t = x - ({x0}) \\to 0$ pour se ramener en 0.",
+                    f"In the {side_label_ar}: set $t = x - ({x0}) \\to 0$ to shift the trig limit to 0.",
+                    f"In the {side_label_fr}: set $t = x - ({x0}) \\to 0$ to shift the trig limit to 0.",
                 ),
                 _stage_item(
                     "usual_lim",
-                    "استعمال النهاية المثلثية الاعتيادية عند $t \\to 0$.",
-                    "Utiliser la limite trigonométrique usuelle en $t \\to 0$.",
+                    "Apply the standard trigonometric limit as $t \\to 0$.",
+                    "Apply the standard trigonometric limit as $t \\to 0$.",
                 ),
             ]
         return [["usual_lim"]], [
             _stage_item(
                 "usual_lim",
-                f"في {side_label_ar}: استعمال النهاية المثلثية الاعتيادية عند $0$.",
-                f"Au {side_label_fr} : utiliser la limite trigonométrique usuelle en $0$.",
+                f"In the {side_label_ar}: apply the standard trigonometric limit at $0$.",
+                f"In the {side_label_fr}: apply the standard trigonometric limit at $0$.",
             )
         ]
     if family == "ln_limits":
         return [["usual_lim"]], [
             _stage_item(
                 "usual_lim",
-                f"في {side_label_ar}: استعمال النهاية اللوغاريتمية $\\lim_{{u\\to 0}}\\frac{{\\ln(1+u)}}{{u}}=1$.",
-                f"Au {side_label_fr} : utiliser $\\lim_{{u\\to 0}}\\frac{{\\ln(1+u)}}{{u}}=1$.",
+                f"In the {side_label_ar}: apply $\\lim_{{u\\to 0}}\\frac{{\\ln(1+u)}}{{u}}=1$.",
+                f"In the {side_label_fr}: apply $\\lim_{{u\\to 0}}\\frac{{\\ln(1+u)}}{{u}}=1$.",
             )
         ]
     if family == "exp_limits":
         return [["usual_lim"]], [
             _stage_item(
                 "usual_lim",
-                f"في {side_label_ar}: استعمال النهاية الأسية $\\lim_{{u\\to 0}}\\frac{{e^u-1}}{{u}}=1$.",
-                f"Au {side_label_fr} : utiliser $\\lim_{{u\\to 0}}\\frac{{e^u-1}}{{u}}=1$.",
+                f"In the {side_label_ar}: apply $\\lim_{{u\\to 0}}\\frac{{e^u-1}}{{u}}=1$.",
+                f"In the {side_label_fr}: apply $\\lim_{{u\\to 0}}\\frac{{e^u-1}}{{u}}=1$.",
             )
         ]
     return [], []
@@ -580,7 +580,7 @@ def _merge_brick_stages(
     """Merge independent numerator & denominator DAG pipelines cleanly by stage depth."""
     if not s_num and not s_den:
         return [["direct"]], [
-            _stage_item("direct", "تبسيط مباشر.", "Simplification directe.")
+            _stage_item("direct", "Direct simplification.", "Direct simplification.")
         ]
     if not s_den:
         return s_num, e_num
@@ -626,10 +626,10 @@ def _extract_from_brick_meta(ex: GeneratedExercise) -> dict[str, Any]:
     bm = ex.brick_meta
     x0 = int(bm["x0"])
     s_num, e_num = _brick_strategy_info(
-        bm["num_family"], bm["num_sub_pattern"], bm["num_tags"], x0, "البسط", "numérateur"
+        bm["num_family"], bm["num_sub_pattern"], bm["num_tags"], x0, "numerator", "numerator"
     )
     s_den, e_den = _brick_strategy_info(
-        bm["den_family"], bm["den_sub_pattern"], bm["den_tags"], x0, "المقام", "dénominateur"
+        bm["den_family"], bm["den_sub_pattern"], bm["den_tags"], x0, "denominator", "denominator"
     )
     stages, step_cards = _merge_brick_stages(s_num, e_num, s_den, e_den)
     return _make_strategy(
@@ -655,13 +655,13 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
         cards = [
             _stage_item(
                 "common_denom",
-                "الخطوة الحاسمة أولاً: توحيد المقامات في البسط لتحويل الفرق إلى كسر واحد.",
-                "Étape clé d'abord : réduire le numérateur au même dénominateur.",
+                "Key first step: combine the numerator over a common denominator.",
+                "Key first step: combine the numerator over a common denominator.",
             ),
             _stage_item(
                 rad_tool,
-                f"ثانياً: ضرب البسط والمقام في المرافق من الرتبة {order_n} لإزالة الجذر.",
-                f"Ensuite : multiplier par le conjugué d'ordre {order_n} pour éliminer le radical.",
+                f"Next: multiply by the order-{order_n} conjugate to eliminate the radical.",
+                f"Next: multiply by the order-{order_n} conjugate to eliminate the radical.",
             ),
         ]
         x0 = int(ex.point.value or 0)
@@ -677,7 +677,7 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
         }
         if den_fam in fam_map:
             df, dsp, dtags = fam_map[den_fam]
-            sd, ed = _brick_strategy_info(df, dsp, dtags, x0, "المقام", "dénominateur")
+            sd, ed = _brick_strategy_info(df, dsp, dtags, x0, "denominator", "denominator")
             extra_flat = [t for lay in sd for t in lay]
             for t in extra_flat:
                 if t not in stages_after:
@@ -698,19 +698,19 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "usual_lim",
-                    "في البسط تركيب ثلاثي: ln(1+sin(ax))/sin(ax) → 1 ثم sin(ax)/x → a.",
-                    "Au numérateur : enchaînement ln(1+u)/u puis sin(ax)/x.",
+                    "In the numerator: chain ln(1+sin(ax))/sin(ax) → 1 and sin(ax)/x → a.",
+                    "In the numerator: chain ln(1+sin(ax))/sin(ax) → 1 and sin(ax)/x → a.",
                 ),
                 _stage_item(
                     "conj_2",
-                    "في المقام: المرافق التربيعي لإظهار العامل x.",
-                    "Au dénominateur : conjugué quadratique pour faire apparaître x.",
+                    "In the denominator: apply Conjugate² to expose the factor x.",
+                    "In the denominator: apply Conjugate² to expose the factor x.",
                 ),
             ],
             indeterminate_form=fi,
             trap_note=BilingualText(
-                ar="تحدي ثلاثي الطبقات: اربط ln(1+u) مع sin(ax) والمرافق التربيعي معاً!",
-                fr="Monstre 3 couches : combinez ln(1+u), sin(ax) et le conjugué² !",
+                ar="Three-layer composite: combine ln(1+u), sin(ax), and Conjugate².",
+                fr="Three-layer composite: combine ln(1+u), sin(ax), and Conjugate².",
             ),
         )
     if sp_name == "monster_exp_of_sqrt":
@@ -719,24 +719,24 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "usual_lim",
-                    "أولاً: إظهار النهاية الأسية (eᵘ−1)/u بوضع u = √P − L → 0.",
-                    "D'abord : faire apparaître (eᵘ−1)/u avec u = √P − L → 0.",
+                    "First: expose (eᵘ−1)/u with u = √P − L → 0.",
+                    "First: expose (eᵘ−1)/u with u = √P − L → 0.",
                 ),
                 _stage_item(
                     "conj_2",
-                    "ثانياً: المرافق التربيعي على u = √P − L لإظهار العامل (x−x₀).",
-                    "Ensuite : conjugué quadratique sur u pour extraire (x−x₀).",
+                    "Next: apply Conjugate² to u = √P − L to extract (x−x₀).",
+                    "Next: apply Conjugate² to u = √P − L to extract (x−x₀).",
                 ),
                 _stage_item(
                     "factor",
-                    "وتعميل المقام الحدودي بـ (x−x₀) للاختزال النهائي.",
-                    "Et factoriser le dénominateur polynomial par (x−x₀).",
+                    "Factor the polynomial denominator by (x−x₀) to cancel.",
+                    "Factor the polynomial denominator by (x−x₀) to cancel.",
                 ),
             ],
             indeterminate_form=fi,
             trap_note=BilingualText(
-                ar="تحدي ثلاثي الطبقات: exp مركّب على جذر تربيعي فوق حدودية!",
-                fr="Monstre 3 couches : exp composée sur √ au-dessus d'un polynôme !",
+                ar="Three-layer composite: exp composed on a square root over a polynomial.",
+                fr="Three-layer composite: exp composed on a square root over a polynomial.",
             ),
         )
 
@@ -751,14 +751,14 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "factor",
-                    "العدد x₀ جذر مزدوج للبسط والمقام: عمّل بـ (x−x₀)² واختزل.",
-                    "x₀ est racine double : factoriser numérateur et dénominateur par (x−x₀)².",
+                    "x₀ is a double root of both numerator and denominator: factor by (x−x₀)² and cancel.",
+                    "x₀ is a double root of both numerator and denominator: factor by (x−x₀)² and cancel.",
                 )
             ],
             indeterminate_form=fi,
             trap_note=BilingualText(
-                ar="فخ الجذر المزدوج: بعد أول اختزال بـ (x−x₀) سيبقى الشكل 0/0!",
-                fr="Piège racine double : après une 1ère simplification, il reste 0/0 !",
+                ar="Double-root trap: after cancelling (x−x₀) once, 0/0 still remains.",
+                fr="Double-root trap: after cancelling (x−x₀) once, 0/0 still remains.",
             ),
         )
     if sp_name == "rational_common_denom":
@@ -767,13 +767,13 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "common_denom",
-                    "أولاً: توحيد المقامات لدمج الكسرين وإزالة الشكل ∞ − ∞.",
-                    "D'abord : réduire au même dénominateur pour lever ∞ − ∞.",
+                    "First: combine over a common denominator to eliminate ∞ − ∞.",
+                    "First: combine over a common denominator to eliminate ∞ − ∞.",
                 ),
                 _stage_item(
                     "factor",
-                    "ثانياً: تعميل البسط واختزال العامل المشترك (x−x₀).",
-                    "Ensuite : factoriser le numérateur et simplifier par (x−x₀).",
+                    "Next: factor the numerator and cancel the common factor (x−x₀).",
+                    "Next: factor the numerator and cancel the common factor (x−x₀).",
                 ),
             ],
             indeterminate_form=fi,
@@ -784,8 +784,8 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "dominant",
-                    "دالة جذرية عند اللانهاية: خذ خارج الحدين الأكبر درجة (أو عمّل بأكبر قوة).",
-                    "Fraction rationnelle en ±∞ : rapport des termes de plus haut degré.",
+                    "Rational function at ±∞: take the ratio of the highest-degree terms.",
+                    "Rational function at ±∞: take the ratio of the highest-degree terms.",
                 )
             ],
             indeterminate_form=fi,
@@ -796,14 +796,14 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "direct",
-                    "ليس شكلاً غير محدد (k/0)! ادرس إشارة المقام يمين/يسار x₀ لتحديد ±∞.",
-                    "Ce n'est pas une FI (k/0) ! Étudier le signe du dénominateur à droite/gauche de x₀.",
+                    "Not an indeterminate form (k/0): study the denominator sign to the left/right of x₀ for ±∞.",
+                    "Not an indeterminate form (k/0): study the denominator sign to the left/right of x₀ for ±∞.",
                 )
             ],
             indeterminate_form=fi,
             trap_note=BilingualText(
-                ar="فخّ: المقام ينعدم والبسط غير منعدم — لا تحاول الاختزال، بل حدد إشارة 0±!",
-                fr="Piège : k/0 n'est pas indéterminé — étudiez le signe du dénominateur (0⁺ ou 0⁻) !",
+                ar="Trap: k/0 is not indeterminate — determine the sign of the denominator (0⁺ or 0⁻).",
+                fr="Trap: k/0 is not indeterminate — determine the sign of the denominator (0⁺ or 0⁻).",
             ),
         )
 
@@ -811,8 +811,8 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
     if sp_name == "sqrt_inf_linear":
         trap = (
             BilingualText(
-                ar="فخّ −∞: تذكر أن √(x²) = |x| = −x عندما يؤول x إلى −∞!",
-                fr="Piège en −∞ : √(x²) = |x| = −x lorsque x → −∞ !",
+                ar="Trap at −∞: remember that √(x²) = |x| = −x as x → −∞.",
+                fr="Trap at −∞: remember that √(x²) = |x| = −x as x → −∞.",
             )
             if pt_kind == "-oo"
             else None
@@ -822,13 +822,13 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "conj_2",
-                    "أولاً: الحدان المهيمنان يلغيان بعضهما (∞ − ∞)، إذن نضرب في المرافق التربيعي.",
-                    "D'abord : les termes dominants s'annulent (∞ − ∞), on multiplie par le conjugué.",
+                    "First: the dominant terms cancel (∞ − ∞), so multiply by Conjugate².",
+                    "First: the dominant terms cancel (∞ − ∞), so multiply by Conjugate².",
                 ),
                 _stage_item(
                     "dominant",
-                    "ثانياً: بعد المرافق، نُعمّل بالحد الأكبر درجة x (مع الانتباه لإشارة |x|).",
-                    "Ensuite : factoriser par le terme dominant x (attention au signe de |x|).",
+                    "Next: factor out the dominant term x (watching the sign of |x|).",
+                    "Next: factor out the dominant term x (watching the sign of |x|).",
                 ),
             ],
             indeterminate_form=fi,
@@ -837,8 +837,8 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
     if sp_name == "sqrt_inf_sqrt":
         trap = (
             BilingualText(
-                ar="فخّ −∞: عند إخراج |x| من المقام، |x| = −x!",
-                fr="Piège en −∞ : en sortant |x| du dénominateur, |x| = −x !",
+                ar="Trap at −∞: when pulling |x| out of the denominator, |x| = −x.",
+                fr="Trap at −∞: when pulling |x| out of the denominator, |x| = −x.",
             )
             if pt_kind == "-oo"
             else None
@@ -848,13 +848,13 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "conj_2",
-                    "أولاً: نفس الحد المهيمن في الجذرين (∞ − ∞) ⇒ نضرب في المرافق التربيعي.",
-                    "D'abord : même terme dominant ⇒ multiplier par le conjugué quadratique.",
+                    "First: matching dominant terms (∞ − ∞) ⇒ multiply by Conjugate².",
+                    "First: matching dominant terms (∞ − ∞) ⇒ multiply by Conjugate².",
                 ),
                 _stage_item(
                     "dominant",
-                    "ثانياً: نُعمّل بـ |x| في المقام ونختزل بـ x.",
-                    "Ensuite : factoriser par |x| au dénominateur et simplifier par x.",
+                    "Next: factor out |x| in the denominator and cancel x.",
+                    "Next: factor out |x| in the denominator and cancel x.",
                 ),
             ],
             indeterminate_form=fi,
@@ -866,13 +866,13 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "conj_2",
-                    "أولاً: نضرب في المرافق التربيعي للتخلص من الجذر الخارجي المتداخل.",
-                    "D'abord : conjugué quadratique pour éliminer le radical extérieur.",
+                    "First: multiply by Conjugate² to remove the outer radical.",
+                    "First: multiply by Conjugate² to remove the outer radical.",
                 ),
                 _stage_item(
                     "dominant",
-                    "ثانياً: نُعمّل البسط والمقام بالحد المهيمن √x ونختزل.",
-                    "Ensuite : factoriser numérateur et dénominateur par √x.",
+                    "Next: factor numerator and denominator by √x and cancel.",
+                    "Next: factor numerator and denominator by √x and cancel.",
                 ),
             ],
             indeterminate_form=fi,
@@ -883,14 +883,14 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "dominant",
-                    "لا تستعمل المرافق! المعاملان المهيمنان لا يختزلان، يكفي التعميل بـ x مباشرة.",
-                    "Inutile d'utiliser le conjugué ! Les coefficients dominants ne s'annulent pas : factoriser par x.",
+                    "Do not use a conjugate: leading coefficients do not cancel, factor directly by x.",
+                    "Do not use a conjugate: leading coefficients do not cancel, factor directly by x.",
                 )
             ],
             indeterminate_form=fi,
             trap_note=BilingualText(
-                ar="فخّ المرافق الكاذب: تحقّق دائماً من تساوي المعاملين المهيمنين قبل المرافق!",
-                fr="Piège du faux conjugué : vérifiez toujours si les termes dominants s'annulent !",
+                ar="False-conjugate trap: always check whether the dominant terms cancel first.",
+                fr="False-conjugate trap: always check whether the dominant terms cancel first.",
             ),
         )
 
@@ -901,13 +901,13 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "conj_n",
-                    "أولاً: المرافق التكعيبي (u³ − v³) لأن الجذر من الرتبة 3.",
-                    "D'abord : expression conjuguée d'ordre 3 (u³ − v³).",
+                    "First: apply the order-3 conjugate (u³ − v³).",
+                    "First: apply the order-3 conjugate (u³ − v³).",
                 ),
                 _stage_item(
                     "dominant",
-                    "ثانياً: التعميل بـ x² في البسط والمقام والاختزال.",
-                    "Ensuite : factoriser numérateur et dénominateur par x².",
+                    "Next: factor numerator and denominator by x² and cancel.",
+                    "Next: factor numerator and denominator by x² and cancel.",
                 ),
             ],
             indeterminate_form=fi,
@@ -918,13 +918,13 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "root_powers",
-                    "أولاً: تحويل الجذور المتداخلة إلى قوى كسرية ᵖ√(xʳ ᵍ√xˢ) = x^((rq+s)/pq).",
-                    "D'abord : convertir les radicaux imbriqués en puissances rationnelles.",
+                    "First: convert nested radicals to fractional powers ᵖ√(xʳ ᵍ√xˢ) = x^((rq+s)/pq).",
+                    "First: convert nested radicals to fractional powers ᵖ√(xʳ ᵍ√xˢ) = x^((rq+s)/pq).",
                 ),
                 _stage_item(
                     "dominant",
-                    "ثانياً: التعميل بأكبر أس كسري والاختزال عند +∞.",
-                    "Ensuite : factoriser par la plus grande puissance et conclure en +∞.",
+                    "Next: factor out the highest rational exponent and evaluate at +∞.",
+                    "Next: factor out the highest rational exponent and evaluate at +∞.",
                 ),
             ],
             indeterminate_form=fi,
@@ -934,8 +934,8 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
     if sp_name.startswith("add_zero_inf_"):
         trap = (
             BilingualText(
-                ar="فخّ −∞: √(a²x²) = −ax بينما ∛(a³x³) = +ax — أضف واطرح ax بحذر!",
-                fr="Piège en −∞ : √(a²x²) = −ax tandis que ∛(a³x³) = +ax !",
+                ar="Trap at −∞: √(a²x²) = −ax while ∛(a³x³) = +ax — add and subtract ax carefully.",
+                fr="Trap at −∞: √(a²x²) = −ax while ∛(a³x³) = +ax — add and subtract ax carefully.",
             )
             if pt_kind == "-oo"
             else None
@@ -945,23 +945,23 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "add_zero",
-                    "أولاً: الجذران مختلفي الرتبة ⇒ أضف واطرح الحد المشترك ax لفصلهما.",
-                    "D'abord : radicaux d'ordres différents ⇒ ajouter et retrancher ax.",
+                    "First: radicals have different orders ⇒ add and subtract the common term ax to split them.",
+                    "First: radicals have different orders ⇒ add and subtract the common term ax to split them.",
                 ),
                 _stage_item(
                     "conj_2",
-                    "ثانياً: مرافق تربيعي على جزء الجذر المربع.",
-                    "Ensuite : conjugué quadratique sur le terme en √.",
+                    "Next: apply Conjugate² to the square-root part.",
+                    "Next: apply Conjugate² to the square-root part.",
                 ),
                 _stage_item(
                     "conj_n",
-                    "ومرافق نوني على جزء الجذر من الرتبة 3 أو 4.",
-                    "Et conjugué d'ordre n sur le second radical.",
+                    "And apply the n-th root conjugate to the order-3 or order-4 radical.",
+                    "And apply the n-th root conjugate to the order-3 or order-4 radical.",
                 ),
                 _stage_item(
                     "dominant",
-                    "ثالثاً: التعميل بالحد الأكبر درجة في كل جزء لحساب النهاية.",
-                    "Enfin : factoriser par le terme dominant dans chaque fraction.",
+                    "Finally: factor out the dominant term in each fraction to compute the limit.",
+                    "Finally: factor out the dominant term in each fraction to compute the limit.",
                 ),
             ],
             indeterminate_form=fi,
@@ -973,18 +973,18 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "add_zero",
-                    "أولاً: أضف واطرح العدد 1 داخل القوسين لفصل الجذرين.",
-                    "D'abord : ajouter et retrancher 1 dans la parenthèse pour séparer les radicaux.",
+                    "First: add and subtract 1 inside the parentheses to separate the two radicals.",
+                    "First: add and subtract 1 inside the parentheses to separate the two radicals.",
                 ),
                 _stage_item(
                     "conj_2",
-                    "ثانياً: المرافق التربيعي على الجذر المربع (لاختزال x).",
-                    "Ensuite : conjugué d'ordre 2 sur la racine carrée.",
+                    "Next: apply Conjugate² to the square root (to cancel x).",
+                    "Next: apply Conjugate² to the square root (to cancel x).",
                 ),
                 _stage_item(
                     "conj_n",
-                    "والمرافق التكعيبي على الجذر التكعيبي (لاختزال x).",
-                    "Et conjugué d'ordre 3 sur la racine cubique.",
+                    "And apply the order-3 conjugate to the cube root (to cancel x).",
+                    "And apply the order-3 conjugate to the cube root (to cancel x).",
                 ),
             ],
             indeterminate_form=fi,
@@ -997,8 +997,8 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "usual_lim",
-                    "نهاية مثلثية اعتيادية مباشرة عند 0 (sin/x أو tan/x أو (1−cos)/x²).",
-                    "Limite trigonométrique usuelle directe en 0.",
+                    "Direct standard trigonometric limit at 0 (sin/x, tan/x, or (1−cos)/x²).",
+                    "Direct standard trigonometric limit at 0 (sin/x, tan/x, or (1−cos)/x²).",
                 )
             ],
             indeterminate_form=fi,
@@ -1011,13 +1011,13 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
                 explanations=[
                     _stage_item(
                         "add_zero",
-                        "أولاً: إضافة وطرح 1: cos(ax)−cos(bx) = (1−cos bx)−(1−cos ax) (أو متطابقة مثلثية).",
-                        "D'abord : ajouter et retrancher 1 (ou identité trigonométrique cos p − cos q).",
+                        "First: add and subtract 1: cos(ax)−cos(bx) = (1−cos bx)−(1−cos ax), or use a trig identity.",
+                        "First: add and subtract 1: cos(ax)−cos(bx) = (1−cos bx)−(1−cos ax), or use a trig identity.",
                     ),
                     _stage_item(
                         "usual_lim",
-                        "ثانياً: القسمة على x² وتطبيق النهاية الاعتيادية (1−cos u)/u² → 1/2.",
-                        "Ensuite : diviser par x² et appliquer (1−cos u)/u² → 1/2.",
+                        "Next: divide by x² and apply (1−cos u)/u² → 1/2.",
+                        "Next: divide by x² and apply (1−cos u)/u² → 1/2.",
                     ),
                 ],
                 indeterminate_form=fi,
@@ -1027,8 +1027,8 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "usual_lim",
-                    "القسمة على x² لإظهار النهايات المثلثية من الرتبة 2.",
-                    "Diviser par x² pour faire apparaître les limites usuelles d'ordre 2.",
+                    "Divide by x² to expose order-2 standard trigonometric limits.",
+                    "Divide by x² to expose order-2 standard trigonometric limits.",
                 )
             ],
             indeterminate_form=fi,
@@ -1039,14 +1039,14 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "squeeze",
-                    "دالة sin أو cos محدودة بين −1 و 1: لا تبحث عن نهايتها بل استعمل مبرهنة التأطير!",
-                    "sin/cos est bornée entre −1 et 1 : appliquer le théorème des gendarmes !",
+                    "sin/cos is bounded between −1 and 1: apply the Squeeze Theorem.",
+                    "sin/cos is bounded between −1 and 1: apply the Squeeze Theorem.",
                 )
             ],
             indeterminate_form=fi,
             trap_note=BilingualText(
-                ar="فخّ: sin/cos عند ±∞ أو sin(a/x) عند 0 ليسا نهايتين اعتياديتين — بل تأطير!",
-                fr="Piège : pas de limite usuelle sin/x ici — encadrement obligatoire !",
+                ar="Trap: sin/cos at ±∞ or sin(a/x) at 0 is not a standard limit — use the Squeeze Theorem.",
+                fr="Trap: sin/cos at ±∞ or sin(a/x) at 0 is not a standard limit — use the Squeeze Theorem.",
             ),
         )
     if sp_name.startswith("trig_recip_inf_"):
@@ -1055,13 +1055,13 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "subst",
-                    "أولاً: تغيير المتغير t = 1/x → 0 لأن x يؤول إلى ±∞.",
-                    "D'abord : poser t = 1/x → 0 car x → ±∞.",
+                    "First: set t = 1/x → 0 since x → ±∞.",
+                    "First: set t = 1/x → 0 since x → ±∞.",
                 ),
                 _stage_item(
                     "usual_lim",
-                    "ثانياً: العودة مباشرة إلى النهاية المثلثية الاعتيادية عند t → 0.",
-                    "Ensuite : appliquer la limite trigonométrique usuelle en t → 0.",
+                    "Next: apply the standard trigonometric limit as t → 0.",
+                    "Next: apply the standard trigonometric limit as t → 0.",
                 ),
             ],
             indeterminate_form=fi,
@@ -1072,18 +1072,18 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "subst",
-                    "وضع t = x − x₀ → 0 واستغلال دورية sin/tan.",
-                    "Poser t = x − x₀ → 0 et utiliser la périodicité de sin/tan.",
+                    "Set t = x − x₀ → 0 and use periodicity of sin/tan.",
+                    "Set t = x − x₀ → 0 and use periodicity of sin/tan.",
                 ),
                 _stage_item(
                     "factor",
-                    "تعميل المقام بـ (x − x₀).",
-                    "Factoriser le dénominateur par (x − x₀).",
+                    "Factor the denominator by (x − x₀).",
+                    "Factor the denominator by (x − x₀).",
                 ),
                 _stage_item(
                     "usual_lim",
-                    "تطبيق النهاية المثلثية الاعتيادية عند t → 0.",
-                    "Appliquer la limite usuelle en t → 0.",
+                    "Apply the standard trigonometric limit as t → 0.",
+                    "Apply the standard trigonometric limit as t → 0.",
                 ),
             ],
             indeterminate_form=fi,
@@ -1094,13 +1094,13 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "subst",
-                    "أولاً: تغيير المتغير t = x − x₀ → 0 للعودة إلى الصفر.",
-                    "D'abord : changement de variable t = x − x₀ → 0.",
+                    "First: change variable t = x − x₀ → 0 to shift the limit to 0.",
+                    "First: change variable t = x − x₀ → 0 to shift the limit to 0.",
                 ),
                 _stage_item(
                     "usual_lim",
-                    "ثانياً: تطبيق النهاية المثلثية الاعتيادية عند t → 0.",
-                    "Ensuite : limite trigonométrique usuelle en t → 0.",
+                    "Next: apply the standard trigonometric limit as t → 0.",
+                    "Next: apply the standard trigonometric limit as t → 0.",
                 ),
             ],
             indeterminate_form=fi,
@@ -1112,13 +1112,13 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "factor",
-                    "أولاً: التعميل بـ tan(ax): tan u − sin u = tan u(1 − cos u) (من الرتبة 3!).",
-                    "D'abord : factoriser tan u − sin u = tan u(1 − cos u) (ordre 3 !).",
+                    "First: factor tan u − sin u = tan u(1 − cos u) (order 3).",
+                    "First: factor tan u − sin u = tan u(1 − cos u) (order 3).",
                 ),
                 _stage_item(
                     "usual_lim",
-                    "ثانياً: القسمة على x³ واستعمال (tan u/u) و ((1−cos u)/u²).",
-                    "Ensuite : diviser par x³ et appliquer les limites usuelles.",
+                    "Next: divide by x³ and apply tan u/u and (1−cos u)/u².",
+                    "Next: divide by x³ and apply tan u/u and (1−cos u)/u².",
                 ),
             ],
             indeterminate_form=fi,
@@ -1129,19 +1129,19 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "func_prop",
-                    "أولاً: المتطابقة 1 − cos(ax) = 2sin²(ax/2) لإخراج الجذر بالقيمة المطلقة |sin|!",
-                    "D'abord : identité 1 − cos(ax) = 2sin²(ax/2) puis √sin² = |sin| !",
+                    "First: apply 1 − cos(ax) = 2sin²(ax/2) so √(sin²) = |sin|.",
+                    "First: apply 1 − cos(ax) = 2sin²(ax/2) so √(sin²) = |sin|.",
                 ),
                 _stage_item(
                     "usual_lim",
-                    "ثانياً: القسمة على x وتطبيق sin(kx)/x → k.",
-                    "Ensuite : diviser par x et appliquer sin(kx)/x → k.",
+                    "Next: divide by x and apply sin(kx)/x → k.",
+                    "Next: divide by x and apply sin(kx)/x → k.",
                 ),
             ],
             indeterminate_form=fi,
             trap_note=BilingualText(
-                ar="فخّ القيمة المطلقة: √(sin² u) = |sin u|، لذا الإشارة تتوقف على x→0⁺ أو x→0⁻!",
-                fr="Piège valeur absolue : √(sin² u) = |sin u| selon le signe de x (0⁺ ou 0⁻) !",
+                ar="Absolute-value trap: √(sin² u) = |sin u|, so the sign depends on x → 0⁺ or x → 0⁻.",
+                fr="Absolute-value trap: √(sin² u) = |sin u|, so the sign depends on x → 0⁺ or x → 0⁻.",
             ),
         )
     if sp_name == "trig_challenge_of_sqrt":
@@ -1150,13 +1150,13 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "subst",
-                    "أولاً: تغيير المتغير t = √x → 0⁺ بحيث x = t².",
-                    "D'abord : poser t = √x → 0⁺ donc x = t².",
+                    "First: set t = √x → 0⁺ so x = t².",
+                    "First: set t = √x → 0⁺ so x = t².",
                 ),
                 _stage_item(
                     "usual_lim",
-                    "ثانياً: تطبيق النهاية المثلثية (1−cos(at))/t² → a²/2.",
-                    "Ensuite : appliquer (1−cos(at))/t² → a²/2.",
+                    "Next: apply (1−cos(at))/t² → a²/2.",
+                    "Next: apply (1−cos(at))/t² → a²/2.",
                 ),
             ],
             indeterminate_form=fi,
@@ -1167,13 +1167,13 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "conj_2",
-                    "أولاً: الضرب في المرافق التربيعي لإظهار العامل x في المقام.",
-                    "D'abord : conjugué quadratique pour faire apparaître x au dénominateur.",
+                    "First: multiply by Conjugate² to expose x in the denominator.",
+                    "First: multiply by Conjugate² to expose x in the denominator.",
                 ),
                 _stage_item(
                     "usual_lim",
-                    "ثانياً: استعمال النهاية المثلثية الاعتيادية sin(ax)/x أو tan(ax)/x.",
-                    "Ensuite : appliquer sin(ax)/x ou tan(ax)/x.",
+                    "Next: apply the standard limit sin(ax)/x or tan(ax)/x.",
+                    "Next: apply the standard limit sin(ax)/x or tan(ax)/x.",
                 ),
             ],
             indeterminate_form=fi,
@@ -1185,8 +1185,8 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "func_prop",
-                    "كتابة tan x − 1 = (sin x − cos x)/cos x ثم الاختزال مباشرة!",
-                    "Écrire tan x − 1 = (sin x − cos x)/cos x puis simplifier directement !",
+                    "Rewrite tan x − 1 = (sin x − cos x)/cos x and cancel directly.",
+                    "Rewrite tan x − 1 = (sin x − cos x)/cos x and cancel directly.",
                 )
             ],
             indeterminate_form=fi,
@@ -1198,13 +1198,13 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "subst",
-                    "أولاً: تغيير المتغير t = x − زاوية خاصة → 0.",
-                    "D'abord : poser t = x − angle usuel → 0.",
+                    "First: set t = x − special angle → 0.",
+                    "First: set t = x − special angle → 0.",
                 ),
                 _stage_item(
                     "usual_lim",
-                    "ثانياً: تبسيط بصيغ الجمع ثم النهايات الاعتيادية sin t/t و (cos t−1)/t.",
-                    "Ensuite : formules d'addition puis limites usuelles en t → 0.",
+                    "Next: simplify with angle-addition formulas, then apply sin t/t and (cos t−1)/t.",
+                    "Next: simplify with angle-addition formulas, then apply sin t/t and (cos t−1)/t.",
                 ),
             ],
             indeterminate_form=fi,
@@ -1218,8 +1218,8 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "usual_lim",
-                    "استعمال النهاية اللوغاريتمية الأساسية للمقارنة (ln x/xⁿ→0 أو xⁿ ln x→0).",
-                    "Limite usuelle de croissance comparée logarithmique.",
+                    "Apply standard logarithmic growth limits (ln x/xⁿ → 0 or xⁿ ln x → 0).",
+                    "Apply standard logarithmic growth limits (ln x/xⁿ → 0 or xⁿ ln x → 0).",
                 )
             ],
             indeterminate_form=fi,
@@ -1230,13 +1230,13 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "dominant",
-                    "أولاً: التعميل بأكبر قوة لـ x.",
-                    "D'abord : factoriser par la plus grande puissance de x.",
+                    "First: factor out the highest power of x.",
+                    "First: factor out the highest power of x.",
                 ),
                 _stage_item(
                     "usual_lim",
-                    "ثانياً: تطبيق النهاية الأساسية ln(ax+b)/xᵖ → 0.",
-                    "Ensuite : utiliser ln(ax+b)/xᵖ → 0.",
+                    "Next: apply the standard limit ln(ax+b)/xᵖ → 0.",
+                    "Next: apply the standard limit ln(ax+b)/xᵖ → 0.",
                 ),
             ],
             indeterminate_form=fi,
@@ -1247,13 +1247,13 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "dominant",
-                    "أولاً: التعميل بأكبر قوة لـ x داخل كل لوغاريتم ln.",
-                    "D'abord : factoriser par le terme dominant dans chaque ln.",
+                    "First: factor out the highest power of x inside each ln.",
+                    "First: factor out the highest power of x inside each ln.",
                 ),
                 _stage_item(
                     "func_prop",
-                    "ثانياً: خاصية ln(A·B) = ln A + ln B ثم الاختزال بـ ln x.",
-                    "Ensuite : ln(A·B) = ln A + ln B puis simplification par ln x.",
+                    "Next: use ln(A·B) = ln A + ln B and simplify by ln x.",
+                    "Next: use ln(A·B) = ln A + ln B and simplify by ln x.",
                 ),
             ],
             indeterminate_form=fi,
@@ -1264,13 +1264,13 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "func_prop",
-                    "أولاً: خاصية ln A − ln B = ln(A/B) لإظهار الشكل ln(1 + u).",
-                    "D'abord : propriété ln A − ln B = ln(A/B) pour faire apparaître ln(1 + u).",
+                    "First: use ln A − ln B = ln(A/B) to expose ln(1 + u).",
+                    "First: use ln A − ln B = ln(A/B) to expose ln(1 + u).",
                 ),
                 _stage_item(
                     "usual_lim",
-                    "ثانياً: تطبيق النهاية الاعتيادية ln(1+u)/u → 1 عند u → 0.",
-                    "Ensuite : appliquer ln(1+u)/u → 1 lorsque u → 0.",
+                    "Next: apply the standard limit ln(1+u)/u → 1 as u → 0.",
+                    "Next: apply the standard limit ln(1+u)/u → 1 as u → 0.",
                 ),
             ],
             indeterminate_form=fi,
@@ -1283,8 +1283,8 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "usual_lim",
-                    "تطبيق النهاية الأساسية للدالة الأسية (eˣ/xⁿ→+∞ أو xⁿeˣ→0).",
-                    "Croissance comparée exponentielle usuelle.",
+                    "Apply standard exponential growth limits (eˣ/xⁿ → +∞ or xⁿeˣ → 0).",
+                    "Apply standard exponential growth limits (eˣ/xⁿ → +∞ or xⁿeˣ → 0).",
                 )
             ],
             indeterminate_form=fi,
@@ -1295,8 +1295,8 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "dominant",
-                    "عند +∞: تعميل البسط والمقام بأكبر حد أسي e²ˣ (لأن e⁻ˣ → 0).",
-                    "En +∞ : factoriser par le terme dominant e²ˣ (car e⁻ˣ → 0).",
+                    "At +∞: factor numerator and denominator by the dominant term e²ˣ (since e⁻ˣ → 0).",
+                    "At +∞: factor numerator and denominator by the dominant term e²ˣ (since e⁻ˣ → 0).",
                 )
             ],
             indeterminate_form=fi,
@@ -1307,14 +1307,14 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "direct",
-                    "فخّ −∞: تعويض مباشر لأن lim eˣ = 0 عند −∞ (ليس شكلاً غير محدد!).",
-                    "Piège en −∞ : substitution directe car eˣ → 0 (pas de FI !).",
+                    "Trap at −∞: direct substitution since lim eˣ = 0 (not an indeterminate form).",
+                    "Trap at −∞: direct substitution since lim eˣ = 0 (not an indeterminate form).",
                 )
             ],
             indeterminate_form=fi,
             trap_note=BilingualText(
-                ar="فخّ −∞: لا تعمّل بـ e²ˣ عند −∞! تذكّر أن eˣ → 0 مباشرة!",
-                fr="Piège en −∞ : inutile de factoriser par e²ˣ ! On a directement eˣ → 0.",
+                ar="Trap at −∞: do not factor by e²ˣ at −∞ — eˣ → 0 directly.",
+                fr="Trap at −∞: do not factor by e²ˣ at −∞ — eˣ → 0 directly.",
             ),
         )
     if sp_name == "exp_inf_minus_poly":
@@ -1323,13 +1323,13 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "dominant",
-                    "أولاً: التعميل بالحد الأسي المهيمن eᵏˣ لإزالة ∞ − ∞.",
-                    "D'abord : factoriser par le terme dominant eᵏˣ.",
+                    "First: factor out the dominant exponential term eᵏˣ to resolve ∞ − ∞.",
+                    "First: factor out the dominant exponential term eᵏˣ to resolve ∞ − ∞.",
                 ),
                 _stage_item(
                     "usual_lim",
-                    "ثانياً: استعمال النهاية الأساسية xᵖ/eᵏˣ → 0 عند +∞.",
-                    "Ensuite : appliquer xᵖ/eᵏˣ → 0 en +∞.",
+                    "Next: apply the standard limit xᵖ/eᵏˣ → 0 as x → +∞.",
+                    "Next: apply the standard limit xᵖ/eᵏˣ → 0 as x → +∞.",
                 ),
             ],
             indeterminate_form=fi,
@@ -1340,13 +1340,13 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "dominant",
-                    "أولاً: التعميل بـ eᵏˣ داخل اللوغاريتم ln.",
-                    "D'abord : factoriser par eᵏˣ à l'intérieur du logarithme.",
+                    "First: factor out eᵏˣ inside the logarithm ln.",
+                    "First: factor out eᵏˣ inside the logarithm ln.",
                 ),
                 _stage_item(
                     "func_prop",
-                    "ثانياً: خاصية ln(eᵏˣ·U) = kx + ln(U) لاختزال kx مع −kx.",
-                    "Ensuite : propriété ln(eᵏˣ·U) = kx + ln(U) pour simplifier kx.",
+                    "Next: apply ln(eᵏˣ·U) = kx + ln(U) to cancel kx with −kx.",
+                    "Next: apply ln(eᵏˣ·U) = kx + ln(U) to cancel kx with −kx.",
                 ),
             ],
             indeterminate_form=fi,
@@ -1357,13 +1357,13 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "subst",
-                    "أولاً: تغيير المتغير t = 1/x → 0⁺ عند x → +∞.",
-                    "D'abord : poser t = 1/x → 0⁺ lorsque x → +∞.",
+                    "First: set t = 1/x → 0⁺ as x → +∞.",
+                    "First: set t = 1/x → 0⁺ as x → +∞.",
                 ),
                 _stage_item(
                     "usual_lim",
-                    "ثانياً: استعمال النهاية الاعتيادية (eᵃᵗ − 1)/t → a.",
-                    "Ensuite : appliquer (eᵃᵗ − 1)/t → a.",
+                    "Next: apply the standard limit (eᵃᵗ − 1)/t → a.",
+                    "Next: apply the standard limit (eᵃᵗ − 1)/t → a.",
                 ),
             ],
             indeterminate_form=fi,
@@ -1376,8 +1376,8 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "dominant_n",
-                    "نسبة حدوديتين في n عند +∞: خذ خارج الحدين الأكبر درجة.",
-                    "Fraction rationnelle en n : quotient des termes dominants.",
+                    "Rational expression in n at +∞: take the ratio of dominant terms.",
+                    "Rational expression in n at +∞: take the ratio of dominant terms.",
                 )
             ],
             indeterminate_form=fi,
@@ -1388,8 +1388,8 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "geo_rule",
-                    "مقارنة الأساس q بـ 1: إذا |q|<1 فإن qⁿ→0، وإذا q>1 فإن qⁿ→+∞.",
-                    "Comparer la raison q à 1 (|q|<1 ⇒ 0, q>1 ⇒ +∞).",
+                    "Compare the ratio q to 1: |q|<1 ⇒ qⁿ → 0, and q>1 ⇒ qⁿ → +∞.",
+                    "Compare the ratio q to 1: |q|<1 ⇒ qⁿ → 0, and q>1 ⇒ qⁿ → +∞.",
                 )
             ],
             indeterminate_form=fi,
@@ -1400,19 +1400,19 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "power_rewrite",
-                    "أولاً: كشف الفخّ بتوحيد الأساس (مثل 2²ⁿ = 4ⁿ وتفكيك pⁿ⁺ᵏ).",
-                    "D'abord : déjouer le piège en réécrivant 2²ⁿ = 4ⁿ et pⁿ⁺ᵏ.",
+                    "First: reveal the hidden base by rewriting 2²ⁿ = 4ⁿ and splitting pⁿ⁺ᵏ.",
+                    "First: reveal the hidden base by rewriting 2²ⁿ = 4ⁿ and splitting pⁿ⁺ᵏ.",
                 ),
                 _stage_item(
                     "dominant_n",
-                    "ثانياً: التعميل بالأساس الأكبر pⁿ عند +∞.",
-                    "Ensuite : factoriser par la base dominante pⁿ.",
+                    "Next: factor out the dominant base pⁿ as n → +∞.",
+                    "Next: factor out the dominant base pⁿ as n → +∞.",
                 ),
             ],
             indeterminate_form=fi,
             trap_note=BilingualText(
-                ar="فخّ الأساس المخفي: قارن 2²ⁿ بـ 4ⁿ قبل أن تحكم على الأساس الأكبر!",
-                fr="Piège de base cachée : écrivez 2²ⁿ = 4ⁿ avant de factoriser !",
+                ar="Hidden-base trap: rewrite 2²ⁿ = 4ⁿ before choosing the dominant base.",
+                fr="Hidden-base trap: rewrite 2²ⁿ = 4ⁿ before choosing the dominant base.",
             ),
         )
     if sp_name == "seq_lim_dominant_exp":
@@ -1423,13 +1423,13 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
                 explanations=[
                     _stage_item(
                         "power_rewrite",
-                        "أولاً: تفكيك القوى المزاحة pⁿ⁺ᵏ = pᵏ·pⁿ.",
-                        "D'abord : décomposer les puissances pⁿ⁺ᵏ = pᵏ·pⁿ.",
+                        "First: split shifted powers pⁿ⁺ᵏ = pᵏ·pⁿ.",
+                        "First: split shifted powers pⁿ⁺ᵏ = pᵏ·pⁿ.",
                     ),
                     _stage_item(
                         "dominant_n",
-                        "ثانياً: التعميل بأكبر أساس أسي pⁿ.",
-                        "Ensuite : factoriser par la plus grande base pⁿ.",
+                        "Next: factor out the dominant exponential base pⁿ.",
+                        "Next: factor out the dominant exponential base pⁿ.",
                     ),
                 ],
                 indeterminate_form=fi,
@@ -1439,8 +1439,8 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "dominant_n",
-                    "التعميل بأكبر أساس أسي pⁿ في البسط والمقام.",
-                    "Factoriser par la base dominante pⁿ.",
+                    "Factor out the dominant exponential base pⁿ in numerator and denominator.",
+                    "Factor out the dominant exponential base pⁿ in numerator and denominator.",
                 )
             ],
             indeterminate_form=fi,
@@ -1451,8 +1451,8 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "squeeze_n",
-                    "حصر الحد المتذبذب بين −1 و 1 وتطبيق مبرهنة الحصر.",
-                    "Encadrer le terme oscillant entre −1 et 1 (gendarmes).",
+                    "Bound the oscillating term between −1 and 1 and apply the Squeeze Theorem.",
+                    "Bound the oscillating term between −1 and 1 and apply the Squeeze Theorem.",
                 )
             ],
             indeterminate_form=fi,
@@ -1463,13 +1463,13 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "dominant_n",
-                    "أولاً: التعميل بـ pⁿ لحساب نهاية المتتالية الداخلية.",
-                    "D'abord : factoriser par pⁿ pour trouver la limite intérieure.",
+                    "First: factor out pⁿ to find the limit of the inner sequence.",
+                    "First: factor out pⁿ to find the limit of the inner sequence.",
                 ),
                 _stage_item(
                     "continuity_comp",
-                    "ثانياً: تمرير النهاية عبر اتصال الدالة الخارجية.",
-                    "Ensuite : conclure par continuité de la fonction extérieure.",
+                    "Next: pass the limit through continuity of the outer function.",
+                    "Next: pass the limit through continuity of the outer function.",
                 ),
             ],
             indeterminate_form=fi,
@@ -1480,8 +1480,8 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "aux_seq",
-                    "العمل على المتتالية المساعدة (vₙ) لتحديد أساسها أو حدها الأول v₀.",
-                    "Étudier la suite auxiliaire (vₙ) pour trouver sa raison ou v₀.",
+                    "Study the auxiliary sequence (vₙ) to determine its ratio/difference or v₀.",
+                    "Study the auxiliary sequence (vₙ) to determine its ratio/difference or v₀.",
                 )
             ],
             indeterminate_form=fi,
@@ -1492,13 +1492,13 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "aux_seq",
-                    "أولاً: تحديد عناصر (vₙ) الهندسية أو الحسابية وكتابتها بدلالة n.",
-                    "D'abord : exprimer la suite auxiliaire (vₙ) en fonction de n.",
+                    "First: determine the geometric/arithmetic parameters of (vₙ) in terms of n.",
+                    "First: determine the geometric/arithmetic parameters of (vₙ) in terms of n.",
                 ),
                 _stage_item(
                     "isolate_un",
-                    "ثانياً: عزل uₙ بدلالة vₙ (أو تطبيق صيغة المجموع Sₙ).",
-                    "Ensuite : isoler uₙ en fonction de n (ou calculer la somme Sₙ).",
+                    "Next: isolate uₙ in terms of vₙ (or apply the sum formula Sₙ).",
+                    "Next: isolate uₙ in terms of vₙ (or apply the sum formula Sₙ).",
                 ),
             ],
             indeterminate_form=fi,
@@ -1509,18 +1509,18 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "aux_seq",
-                    "أولاً: إيجاد أساس وحدّ أول (vₙ) الهندسية.",
-                    "D'abord : trouver la raison et le premier terme de (vₙ).",
+                    "First: find the ratio and first term of the geometric sequence (vₙ).",
+                    "First: find the ratio and first term of the geometric sequence (vₙ).",
                 ),
                 _stage_item(
                     "isolate_un",
-                    "ثانياً: كتابة uₙ بدلالة vₙ.",
-                    "Ensuite : exprimer uₙ en fonction de vₙ.",
+                    "Next: express uₙ in terms of vₙ.",
+                    "Next: express uₙ in terms of vₙ.",
                 ),
                 _stage_item(
                     "geo_rule",
-                    "ثالثاً: مقارنة الأساس q بـ 1 لاستنتاج نهاية qⁿ ثم نهاية uₙ.",
-                    "Enfin : utiliser la règle sur qⁿ pour déduire la limite de uₙ.",
+                    "Finally: compare q to 1 to find lim qⁿ and deduce lim uₙ.",
+                    "Finally: compare q to 1 to find lim qⁿ and deduce lim uₙ.",
                 ),
             ],
             indeterminate_form=fi,
@@ -1528,8 +1528,8 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
     if sp_name in ("seq_fp_sqrt", "seq_fp_interval_trap", "seq_fp_threshold_rank"):
         trap = (
             BilingualText(
-                ar="فخّ المجال: للمعادلة f(l)=l جذران — احتفظ بالحل المنتمي للمجال فقط!",
-                fr="Piège d'intervalle : f(l)=l a deux racines — gardez celle dans I !",
+                ar="Interval trap: f(l)=l has two roots — keep only the root inside the interval I.",
+                fr="Interval trap: f(l)=l has two roots — keep only the root inside the interval I.",
             )
             if sp_name == "seq_fp_interval_trap"
             else None
@@ -1539,8 +1539,8 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             explanations=[
                 _stage_item(
                     "fixed_point",
-                    "حل المعادلة f(l)=l في المجال I (أو حل المتراجحة لإيجاد الرتبة n₀).",
-                    "Résoudre f(l)=l dans I (ou résoudre l'inéquation pour trouver n₀).",
+                    "Solve f(l)=l in the interval I (or solve the inequality for the threshold rank n₀).",
+                    "Solve f(l)=l in the interval I (or solve the inequality for the threshold rank n₀).",
                 )
             ],
             indeterminate_form=fi,
@@ -1593,8 +1593,8 @@ def grade_strategy_answer(
             "submitted": [],
             "canonical_order": strategy["canonical_order"],
             "message": {
-                "ar": "اختر أداة واحدة على الأقل قبل التحقق.",
-                "fr": "Sélectionnez au moins un outil avant de vérifier.",
+                "ar": "Select at least one tool before checking.",
+                "fr": "Select at least one tool before checking.",
             },
         }
 
@@ -1612,15 +1612,15 @@ def grade_strategy_answer(
             "submitted": clean,
             "canonical_order": canonical,
             "message": {
-                "ar": "ممتاز! الخطة والترتيب صحيحان 100%.",
-                "fr": "Excellent ! Stratégie et ordre parfaits à 100%.",
+                "ar": "Correct. Strategy and order match 100%.",
+                "fr": "Correct. Strategy and order match 100%.",
             },
         }
 
     # Valid alternative topological order of primary DAG?
     matches_set, matches_order, violated = _check_against_dag(clean, primary_stages)
     if matches_set and matches_order:
-        canon_ar = " ← ".join(ALL_TOOLS_BY_ID[t].short_ar for t in canonical)
+        canon_ar = " → ".join(ALL_TOOLS_BY_ID[t].short_ar for t in canonical)
         canon_fr = " → ".join(ALL_TOOLS_BY_ID[t].short_fr for t in canonical)
         return {
             "valid_syntax": True,
@@ -1629,8 +1629,8 @@ def grade_strategy_answer(
             "submitted": clean,
             "canonical_order": canonical,
             "message": {
-                "ar": f"صحيح تماماً! كلا الترتيبين سليم رياضياً (الأشيع: {canon_ar}).",
-                "fr": f"Exact ! Les deux ordres sont valides (usuel : {canon_fr}).",
+                "ar": f"Exact. Both orders are mathematically valid (usual: {canon_ar}).",
+                "fr": f"Exact. Both orders are mathematically valid (usual: {canon_fr}).",
             },
         }
 
@@ -1645,8 +1645,8 @@ def grade_strategy_answer(
                 "submitted": clean,
                 "canonical_order": canonical,
                 "message": {
-                    "ar": "صحيح! هذه طريقة بديلة سليمة رياضياً.",
-                    "fr": "Exact ! Cette méthode alternative est tout à fait valide.",
+                    "ar": "Correct. This alternative method is mathematically valid.",
+                    "fr": "Correct. This alternative method is mathematically valid.",
                 },
             }
 
@@ -1664,8 +1664,8 @@ def grade_strategy_answer(
             "order_violation": [first_id, second_id],
             "confusion_pairs": [],
             "message": {
-                "ar": f"الأدوات صحيحة! لكن الترتيب خاطئ: يجب تطبيق «{f_tool.short_ar}» قبل «{s_tool.short_ar}».",
-                "fr": f"Bons outils ! Mais l'ordre est incorrect : appliquez « {f_tool.short_fr} » avant « {s_tool.short_fr} ».",
+                "ar": f"Right tools, wrong order: apply '{f_tool.short_ar}' before '{s_tool.short_ar}'.",
+                "fr": f"Right tools, wrong order: apply '{f_tool.short_fr}' before '{s_tool.short_fr}'.",
             },
         }
 
@@ -1684,8 +1684,8 @@ def grade_strategy_answer(
                 "order_violation": [a_viol[0], a_viol[1]],
                 "confusion_pairs": [],
                 "message": {
-                    "ar": f"الأدوات صحيحة! لكن الترتيب خاطئ: يجب تطبيق «{f_tool.short_ar}» قبل «{s_tool.short_ar}».",
-                    "fr": f"Bons outils ! Mais l'ordre est incorrect : appliquez « {f_tool.short_fr} » avant « {s_tool.short_fr} ».",
+                    "ar": f"Right tools, wrong order: apply '{f_tool.short_ar}' before '{s_tool.short_ar}'.",
+                    "fr": f"Right tools, wrong order: apply '{f_tool.short_fr}' before '{s_tool.short_fr}'.",
                 },
             }
 
@@ -1708,20 +1708,20 @@ def grade_strategy_answer(
             confusion_pairs.append(["__none__", c_t])
 
     if missing and not extra:
-        msg_ar = f"اختيار جيد كالبداية، لكن ينقصك {len(missing)} {'أداة' if len(missing) == 1 else 'أدوات'} لإكمال الخطة."
-        msg_fr = f"Bon début, mais il manque {len(missing)} outil{'s' if len(missing) > 1 else ''} pour compléter le plan."
+        msg_ar = f"Good start, but {len(missing)} tool{'s are' if len(missing) > 1 else ' is'} still missing from the plan."
+        msg_fr = f"Good start, but {len(missing)} tool{'s are' if len(missing) > 1 else ' is'} still missing from the plan."
         status = "missing"
     elif extra and not missing:
-        trap_ar = " (تحقق: قد يكون هذا فخّاً!)" if has_trap else ""
-        trap_fr = " (Vérifiez : piège possible !)" if has_trap else ""
-        msg_ar = f"أضفت {len(extra)} {'أداة' if len(extra) == 1 else 'أدوات'} غير لازمة هنا{trap_ar}."
-        msg_fr = f"Vous avez ajouté {len(extra)} outil{'s' if len(extra) > 1 else ''} inutile{'s' if len(extra) > 1 else ''}{trap_fr}."
+        trap_ar = " (check: possible trap)" if has_trap else ""
+        trap_fr = " (check: possible trap)" if has_trap else ""
+        msg_ar = f"You added {len(extra)} unnecessary tool{'s' if len(extra) > 1 else ''}{trap_ar}."
+        msg_fr = f"You added {len(extra)} unnecessary tool{'s' if len(extra) > 1 else ''}{trap_fr}."
         status = "extra"
     else:
-        trap_ar = " انتبه جيداً للشكل غير المحدد والفخاخ!" if has_trap else ""
-        trap_fr = " Vérifiez bien la forme indéterminée et les pièges !" if has_trap else ""
-        msg_ar = f"الخطة غير مطابقة (أداة غير مناسبة وأداة ناقصة).{trap_ar}"
-        msg_fr = f"Plan incorrect (outil inadapté et outil manquant).{trap_fr}"
+        trap_ar = " Check the indeterminate form and traps closely." if has_trap else ""
+        trap_fr = " Check the indeterminate form and traps closely." if has_trap else ""
+        msg_ar = f"Plan mismatch (wrong tool selected and a needed tool is missing).{trap_ar}"
+        msg_fr = f"Plan mismatch (wrong tool selected and a needed tool is missing).{trap_fr}"
         status = "wrong_tools"
 
     return {

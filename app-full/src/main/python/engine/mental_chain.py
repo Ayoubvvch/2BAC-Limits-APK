@@ -15,8 +15,8 @@ FINAL_BUCKETS: tuple[dict[str, str], ...] = (
     {"id": "pos_inf", "label_ar": "+∞", "label_fr": "+∞", "color_hex": "#38BDF8"},
     {"id": "neg_inf", "label_ar": "−∞", "label_fr": "−∞", "color_hex": "#F87171"},
     {"id": "zero", "label_ar": "0", "label_fr": "0", "color_hex": "#A78BFA"},
-    {"id": "pos_finite", "label_ar": "عدد > 0", "label_fr": "Réel > 0", "color_hex": "#4ADE80"},
-    {"id": "neg_finite", "label_ar": "عدد < 0", "label_fr": "Réel < 0", "color_hex": "#FBBF24"},
+    {"id": "pos_finite", "label_ar": "Real > 0", "label_fr": "Real > 0", "color_hex": "#4ADE80"},
+    {"id": "neg_finite", "label_ar": "Real < 0", "label_fr": "Real < 0", "color_hex": "#FBBF24"},
 )
 
 
@@ -52,8 +52,8 @@ def compute_final_bucket(ex: GeneratedExercise) -> dict[str, Any] | None:
             return None
 
     return {
-        "question_ar": "فحص سريع بدون حساب دقيق: إلى أي صنف تؤول النهاية؟",
-        "question_fr": "Contrôle rapide sans calcul : quelle est la nature du résultat ?",
+        "question_ar": "Quick check without exact calculation: what is the nature of the limit?",
+        "question_fr": "Quick check without exact calculation: what is the nature of the limit?",
         "correct_bucket": correct,
         "options": list(FINAL_BUCKETS),
     }
@@ -136,18 +136,18 @@ def build_mental_chain(ex: GeneratedExercise, strategy: dict[str, Any]) -> dict[
                 current_latex = next_tex
 
         if stage_idx == 0:
-            prompt_ar = "الخطوة 1: ما الأداة الأولى التي تطبقها؟"
-            prompt_fr = "Étape 1 : quel est le premier outil à appliquer ?"
+            prompt_ar = "Step 1: which tool do you apply first?"
+            prompt_fr = "Step 1: which tool do you apply first?"
         elif stage_idx == len(stages) - 1:
-            prompt_ar = f"الخطوة {stage_idx + 1} (الأخيرة): ما الأداة التي تحسم النهاية؟"
-            prompt_fr = f"Étape {stage_idx + 1} (finale) : quel outil conclut ?"
+            prompt_ar = f"Step {stage_idx + 1} (final): which tool concludes the limit?"
+            prompt_fr = f"Step {stage_idx + 1} (final): which tool concludes the limit?"
         else:
-            prompt_ar = f"الخطوة {stage_idx + 1}: والآن بعد التحويل، ما الخطوة التالية؟"
-            prompt_fr = f"Étape {stage_idx + 1} : après transformation, quelle est la suite ?"
+            prompt_ar = f"Step {stage_idx + 1}: after this transformation, what comes next?"
+            prompt_fr = f"Step {stage_idx + 1}: after this transformation, what comes next?"
 
         if len(layer) > 1:
-            prompt_ar += f" ({len(layer)} أدوات متوازية — اختر أي واحدة لم تبدأ بها)"
-            prompt_fr += f" ({len(layer)} outils indépendants)"
+            prompt_ar += f" ({len(layer)} independent tools — pick any one not yet used)"
+            prompt_fr += f" ({len(layer)} independent tools — pick any one not yet used)"
 
         # Build concise transition text without spoiling subsequent steps
         after_ar = card.get("reason_ar") or primary_tool.desc_ar
@@ -186,11 +186,11 @@ def build_highlighted_latex(ex: GeneratedExercise, strategy: dict[str, Any]) -> 
     if ex.chapter == Chapter.SEQUENCES:
         if sp_name == "seq_lim_hidden_base_trap":
             hl = re.sub(r"(\d+\^\{2n\})", r"\\textcolor{#FB923C}{\1}", expr)
-            legend.append({"color_hex": "#FB923C", "ar": "أساس مخفي (2²ⁿ=4ⁿ)", "fr": "Base cachée (2²ⁿ=4ⁿ)"})
+            legend.append({"color_hex": "#FB923C", "ar": "Hidden base (2²ⁿ = 4ⁿ)", "fr": "Hidden base (2²ⁿ = 4ⁿ)"})
             return {"latex": rf"\lim_{{n \to +\infty}} {hl}", "legend": legend}
         if sp_name == "seq_lim_squeeze":
             hl = re.sub(r"(\(-1\)\^n|\\cos\(n\)|\\sin\(n\))", r"\\textcolor{#F87171}{\1}", expr)
-            legend.append({"color_hex": "#F87171", "ar": "حد متذبذب محدود في [−1,1]", "fr": "Terme borné dans [−1,1]"})
+            legend.append({"color_hex": "#F87171", "ar": "Bounded oscillating term in [−1, 1]", "fr": "Bounded oscillating term in [−1, 1]"})
             return {"latex": rf"\lim_{{n \to +\infty}} {hl}", "legend": legend}
         return None
 
@@ -200,8 +200,8 @@ def build_highlighted_latex(ex: GeneratedExercise, strategy: dict[str, Any]) -> 
         pt_colored = r"\textcolor{#F87171}{-\infty}" if sp_name != "exp_rational_-oo" else r"\textcolor{#4ADE80}{-\infty}"
         legend.append({
             "color_hex": "#4ADE80" if sp_name == "exp_rational_-oo" else "#F87171",
-            "ar": "eˣ→0 مباشرة عند −∞" if sp_name == "exp_rational_-oo" else "فخ الإشارة عند −∞ (|x|=−x)",
-            "fr": "eˣ→0 directement en −∞" if sp_name == "exp_rational_-oo" else "Piège de signe en −∞ (|x|=−x)",
+            "ar": "eˣ → 0 directly at −∞" if sp_name == "exp_rational_-oo" else "Sign trap at −∞ (|x| = −x)",
+            "fr": "eˣ → 0 directly at −∞" if sp_name == "exp_rational_-oo" else "Sign trap at −∞ (|x| = −x)",
         })
 
     # Specific trigger highlights (always brace-balanced for nested ^{2}!)
@@ -209,30 +209,30 @@ def build_highlighted_latex(ex: GeneratedExercise, strategy: dict[str, Any]) -> 
     if sp_name == "sqrt_no_conj_trap":
         hl_expr, changed = _colorize_macro(hl_expr, r"\sqrt", "#FBBF24", max_count=1)
         if changed:
-            legend.append({"color_hex": "#FBBF24", "ar": "معاملان غير متساويين (لا مرافق!)", "fr": "Coefficients inégaux (sans conjugué !)"})
+            legend.append({"color_hex": "#FBBF24", "ar": "Unequal coefficients (no conjugate)", "fr": "Unequal coefficients (no conjugate)"})
     elif sp_name == "poly_one_sided_inf":
         np_p, dp_p = _extract_frac_pair(expr)
         if np_p and dp_p:
             hl_expr = rf"\frac{{\textcolor{{#4ADE80}}{{{np_p}}}}}{{\textcolor{{#F87171}}{{{dp_p}}}}}"
-            legend.append({"color_hex": "#4ADE80", "ar": "بسط غير منعدم (k)", "fr": "Numérateur ≠ 0"})
-            legend.append({"color_hex": "#F87171", "ar": "مقام ينعدم — ادرس إشارة 0±", "fr": "Dénominateur → 0±"})
+            legend.append({"color_hex": "#4ADE80", "ar": "Nonzero numerator (k)", "fr": "Nonzero numerator (k)"})
+            legend.append({"color_hex": "#F87171", "ar": "Vanishing denominator — check 0± sign", "fr": "Vanishing denominator — check 0± sign"})
     elif sp_name.startswith("reciprocal_order"):
         num_p, den_p = _extract_frac_pair(expr)
         if num_p and den_p:
             hl_expr = rf"\frac{{\textcolor{{#F472B6}}{{{num_p}}}}}{{\textcolor{{#3B82F6}}{{{den_p}}}}}"
-            legend.append({"color_hex": "#F472B6", "ar": "وحّد المقامات أولاً هنا", "fr": "Même dénominateur d'abord"})
-            legend.append({"color_hex": "#3B82F6", "ar": "المقام (الخطوة الثانية)", "fr": "Dénominateur ensuite"})
+            legend.append({"color_hex": "#F472B6", "ar": "Common denominator first", "fr": "Common denominator first"})
+            legend.append({"color_hex": "#3B82F6", "ar": "Denominator (step 2)", "fr": "Denominator (step 2)"})
     elif sp_name.startswith("trig_squeeze_"):
         hl_expr, changed = _colorize_func(hl_expr, ("sin", "cos"), "#F87171")
         if changed:
-            legend.append({"color_hex": "#F87171", "ar": "دالة محدودة بين −1 و 1 (تأطير)", "fr": "Fonction bornée (gendarmes)"})
+            legend.append({"color_hex": "#F87171", "ar": "Bounded function in [−1, 1] (Squeeze Theorem)", "fr": "Bounded function in [−1, 1] (Squeeze Theorem)"})
     elif sp_name.startswith("add_zero_"):
         hl_expr, c_n = _colorize_macro_opt(hl_expr, r"\sqrt", "#A78BFA")
         hl_expr, c_2 = _colorize_macro(hl_expr, r"\sqrt", "#2DD4BF")
         if c_2:
-            legend.append({"color_hex": "#2DD4BF", "ar": "جذر تربيعي (مرافق²)", "fr": "Racine carrée"})
+            legend.append({"color_hex": "#2DD4BF", "ar": "Square root (Conjugate²)", "fr": "Square root (Conjugate²)"})
         if c_n:
-            legend.append({"color_hex": "#A78BFA", "ar": "جذر من رتبة ≥3 (افصل ±L)", "fr": "Ordre ≥3 (pivot ±L)"})
+            legend.append({"color_hex": "#A78BFA", "ar": "Order ≥ 3 root (split ±L)", "fr": "Order ≥ 3 root (split ±L)"})
     elif ex.brick_meta:
         bm = ex.brick_meta
         num_p, den_p = _extract_frac_pair(expr)
@@ -251,16 +251,16 @@ def build_highlighted_latex(ex: GeneratedExercise, strategy: dict[str, Any]) -> 
             dc = fam_color.get(bm.get("den_family", ""), "#3B82F6")
             if nc != dc:
                 hl_expr = rf"\frac{{\textcolor{{{nc}}}{{{num_p}}}}}{{\textcolor{{{dc}}}{{{den_p}}}}}"
-                legend.append({"color_hex": nc, "ar": "مفجّر البسط", "fr": "Déclencheur numérateur"})
-                legend.append({"color_hex": dc, "ar": "مفجّر المقام", "fr": "Déclencheur dénominateur"})
+                legend.append({"color_hex": nc, "ar": "Numerator trigger", "fr": "Numerator trigger"})
+                legend.append({"color_hex": dc, "ar": "Denominator trigger", "fr": "Denominator trigger"})
     elif sp_name == "exp_rational_-oo":
         hl_expr, changed = _colorize_exp(hl_expr, "#4ADE80")
         if changed and not legend:
-            legend.append({"color_hex": "#4ADE80", "ar": "eˣ→0 مباشرة عند −∞", "fr": "eˣ→0 directement en −∞"})
+            legend.append({"color_hex": "#4ADE80", "ar": "eˣ → 0 directly at −∞", "fr": "eˣ → 0 directly at −∞"})
     elif sp_name == "exp_rational_+oo":
         hl_expr, changed = _colorize_exp(hl_expr, "#38BDF8")
         if changed:
-            legend.append({"color_hex": "#38BDF8", "ar": "الحد الأسي المهيمن للتعميل", "fr": "Terme dominant exp"})
+            legend.append({"color_hex": "#38BDF8", "ar": "Dominant exponential term for factoring", "fr": "Dominant exponential term for factoring"})
 
     # General brace-balanced fallback so standard sqrt / nth_root / trig / ln / exp limits always highlight
     if not legend:
@@ -268,23 +268,23 @@ def build_highlighted_latex(ex: GeneratedExercise, strategy: dict[str, Any]) -> 
         if "conj_n" in canon:
             hl_expr, changed = _colorize_macro_opt(hl_expr, r"\sqrt", "#A78BFA")
             if changed:
-                legend.append({"color_hex": "#A78BFA", "ar": "جذر نوني (مرافق/متغير)", "fr": "Racine n-ième"})
+                legend.append({"color_hex": "#A78BFA", "ar": "n-th root (conjugate / substitution)", "fr": "n-th root (conjugate / substitution)"})
         if not legend and "conj_2" in canon:
             hl_expr, changed = _colorize_macro(hl_expr, r"\sqrt", "#2DD4BF")
             if changed:
-                legend.append({"color_hex": "#2DD4BF", "ar": "مفجّر المرافق التربيعي", "fr": "Déclencheur conjugué²"})
+                legend.append({"color_hex": "#2DD4BF", "ar": "Conjugate² trigger", "fr": "Conjugate² trigger"})
         if not legend and "trig_std" in canon:
             hl_expr, changed = _colorize_func(hl_expr, ("sin", "cos", "tan"), "#60A5FA")
             if changed:
-                legend.append({"color_hex": "#60A5FA", "ar": "نسبة مثلثية اعتيادية", "fr": "Terme trigonométrique usuel"})
+                legend.append({"color_hex": "#60A5FA", "ar": "Standard trigonometric term", "fr": "Standard trigonometric term"})
         if not legend and "ln_std" in canon:
             hl_expr, changed = _colorize_func(hl_expr, ("ln",), "#34D399")
             if changed:
-                legend.append({"color_hex": "#34D399", "ar": "حدّ لوغاريتمي (ln)", "fr": "Terme logarithmique (ln)"})
+                legend.append({"color_hex": "#34D399", "ar": "Logarithmic term (ln)", "fr": "Logarithmic term (ln)"})
         if not legend and "exp_std" in canon:
             hl_expr, changed = _colorize_exp(hl_expr, "#FB923C")
             if changed:
-                legend.append({"color_hex": "#FB923C", "ar": "حدّ أسي (exp)", "fr": "Terme exponentiel (exp)"})
+                legend.append({"color_hex": "#FB923C", "ar": "Exponential term (exp)", "fr": "Exponential term (exp)"})
         if not legend and ("factor" in canon or "dominant" in canon):
             num_p, den_p = _extract_frac_pair(expr)
             if num_p and den_p:
@@ -292,8 +292,8 @@ def build_highlighted_latex(ex: GeneratedExercise, strategy: dict[str, Any]) -> 
                 hl_expr = rf"\frac{{\textcolor{{{col}}}{{{num_p}}}}}{{\textcolor{{{col}}}{{{den_p}}}}}"
                 legend.append({
                     "color_hex": col,
-                    "ar": "حدود مهيمنة بالبسط والمقام" if "dominant" in canon else "عامل مشترك للاختزال",
-                    "fr": "Termes dominants" if "dominant" in canon else "Facteur à simplifier",
+                    "ar": "Dominant terms in numerator and denominator" if "dominant" in canon else "Common factor to cancel",
+                    "fr": "Dominant terms in numerator and denominator" if "dominant" in canon else "Common factor to cancel",
                 })
 
     if not legend:

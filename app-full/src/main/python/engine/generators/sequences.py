@@ -142,10 +142,10 @@ def _build_seq_lim_rational(
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="التعميل بالحد الأكبر درجة في $n$", fr="Factorisation par le terme de plus haut degré en $n$"),
+            title=BilingualText(ar="Factor Out the Dominant Term in $n$", fr="Factor Out the Dominant Term in $n$"),
             explanation=BilingualText(
-                ar=rf"نأخذ نسبة الحدين الأكبر درجة عند $n \to +\infty$: $\frac{{{a}n^{{{p}}}}}{{{d}n^{{{q}}}}}$.",
-                fr=rf"En $+\infty$, la limite est celle du quotient des termes dominants : $\frac{{{a}n^{{{p}}}}}{{{d}n^{{{q}}}}}$.",
+                ar=rf"As $n \to +\infty$, keep the ratio of the Dominant Terms: $\frac{{{a}n^{{{p}}}}}{{{d}n^{{{q}}}}}$.",
+                fr=rf"As $n \to +\infty$, keep the ratio of the Dominant Terms: $\frac{{{a}n^{{{p}}}}}{{{d}n^{{{q}}}}}$.",
             ),
             latex=rf"{full_tex} = \lim_{{n \to +\infty}} \frac{{{a}n^{{{p}}}}}{{{d}n^{{{q}}}}} = {value_latex(expected)}",
         )
@@ -158,7 +158,7 @@ def _build_seq_lim_rational(
         sub_pattern="seq_lim_rational",
         difficulty=difficulty,
         answer_kind=AnswerKind.CONSTANT,
-        prompt=BilingualText(ar="احسب نهاية المتتالية التالية:", fr="Calculer la limite de la suite suivante :"),
+        prompt=BilingualText(ar="Compute the limit of the following sequence:", fr="Compute the limit of the following sequence:"),
         point=point,
         expr_latex=rf"\frac{{{num_tex}}}{{{den_tex}}}",
         full_limit_latex=full_tex,
@@ -167,8 +167,8 @@ def _build_seq_lim_rational(
         indeterminate_form="oo/oo",
         hints=[
             BilingualText(
-                ar="عمّل بأكبر قوة لـ $n$ في البسط والمقام ثم استعمل $\\lim_{n \\to +\\infty} \\frac{1}{n^k} = 0$.",
-                fr="Factorisez par la plus grande puissance de $n$ au numérateur et au dénominateur.",
+                ar="Factor out the highest power of $n$ in numerator and denominator, then use $\\lim_{n \\to +\\infty} \\frac{1}{n^k} = 0$.",
+                fr="Factor out the highest power of $n$ in numerator and denominator, then use $\\lim_{n \\to +\\infty} \\frac{1}{n^k} = 0$.",
             )
         ],
         steps=steps,
@@ -202,12 +202,12 @@ def _build_seq_lim_geo_power(
     expr = sp.Integer(a) * (q**N) + sp.Integer(c)
     if abs(q) < 1:
         expected = sp.Integer(c)
-        rule_ar = rf"بما أن $-1 < {_fmt_frac_or_int(q)} < 1$ فإن $\lim_{{n \to +\infty}} {_fmt_pow_base_n(q)} = 0$."
-        rule_fr = rf"Comme $-1 < {_fmt_frac_or_int(q)} < 1$, on a $\lim_{{n \to +\infty}} {_fmt_pow_base_n(q)} = 0$."
+        rule_ar = rf"Since $-1 < {_fmt_frac_or_int(q)} < 1$, we have $\lim_{{n \to +\infty}} {_fmt_pow_base_n(q)} = 0$."
+        rule_fr = rf"Since $-1 < {_fmt_frac_or_int(q)} < 1$, we have $\lim_{{n \to +\infty}} {_fmt_pow_base_n(q)} = 0$."
     else:
         expected = sp.oo if a > 0 else -sp.oo
-        rule_ar = rf"بما أن ${_fmt_frac_or_int(q)} > 1$ فإن $\lim_{{n \to +\infty}} {_fmt_pow_base_n(q)} = +\infty$ (ومع المعامل ${a}$ تكون النهاية ${value_latex(expected)}$)."
-        rule_fr = rf"Comme ${_fmt_frac_or_int(q)} > 1$, on a $\lim_{{n \to +\infty}} {_fmt_pow_base_n(q)} = +\infty$ (avec le signe de ${a}$, la limite est ${value_latex(expected)}$)."
+        rule_ar = rf"Since ${_fmt_frac_or_int(q)} > 1$, we have $\lim_{{n \to +\infty}} {_fmt_pow_base_n(q)} = +\infty$ (with coefficient ${a}$, the limit is ${value_latex(expected)}$)."
+        rule_fr = rf"Since ${_fmt_frac_or_int(q)} > 1$, we have $\lim_{{n \to +\infty}} {_fmt_pow_base_n(q)} = +\infty$ (with coefficient ${a}$, the limit is ${value_latex(expected)}$)."
 
     a_pre = "" if a == 1 else ("-" if a == -1 else rf"{a} \cdot ")
     core = f"{a_pre}{_fmt_pow_base_n(q)}"
@@ -217,7 +217,7 @@ def _build_seq_lim_geo_power(
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="نهاية المتتالية الهندسية $q^n$", fr="Limite de la suite géométrique $q^n$"),
+            title=BilingualText(ar="Limit of Geometric Sequence $q^n$", fr="Limit of Geometric Sequence $q^n$"),
             explanation=BilingualText(ar=rule_ar, fr=rule_fr),
             latex=rf"{full_tex} = {value_latex(expected)}",
         )
@@ -230,7 +230,7 @@ def _build_seq_lim_geo_power(
         sub_pattern="seq_lim_geo_power",
         difficulty=difficulty,
         answer_kind=AnswerKind.CONSTANT,
-        prompt=BilingualText(ar="احسب نهاية المتتالية التالية:", fr="Calculer la limite de la suite suivante :"),
+        prompt=BilingualText(ar="Compute the limit of the following sequence:", fr="Compute the limit of the following sequence:"),
         point=point,
         expr_latex=expr_tex,
         full_limit_latex=full_tex,
@@ -239,8 +239,8 @@ def _build_seq_lim_geo_power(
         indeterminate_form="direct",
         hints=[
             BilingualText(
-                ar="قارن الأساس $q$ بـ $1$: إذا كان $|q| < 1$ فإن $q^n \\to 0$، وإذا كان $q > 1$ فإن $q^n \\to +\\infty$.",
-                fr="Comparez la raison $q$ à $1$ : si $|q| < 1$ alors $q^n \\to 0$, si $q > 1$ alors $q^n \\to +\\infty$.",
+                ar="Compare the ratio $q$ to $1$: if $|q| < 1$ then $q^n \\to 0$; if $q > 1$ then $q^n \\to +\\infty$.",
+                fr="Compare the ratio $q$ to $1$: if $|q| < 1$ then $q^n \\to 0$; if $q > 1$ then $q^n \\to +\\infty$.",
             )
         ],
         steps=steps,
@@ -290,25 +290,25 @@ def _build_seq_lim_dominant_exp(
 
         steps = [
             SolutionStep(
-                title=BilingualText(ar=rf"كشف الفخ: ${base_root}^{{2n}} = {p}^n$", fr=rf"Déjouer le piège : ${base_root}^{{2n}} = {p}^n$"),
+                title=BilingualText(ar=rf"Spot the Trap: ${base_root}^{{2n}} = {p}^n$", fr=rf"Spot the Trap: ${base_root}^{{2n}} = {p}^n$"),
                 explanation=BilingualText(
-                    ar=rf"نلاحظ أن ${base_root}^{{2n}} = ({base_root}^2)^n = {p}^n$ وأن ${p}^{{n+{s1}}} = {p**s1}\cdot {p}^n$." if s1 else rf"نلاحظ أن ${base_root}^{{2n}} = ({base_root}^2)^n = {p}^n$.",
-                    fr=rf"On remarque que ${base_root}^{{2n}} = ({base_root}^2)^n = {p}^n$ et ${p}^{{n+{s1}}} = {p**s1}\cdot {p}^n$." if s1 else rf"On remarque que ${base_root}^{{2n}} = ({base_root}^2)^n = {p}^n$.",
+                    ar=rf"Note that ${base_root}^{{2n}} = ({base_root}^2)^n = {p}^n$ and ${p}^{{n+{s1}}} = {p**s1}\cdot {p}^n$." if s1 else rf"Note that ${base_root}^{{2n}} = ({base_root}^2)^n = {p}^n$.",
+                    fr=rf"Note that ${base_root}^{{2n}} = ({base_root}^2)^n = {p}^n$ and ${p}^{{n+{s1}}} = {p**s1}\cdot {p}^n$." if s1 else rf"Note that ${base_root}^{{2n}} = ({base_root}^2)^n = {p}^n$.",
                 ),
                 latex=rf"{expr_tex} = \frac{{{a * (p**s1)} {'+' if b > 0 else '-'} {abs(b)}\left(\frac{{{q}}}{{{p}}}\right)^n}}{{{c} {'+' if d > 0 else '-'} {abs(d)}\left(\frac{{{q}}}{{{p}}}\right)^n}}",
             ),
             SolutionStep(
-                title=BilingualText(ar="حساب النهاية", fr="Passage à la limite"),
+                title=BilingualText(ar="Take the Limit", fr="Take the Limit"),
                 explanation=BilingualText(
-                    ar=rf"بما أن $0 < \frac{{{q}}}{{{p}}} < 1$ فإن $\left(\frac{{{q}}}{{{p}}}\right)^n \to 0$، ومنه:",
-                    fr=rf"Comme $0 < \frac{{{q}}}{{{p}}} < 1$, $\left(\frac{{{q}}}{{{p}}}\right)^n \to 0$, d'où :",
+                    ar=rf"Since $0 < \frac{{{q}}}{{{p}}} < 1$, we have $\left(\frac{{{q}}}{{{p}}}\right)^n \to 0$, hence:",
+                    fr=rf"Since $0 < \frac{{{q}}}{{{p}}} < 1$, we have $\left(\frac{{{q}}}{{{p}}}\right)^n \to 0$, hence:",
                 ),
                 latex=rf"{full_tex} = {value_latex(expected)}",
             ),
         ]
         sub_pat = "seq_lim_hidden_base_trap"
-        hint_ar = rf"انتبه! اكتب ${base_root}^{{2n}}$ على شكل $({base_root}^2)^n = {p}^n$ ثم عمّل بالحد الأسي الأكبر ${p}^n$."
-        hint_fr = rf"Attention ! Écrivez ${base_root}^{{2n}} = {p}^n$ puis factorisez par le terme dominant ${p}^n$."
+        hint_ar = rf"Watch out! Rewrite ${base_root}^{{2n}} = ({base_root}^2)^n = {p}^n$, then factor out the Dominant Term ${p}^n$."
+        hint_fr = rf"Watch out! Rewrite ${base_root}^{{2n}} = ({base_root}^2)^n = {p}^n$, then factor out the Dominant Term ${p}^n$."
     else:
         p, q = rng.choice([(3, 2), (5, 3), (4, 3), (5, 2), (7, 4)])
         s1 = rng.choice([0, 1, 2]) if difficulty != Difficulty.BASIC else 0
@@ -335,25 +335,25 @@ def _build_seq_lim_dominant_exp(
 
         steps = [
             SolutionStep(
-                title=BilingualText(ar=rf"التعميل بالأساس الأكبر ${p}^n$", fr=rf"Factorisation par la base dominante ${p}^n$"),
+                title=BilingualText(ar=rf"Factor Out the Dominant Base ${p}^n$", fr=rf"Factor Out the Dominant Base ${p}^n$"),
                 explanation=BilingualText(
-                    ar=rf"نُعمّل البسط والمقام بـ ${p}^n$ لأن ${p} > {q}$:",
-                    fr=rf"On factorise numérateur et dénominateur par ${p}^n$ car ${p} > {q}$ :",
+                    ar=rf"Factor numerator and denominator by the Dominant Term ${p}^n$ since ${p} > {q}$:",
+                    fr=rf"Factor numerator and denominator by the Dominant Term ${p}^n$ since ${p} > {q}$:",
                 ),
                 latex=rf"{expr_tex} = \frac{{{a * (p**s1)} {'+' if b > 0 else '-'} {abs(b)}\left(\frac{{{q}}}{{{p}}}\right)^n}}{{{c} {'+' if d > 0 else '-'} {abs(d * (q**s2))}\left(\frac{{{q}}}{{{p}}}\right)^n}}",
             ),
             SolutionStep(
-                title=BilingualText(ar="المرور إلى النهاية", fr="Passage à la limite"),
+                title=BilingualText(ar="Take the Limit", fr="Take the Limit"),
                 explanation=BilingualText(
-                    ar=rf"بما أن $\frac{{{q}}}{{{p}}} \in ]0, 1[$ فإن $\left(\frac{{{q}}}{{{p}}}\right)^n \to 0$:",
-                    fr=rf"Comme $\frac{{{q}}}{{{p}}} \in ]0, 1[$, on a $\left(\frac{{{q}}}{{{p}}}\right)^n \to 0$ :",
+                    ar=rf"Since $\frac{{{q}}}{{{p}}} \in ]0, 1[$, we have $\left(\frac{{{q}}}{{{p}}}\right)^n \to 0$:",
+                    fr=rf"Since $\frac{{{q}}}{{{p}}} \in ]0, 1[$, we have $\left(\frac{{{q}}}{{{p}}}\right)^n \to 0$:",
                 ),
                 latex=rf"{full_tex} = {value_latex(expected)}",
             ),
         ]
         sub_pat = "seq_lim_dominant_exp"
-        hint_ar = rf"فكّك القوى مثل ${p}^{{n+k}} = {p}^k \cdot {p}^n$ ثم عمّل البسط والمقام بأكبر أساس (${p}^n$)."
-        hint_fr = rf"Écrivez ${p}^{{n+k}} = {p}^k \cdot {p}^n$ puis factorisez par la plus grande base (${p}^n$)."
+        hint_ar = rf"Split powers as ${p}^{{n+k}} = {p}^k \cdot {p}^n$, then factor numerator and denominator by the largest base (${p}^n$)."
+        hint_fr = rf"Split powers as ${p}^{{n+k}} = {p}^k \cdot {p}^n$, then factor numerator and denominator by the largest base (${p}^n$)."
 
     point = LimitPoint(kind="+oo", side=ApproachSide.POS_INF)
     ex = GeneratedExercise(
@@ -363,7 +363,7 @@ def _build_seq_lim_dominant_exp(
         sub_pattern=sub_pat,
         difficulty=difficulty,
         answer_kind=AnswerKind.CONSTANT,
-        prompt=BilingualText(ar="احسب نهاية المتتالية التالية:", fr="Calculer la limite de la suite suivante :"),
+        prompt=BilingualText(ar="Compute the limit of the following sequence:", fr="Compute the limit of the following sequence:"),
         point=point,
         expr_latex=expr_tex,
         full_limit_latex=full_tex,
@@ -413,18 +413,18 @@ def _build_seq_lim_squeeze(
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="التأطير واستعمال مصاديق التقارب (الحصر)", fr="Encadrement et théorème des gendarmes"),
+            title=BilingualText(ar="Bounding and Squeeze Theorem", fr="Bounding and Squeeze Theorem"),
             explanation=BilingualText(
-                ar=rf"بما أن $-1 \le {osc_tex} \le 1$ لكل $n \in \mathbb{{N}}$، نقسم البسط والمقام على ${np_tex}$ ونؤطّر الحد $\frac{{{osc_tex}}}{{{np_tex}}}$:",
-                fr=rf"Comme $-1 \le {osc_tex} \le 1$ pour tout $n \in \mathbb{{N}}$, on divise par ${np_tex}$ et on encadre $\frac{{{osc_tex}}}{{{np_tex}}}$ :",
+                ar=rf"Since $-1 \le {osc_tex} \le 1$ for all $n \in \mathbb{{N}}$, divide numerator and denominator by ${np_tex}$ and bound $\frac{{{osc_tex}}}{{{np_tex}}}$:",
+                fr=rf"Since $-1 \le {osc_tex} \le 1$ for all $n \in \mathbb{{N}}$, divide numerator and denominator by ${np_tex}$ and bound $\frac{{{osc_tex}}}{{{np_tex}}}$:",
             ),
             latex=rf"-\frac{{1}}{{{np_tex}}} \le \frac{{{osc_tex}}}{{{np_tex}}} \le \frac{{1}}{{{np_tex}}} \implies \lim_{{n \to +\infty}} \frac{{{osc_tex}}}{{{np_tex}}} = 0",
         ),
         SolutionStep(
-            title=BilingualText(ar="استنتاج النهاية", fr="Conclusion"),
+            title=BilingualText(ar="Conclusion", fr="Conclusion"),
             explanation=BilingualText(
-                ar=r"بالمرور للنهاية نحصل على:",
-                fr=r"En passant à la limite, il vient :",
+                ar=r"Taking the limit gives:",
+                fr=r"Taking the limit gives:",
             ),
             latex=rf"{full_tex} = \frac{{{a}}}{{{d}}} = {value_latex(expected)}",
         ),
@@ -437,7 +437,7 @@ def _build_seq_lim_squeeze(
         sub_pattern="seq_lim_squeeze",
         difficulty=difficulty,
         answer_kind=AnswerKind.CONSTANT,
-        prompt=BilingualText(ar="احسب نهاية المتتالية التالية:", fr="Calculer la limite de la suite suivante :"),
+        prompt=BilingualText(ar="Compute the limit of the following sequence:", fr="Compute the limit of the following sequence:"),
         point=point,
         expr_latex=expr_tex,
         full_limit_latex=full_tex,
@@ -446,8 +446,8 @@ def _build_seq_lim_squeeze(
         indeterminate_form="oscillation",
         hints=[
             BilingualText(
-                ar=rf"استعمل التأطير $-1 \le {osc_tex} \le 1$ بعد القسمة على ${np_tex}$ لتطبيق مبرهنة الحصر.",
-                fr=rf"Utilisez $-1 \le {osc_tex} \le 1$ après division par ${np_tex}$ (théorème des gendarmes).",
+                ar=rf"Bound $-1 \le {osc_tex} \le 1$ after dividing by ${np_tex}$, then apply the Squeeze Theorem.",
+                fr=rf"Bound $-1 \le {osc_tex} \le 1$ after dividing by ${np_tex}$, then apply the Squeeze Theorem.",
             )
         ],
         steps=steps,
@@ -507,18 +507,18 @@ def _build_seq_lim_composition(
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="حساب نهاية المتتالية الداخلية", fr="Limite de la suite intérieure"),
+            title=BilingualText(ar="Limit of the Inner Sequence", fr="Limit of the Inner Sequence"),
             explanation=BilingualText(
-                ar=rf"نُعمّل بـ ${p}^n$ داخل التعبير فنجد:",
-                fr=rf"En factorisant par ${p}^n$ à l'intérieur, on obtient :",
+                ar=rf"Factor numerator and denominator by ${p}^n$ to obtain:",
+                fr=rf"Factor numerator and denominator by ${p}^n$ to obtain:",
             ),
             latex=rf"\lim_{{n \to +\infty}} {inner_tex} = {value_latex(inner_lim)}",
         ),
         SolutionStep(
-            title=BilingualText(ar="تطبيق خاصية الاتصال $v_n = f(u_n)$", fr="Composition par une fonction continue $v_n = f(u_n)$"),
+            title=BilingualText(ar="Composition with Continuous Function $v_n = f(u_n)$", fr="Composition with Continuous Function $v_n = f(u_n)$"),
             explanation=BilingualText(
-                ar=rf"بما أن الدالة {fn_ar} متصلة في ${value_latex(inner_lim)}$ فإن:",
-                fr=rf"Comme la fonction {fn_fr} est continue en ${value_latex(inner_lim)}$, on a :",
+                ar=rf"Since {fn_ar} is continuous at ${value_latex(inner_lim)}$, we get:",
+                fr=rf"Since {fn_fr} is continuous at ${value_latex(inner_lim)}$, we get:",
             ),
             latex=rf"{full_tex} = {value_latex(expected)}",
         ),
@@ -531,7 +531,7 @@ def _build_seq_lim_composition(
         sub_pattern=f"seq_lim_comp_{fn_kind}",
         difficulty=difficulty,
         answer_kind=AnswerKind.CONSTANT,
-        prompt=BilingualText(ar="احسب نهاية المتتالية التالية:", fr="Calculer la limite de la suite suivante :"),
+        prompt=BilingualText(ar="Compute the limit of the following sequence:", fr="Compute the limit of the following sequence:"),
         point=point,
         expr_latex=expr_tex,
         full_limit_latex=full_tex,
@@ -540,8 +540,8 @@ def _build_seq_lim_composition(
         indeterminate_form="composition",
         hints=[
             BilingualText(
-                ar=rf"احسب أولاً نهاية الكسر الداخلي بالتعميل بـ ${p}^n$، ثم استعمل اتصال الدالة {fn_ar}.",
-                fr=rf"Calculez d'abord la limite du quotient intérieur en factorisant par ${p}^n$, puis utilisez la continuité de {fn_fr}.",
+                ar=rf"First find the limit of the inner fraction by Factoring out ${p}^n$, then use continuity of {fn_ar}.",
+                fr=rf"First find the limit of the inner fraction by Factoring out ${p}^n$, then use continuity of {fn_fr}.",
             )
         ],
         steps=steps,
@@ -619,21 +619,21 @@ def _build_arith_geo_exercise(
         expected = q
         ans_kind = AnswerKind.CONSTANT
         prompt = BilingualText(
-            ar="المتتالية $(v_n)$ هندسية. احسب أساسها $q$:",
-            fr="La suite $(v_n)$ est géométrique. Calculer sa raison $q$ :",
+            ar="$(v_n)$ is a geometric sequence. Find its common ratio $q$:",
+            fr="$(v_n)$ is a geometric sequence. Find its common ratio $q$:",
         )
         hints = [
             BilingualText(
-                ar=rf"احسب $v_{{n+1}} = u_{{n+1}} - ({alpha})$ وعوّض $u_{{n+1}}$ ثم عمّل لتظهر $v_n$.",
-                fr=rf"Calculez $v_{{n+1}} = u_{{n+1}} - ({alpha})$ en remplaçant $u_{{n+1}}$, puis factorisez par $v_n$.",
+                ar=rf"Compute $v_{{n+1}} = u_{{n+1}} - ({alpha})$, substitute $u_{{n+1}}$, and factor to express it in terms of $v_n$.",
+                fr=rf"Compute $v_{{n+1}} = u_{{n+1}} - ({alpha})$, substitute $u_{{n+1}}$, and factor to express it in terms of $v_n$.",
             )
         ]
         steps = [
             SolutionStep(
-                title=BilingualText(ar="حساب $v_{n+1}$ بدلالة $v_n$", fr="Expression de $v_{n+1}$ en fonction de $v_n$"),
+                title=BilingualText(ar="Express $v_{n+1}$ in Terms of $v_n$", fr="Express $v_{n+1}$ in Terms of $v_n$"),
                 explanation=BilingualText(
-                    ar="نعوّض $u_{n+1}$ ونُعمّل بمعامل $u_n$:",
-                    fr="On remplace $u_{n+1}$ et on factorise par le coefficient de $u_n$ :",
+                    ar="Substitute $u_{n+1}$ and factor out the coefficient of $u_n$:",
+                    fr="Substitute $u_{n+1}$ and factor out the coefficient of $u_n$:",
                 ),
                 latex=rf"v_{{n+1}} = ({rec_tex}) - ({alpha}) = {_fmt_frac_or_int(q)}({vn_def_tex}) = {_fmt_frac_or_int(q)} v_n \implies q = {_fmt_frac_or_int(q)}",
             )
@@ -643,21 +643,21 @@ def _build_arith_geo_exercise(
         expected = sp.Integer(v0)
         ans_kind = AnswerKind.CONSTANT
         prompt = BilingualText(
-            ar="احسب الحد الأول $v_0$ للمتتالية المساعدة $(v_n)$:",
-            fr="Calculer le premier terme $v_0$ de la suite auxiliaire $(v_n)$ :",
+            ar="Compute the first term $v_0$ of the auxiliary sequence $(v_n)$:",
+            fr="Compute the first term $v_0$ of the auxiliary sequence $(v_n)$:",
         )
         hints = [
             BilingualText(
-                ar=rf"عوّض $n = 0$ في العلاقة $v_n = {vn_def_tex}$.",
-                fr=rf"Remplacez $n = 0$ dans $v_n = {vn_def_tex}$.",
+                ar=rf"Substitute $n = 0$ into $v_n = {vn_def_tex}$.",
+                fr=rf"Substitute $n = 0$ into $v_n = {vn_def_tex}$.",
             )
         ]
         steps = [
             SolutionStep(
-                title=BilingualText(ar="التعويض المباشر بـ $n = 0$", fr="Calcul direct pour $n = 0$"),
+                title=BilingualText(ar="Direct Substitution at $n = 0$", fr="Direct Substitution at $n = 0$"),
                 explanation=BilingualText(
-                    ar=f"لدينا $u_0 = {u0}$ ومنه:",
-                    fr=f"On a $u_0 = {u0}$, d'où :",
+                    ar=f"Given $u_0 = {u0}$, we get:",
+                    fr=f"Given $u_0 = {u0}$, we get:",
                 ),
                 latex=rf"v_0 = {u0} - ({alpha}) = {v0}",
             )
@@ -667,29 +667,29 @@ def _build_arith_geo_exercise(
         expected = un_expr
         ans_kind = AnswerKind.EXPRESSION_N
         prompt = BilingualText(
-            ar="علماً أن $(v_n)$ هندسية، عبّر عن $u_n$ بدلالة $n$:",
-            fr="Sachant que $(v_n)$ est géométrique, exprimer $u_n$ en fonction de $n$ :",
+            ar="Given that $(v_n)$ is geometric, express $u_n$ in terms of $n$:",
+            fr="Given that $(v_n)$ is geometric, express $u_n$ in terms of $n$:",
         )
         hints = [
             BilingualText(
-                ar=rf"أوجد الأساس $q = {_fmt_frac_or_int(q)}$ و $v_0 = u_0 - ({alpha})$، ثم اكتب $v_n = v_0 \cdot q^n$ واستنتج $u_n = v_n + ({alpha})$.",
-                fr=rf"Trouvez la raison $q$ et $v_0$, écrivez $v_n = v_0 q^n$, puis déduisez $u_n = v_n + ({alpha})$.",
+                ar=rf"Find the ratio $q = {_fmt_frac_or_int(q)}$ and $v_0 = u_0 - ({alpha})$, write $v_n = v_0 \cdot q^n$, then deduce $u_n = v_n + ({alpha})$.",
+                fr=rf"Find the ratio $q = {_fmt_frac_or_int(q)}$ and $v_0 = u_0 - ({alpha})$, write $v_n = v_0 \cdot q^n$, then deduce $u_n = v_n + ({alpha})$.",
             )
         ]
         steps = [
             SolutionStep(
-                title=BilingualText(ar="تحديد عناصر المتتالية الهندسية $(v_n)$", fr="Éléments de la suite géométrique $(v_n)$"),
+                title=BilingualText(ar="General Term of Geometric Sequence $(v_n)$", fr="General Term of Geometric Sequence $(v_n)$"),
                 explanation=BilingualText(
-                    ar=rf"نجد $v_{{n+1}} = {_fmt_frac_or_int(q)} v_n$ و $v_0 = {u0} - ({alpha}) = {v0}$، إذن:",
-                    fr=rf"On obtient $v_{{n+1}} = {_fmt_frac_or_int(q)} v_n$ et $v_0 = {v0}$, donc :",
+                    ar=rf"We find $v_{{n+1}} = {_fmt_frac_or_int(q)} v_n$ and $v_0 = {u0} - ({alpha}) = {v0}$, so:",
+                    fr=rf"We find $v_{{n+1}} = {_fmt_frac_or_int(q)} v_n$ and $v_0 = {u0} - ({alpha}) = {v0}$, so:",
                 ),
                 latex=rf"v_n = {v0} \cdot {_fmt_pow_base_n(q)}",
             ),
             SolutionStep(
-                title=BilingualText(ar="استنتاج $u_n$ بدلالة $n$", fr="Déduction de $u_n$ en fonction de $n$"),
+                title=BilingualText(ar="Express $u_n$ in Terms of $n$", fr="Express $u_n$ in Terms of $n$"),
                 explanation=BilingualText(
-                    ar=rf"بما أن $v_n = {vn_def_tex}$ فإن $u_n = {alpha} + v_n$:",
-                    fr=rf"Comme $v_n = {vn_def_tex}$, on a $u_n = {alpha} + v_n$ :",
+                    ar=rf"Since $v_n = {vn_def_tex}$, we have $u_n = {alpha} + v_n$:",
+                    fr=rf"Since $v_n = {vn_def_tex}$, we have $u_n = {alpha} + v_n$:",
                 ),
                 latex=rf"u_n = {value_latex(expected)}",
             ),
@@ -699,29 +699,29 @@ def _build_arith_geo_exercise(
         expected = sp.Integer(alpha) if abs(q) < 1 else (sp.oo if v0 > 0 else -sp.oo)
         ans_kind = AnswerKind.CONSTANT
         prompt = BilingualText(
-            ar="استنتج نهاية المتتالية $(u_n)$ عندما يؤول $n$ إلى $+\\infty$:",
-            fr="En déduire $\\lim_{n \\to +\\infty} u_n$ :",
+            ar="Deduce the limit $\\lim_{n \\to +\\infty} u_n$:",
+            fr="Deduce the limit $\\lim_{n \\to +\\infty} u_n$:",
         )
         hints = [
             BilingualText(
-                ar="عبّر أولاً عن $u_n = \\alpha + v_0 q^n$ ثم قارن $q$ بـ $1$ (انتبه لإشارة $v_0$ إذا كان $q > 1$!).",
-                fr="Exprimez $u_n = \\alpha + v_0 q^n$, puis comparez $q$ à $1$ (attention au signe de $v_0$ si $q > 1$ !).",
+                ar="Write $u_n = \\alpha + v_0 q^n$ first, then compare $q$ to $1$ (watch the sign of $v_0$ if $q > 1$!).",
+                fr="Write $u_n = \\alpha + v_0 q^n$ first, then compare $q$ to $1$ (watch the sign of $v_0$ if $q > 1$!).",
             )
         ]
         steps = [
             SolutionStep(
-                title=BilingualText(ar="تعبير $u_n$ بدلالة $n$", fr="Expression explicite de $u_n$"),
+                title=BilingualText(ar="Explicit Formula for $u_n$", fr="Explicit Formula for $u_n$"),
                 explanation=BilingualText(
-                    ar=rf"$(v_n)$ هندسية أساسها $q = {_fmt_frac_or_int(q)}$ وحدها الأول $v_0 = {v0}$:",
-                    fr=rf"$(v_n)$ est géométrique de raison $q = {_fmt_frac_or_int(q)}$ et de premier terme $v_0 = {v0}$ :",
+                    ar=rf"$(v_n)$ is geometric with ratio $q = {_fmt_frac_or_int(q)}$ and first term $v_0 = {v0}$:",
+                    fr=rf"$(v_n)$ is geometric with ratio $q = {_fmt_frac_or_int(q)}$ and first term $v_0 = {v0}$:",
                 ),
                 latex=rf"u_n = {value_latex(un_expr)}",
             ),
             SolutionStep(
-                title=BilingualText(ar="حساب النهاية عند $+\\infty$", fr="Calcul de la limite en $+\\infty$"),
+                title=BilingualText(ar="Evaluate the Limit as $n \\to +\\infty$", fr="Evaluate the Limit as $n \\to +\\infty$"),
                 explanation=BilingualText(
-                    ar=rf"بما أن $|q| < 1$ فإن $q^n \to 0$ ومنه $u_n \to {alpha}$." if abs(q) < 1 else rf"بما أن $q > 1$ فإن $q^n \to +\infty$ ومع إشارة $v_0 = {v0}$ نجد:",
-                    fr=rf"Comme $|q| < 1$, $q^n \to 0$ donc $u_n \to {alpha}$." if abs(q) < 1 else rf"Comme $q > 1$, $q^n \to +\infty$ et selon le signe de $v_0 = {v0}$ :",
+                    ar=rf"Since $|q| < 1$, $q^n \to 0$, so $u_n \to {alpha}$." if abs(q) < 1 else rf"Since $q > 1$, $q^n \to +\infty$; with the sign of $v_0 = {v0}$:",
+                    fr=rf"Since $|q| < 1$, $q^n \to 0$, so $u_n \to {alpha}$." if abs(q) < 1 else rf"Since $q > 1$, $q^n \to +\infty$; with the sign of $v_0 = {v0}$:",
                 ),
                 latex=rf"\lim_{{n \to +\infty}} u_n = {value_latex(expected)}",
             ),
@@ -731,29 +731,29 @@ def _build_arith_geo_exercise(
         expected = sum_vn_expr
         ans_kind = AnswerKind.EXPRESSION_N
         prompt = BilingualText(
-            ar="احسب المجموع $S_n = v_0 + v_1 + \\dots + v_n$ بدلالة $n$:",
-            fr="Calculer la somme $S_n = v_0 + v_1 + \\dots + v_n$ en fonction de $n$ :",
+            ar="Compute the sum $S_n = v_0 + v_1 + \\dots + v_n$ in terms of $n$:",
+            fr="Compute the sum $S_n = v_0 + v_1 + \\dots + v_n$ in terms of $n$:",
         )
         hints = [
             BilingualText(
-                ar=r"استعمل صيغة مجموع حدود متتالية هندسية: $S_n = v_0 \cdot \frac{1 - q^{n+1}}{1 - q}$ (انتبه أن عدد الحدود هو $n+1$!).",
-                fr=r"Utilisez la formule de somme géométrique : $S_n = v_0 \cdot \frac{1 - q^{n+1}}{1 - q}$ (attention : $n+1$ termes !).",
+                ar=r"Use the geometric sum formula $S_n = v_0 \cdot \frac{1 - q^{n+1}}{1 - q}$ (note there are $n+1$ terms!).",
+                fr=r"Use the geometric sum formula $S_n = v_0 \cdot \frac{1 - q^{n+1}}{1 - q}$ (note there are $n+1$ terms!).",
             )
         ]
         steps = [
             SolutionStep(
-                title=BilingualText(ar="عناصر $(v_n)$", fr="Caractéristiques de $(v_n)$"),
+                title=BilingualText(ar="Parameters of $(v_n)$", fr="Parameters of $(v_n)$"),
                 explanation=BilingualText(
-                    ar=rf"$(v_n)$ متتالية هندسية أساسها $q = {_fmt_frac_or_int(q)}$ وحدها الأول $v_0 = {v0}$.",
-                    fr=rf"$(v_n)$ est géométrique de raison $q = {_fmt_frac_or_int(q)}$ et $v_0 = {v0}$.",
+                    ar=rf"$(v_n)$ is geometric with ratio $q = {_fmt_frac_or_int(q)}$ and first term $v_0 = {v0}$.",
+                    fr=rf"$(v_n)$ is geometric with ratio $q = {_fmt_frac_or_int(q)}$ and first term $v_0 = {v0}$.",
                 ),
                 latex=rf"S_n = v_0 \cdot \frac{{1 - q^{{n+1}}}}{{1 - q}} = {v0} \cdot \frac{{1 - {_fmt_pow_base_n(q, 1)}}}{{1 - ({_fmt_frac_or_int(q)})}}",
             ),
             SolutionStep(
-                title=BilingualText(ar="التبسيط النهائي", fr="Simplification finale"),
+                title=BilingualText(ar="Final Simplification", fr="Final Simplification"),
                 explanation=BilingualText(
-                    ar="بعد تبسيط المقام نجد:",
-                    fr="Après simplification du dénominateur :",
+                    ar="Simplifying the denominator gives:",
+                    fr="Simplifying the denominator gives:",
                 ),
                 latex=rf"S_n = {value_latex(expected)}",
             ),
@@ -862,21 +862,21 @@ def _build_homographic_geo(
         expected = q
         ans_kind = AnswerKind.CONSTANT
         prompt = BilingualText(
-            ar="المتتالية $(v_n)$ هندسية. احسب أساسها $q$:",
-            fr="La suite $(v_n)$ est géométrique. Déterminer sa raison $q$ :",
+            ar="$(v_n)$ is a geometric sequence. Find its common ratio $q$:",
+            fr="$(v_n)$ is a geometric sequence. Find its common ratio $q$:",
         )
         hints = [
             BilingualText(
-                ar=rf"احسب $v_{{n+1}} = \frac{{u_{{n+1}} - ({alpha})}}{{u_{{n+1}} - ({beta})}}$ بتوحيد المقامين في البسط والمقام ثم الاختزال.",
-                fr=rf"Calculez $v_{{n+1}} = \frac{{u_{{n+1}} - ({alpha})}}{{u_{{n+1}} - ({beta})}}$ en réduisant au même dénominateur puis simplifiez.",
+                ar=rf"Compute $v_{{n+1}} = \frac{{u_{{n+1}} - ({alpha})}}{{u_{{n+1}} - ({beta})}}$, put numerator and denominator over a common denominator, then simplify.",
+                fr=rf"Compute $v_{{n+1}} = \frac{{u_{{n+1}} - ({alpha})}}{{u_{{n+1}} - ({beta})}}$, put numerator and denominator over a common denominator, then simplify.",
             )
         ]
         steps = [
             SolutionStep(
-                title=BilingualText(ar="تعبير $v_{n+1}$ بدلالة $v_n$", fr="Calcul de $v_{n+1}$ en fonction de $v_n$"),
+                title=BilingualText(ar="Express $v_{n+1}$ in Terms of $v_n$", fr="Express $v_{n+1}$ in Terms of $v_n$"),
                 explanation=BilingualText(
-                    ar="بتعويض $u_{n+1}$ وتوحيد المقام في كل من البسط والمقام نحصل على:",
-                    fr="En remplaçant $u_{n+1}$ et en réduisant au même dénominateur, on obtient :",
+                    ar="Substitute $u_{n+1}$ and clear the common denominator:",
+                    fr="Substitute $u_{n+1}$ and clear the common denominator:",
                 ),
                 latex=rf"v_{{n+1}} = {_fmt_frac_or_int(q)} \cdot \frac{{{vn_num}}}{{{vn_den}}} = {_fmt_frac_or_int(q)} v_n \implies q = {_fmt_frac_or_int(q)}",
             )
@@ -886,33 +886,33 @@ def _build_homographic_geo(
         expected = un_expr
         ans_kind = AnswerKind.EXPRESSION_N
         prompt = BilingualText(
-            ar="علماً أن $(v_n)$ هندسية، عبّر عن $u_n$ بدلالة $n$:",
-            fr="Sachant que $(v_n)$ est géométrique, exprimer $u_n$ en fonction de $n$ :",
+            ar="Given that $(v_n)$ is geometric, express $u_n$ in terms of $n$:",
+            fr="Given that $(v_n)$ is geometric, express $u_n$ in terms of $n$:",
         )
         hints = [
             BilingualText(
-                ar=rf"أولاً احسب الأساس $q$ و $v_0$ لتكتب $v_n = v_0 q^n$.",
-                fr=rf"Calculez d'abord la raison $q$ et $v_0$ pour obtenir $v_n = v_0 q^n$.",
+                ar=rf"First find the ratio $q$ and $v_0$ to write $v_n = v_0 q^n$.",
+                fr=rf"First find the ratio $q$ and $v_0$ to write $v_n = v_0 q^n$.",
             ),
             BilingualText(
-                ar=rf"من العلاقة $v_n({vn_den}) = {vn_num}$ اعزل $u_n$: $u_n = \frac{{{alpha} - ({beta}) v_n}}{{1 - v_n}}$.",
-                fr=rf"Depuis $v_n({vn_den}) = {vn_num}$, isolez $u_n$ : $u_n = \frac{{{alpha} - ({beta}) v_n}}{{1 - v_n}}$.",
+                ar=rf"From $v_n({vn_den}) = {vn_num}$, solve for $u_n$: $u_n = \frac{{{alpha} - ({beta}) v_n}}{{1 - v_n}}$.",
+                fr=rf"From $v_n({vn_den}) = {vn_num}$, solve for $u_n$: $u_n = \frac{{{alpha} - ({beta}) v_n}}{{1 - v_n}}$.",
             ),
         ]
         steps = [
             SolutionStep(
-                title=BilingualText(ar="تعبير المتتالية المساعدة $v_n$", fr="Expression de la suite auxiliaire $v_n$"),
+                title=BilingualText(ar="Auxiliary Geometric Sequence $v_n$", fr="Auxiliary Geometric Sequence $v_n$"),
                 explanation=BilingualText(
-                    ar=rf"نجد $v_{{n+1}} = {_fmt_frac_or_int(q)} v_n$ و $v_0 = {_fmt_frac_or_int(v0)}$، إذن:",
-                    fr=rf"On trouve $v_{{n+1}} = {_fmt_frac_or_int(q)} v_n$ et $v_0 = {_fmt_frac_or_int(v0)}$, d'où :",
+                    ar=rf"We find $v_{{n+1}} = {_fmt_frac_or_int(q)} v_n$ and $v_0 = {_fmt_frac_or_int(v0)}$, so:",
+                    fr=rf"We find $v_{{n+1}} = {_fmt_frac_or_int(q)} v_n$ and $v_0 = {_fmt_frac_or_int(v0)}$, so:",
                 ),
                 latex=rf"v_n = {_fmt_frac_or_int(v0)} \cdot {_fmt_pow_base_n(q)}",
             ),
             SolutionStep(
-                title=BilingualText(ar="عزل $u_n$ بدلالة $v_n$ ثم $n$", fr="Isolement de $u_n$ en fonction de $v_n$ puis de $n$"),
+                title=BilingualText(ar="Solve for $u_n$ in Terms of $v_n$, then $n$", fr="Solve for $u_n$ in Terms of $v_n$, then $n$"),
                 explanation=BilingualText(
-                    ar=rf"لدينا $v_n({vn_den}) = {vn_num} \iff u_n(1 - v_n) = {alpha} - ({beta})v_n$:",
-                    fr=rf"On a $v_n({vn_den}) = {vn_num} \iff u_n(1 - v_n) = {alpha} - ({beta})v_n$ :",
+                    ar=rf"From $v_n({vn_den}) = {vn_num} \iff u_n(1 - v_n) = {alpha} - ({beta})v_n$:",
+                    fr=rf"From $v_n({vn_den}) = {vn_num} \iff u_n(1 - v_n) = {alpha} - ({beta})v_n$:",
                 ),
                 latex=rf"u_n = {value_latex(expected)}",
             ),
@@ -922,21 +922,21 @@ def _build_homographic_geo(
         expected = sp.Integer(alpha)
         ans_kind = AnswerKind.CONSTANT
         prompt = BilingualText(
-            ar="باستعمال $(v_n)$، احسب النهاية $\\lim_{n \\to +\\infty} u_n$:",
-            fr="À l'aide de $(v_n)$, calculer $\\lim_{n \\to +\\infty} u_n$ :",
+            ar="Using $(v_n)$, compute $\\lim_{n \\to +\\infty} u_n$:",
+            fr="Using $(v_n)$, compute $\\lim_{n \\to +\\infty} u_n$:",
         )
         hints = [
             BilingualText(
-                ar=r"أوجد أساس $(v_n)$؛ إذا كان $|q| < 1$ فإن $v_n \to 0$، وبما أن $u_n = \frac{\alpha - \beta v_n}{1 - v_n}$ استنتج النهاية!",
-                fr=r"Déterminez la raison $q$ de $(v_n)$ ; comme $|q| < 1$, $v_n \to 0$, puis déduisez la limite de $u_n$ !",
+                ar=r"Find the ratio $q$ of $(v_n)$; since $|q| < 1$, $v_n \to 0$. Use $u_n = \frac{\alpha - \beta v_n}{1 - v_n}$ to deduce the limit!",
+                fr=r"Find the ratio $q$ of $(v_n)$; since $|q| < 1$, $v_n \to 0$. Use $u_n = \frac{\alpha - \beta v_n}{1 - v_n}$ to deduce the limit!",
             )
         ]
         steps = [
             SolutionStep(
-                title=BilingualText(ar="نهاية $(v_n)$ ثم استنتاج نهاية $(u_n)$", fr="Limite de $(v_n)$ puis de $(u_n)$"),
+                title=BilingualText(ar="Limit of $(v_n)$, then $(u_n)$", fr="Limit of $(v_n)$, then $(u_n)$"),
                 explanation=BilingualText(
-                    ar=rf"$(v_n)$ هندسية أساسها $q = {_fmt_frac_or_int(q)} \in ]0, 1[$، إذن $\lim_{{n \to +\infty}} v_n = 0$. ومن علاقة عزل $u_n$:",
-                    fr=rf"$(v_n)$ est géométrique de raison $q = {_fmt_frac_or_int(q)} \in ]0, 1[$, donc $\lim_{{n \to +\infty}} v_n = 0$. Ainsi :",
+                    ar=rf"$(v_n)$ is geometric with ratio $q = {_fmt_frac_or_int(q)} \in ]0, 1[$, so $\lim_{{n \to +\infty}} v_n = 0$. From the formula for $u_n$:",
+                    fr=rf"$(v_n)$ is geometric with ratio $q = {_fmt_frac_or_int(q)} \in ]0, 1[$, so $\lim_{{n \to +\infty}} v_n = 0$. From the formula for $u_n$:",
                 ),
                 latex=rf"u_n = \frac{{{alpha} - ({beta})v_n}}{{1 - v_n}} \xrightarrow[n \to +\infty]{{}} {alpha}",
             )
@@ -1011,21 +1011,21 @@ def _build_homographic_arith(
         expected = r
         ans_kind = AnswerKind.CONSTANT
         prompt = BilingualText(
-            ar="المتتالية $(v_n)$ حسابية. احسب أساسها $r$:",
-            fr="La suite $(v_n)$ est arithmétique. Calculer sa raison $r$ :",
+            ar="$(v_n)$ is an arithmetic sequence. Find its common difference $r$:",
+            fr="$(v_n)$ is an arithmetic sequence. Find its common difference $r$:",
         )
         hints = [
             BilingualText(
-                ar=rf"احسب $v_{{n+1}} - v_n = \frac{{1}}{{u_{{n+1}} - ({alpha})}} - \frac{{1}}{{{vn_den}}}$ وستجد عدداً ثابتاً $r$.",
-                fr=rf"Calculez $v_{{n+1}} - v_n = \frac{{1}}{{u_{{n+1}} - ({alpha})}} - \frac{{1}}{{{vn_den}}}$ : le résultat est constant.",
+                ar=rf"Compute $v_{{n+1}} - v_n = \frac{{1}}{{u_{{n+1}} - ({alpha})}} - \frac{{1}}{{{vn_den}}}$ to obtain a constant $r$.",
+                fr=rf"Compute $v_{{n+1}} - v_n = \frac{{1}}{{u_{{n+1}} - ({alpha})}} - \frac{{1}}{{{vn_den}}}$ to obtain a constant $r$.",
             )
         ]
         steps = [
             SolutionStep(
-                title=BilingualText(ar="حساب الفرق $v_{n+1} - v_n$", fr="Calcul de la différence $v_{n+1} - v_n$"),
+                title=BilingualText(ar="Compute $v_{n+1} - v_n$", fr="Compute $v_{n+1} - v_n$"),
                 explanation=BilingualText(
-                    ar="بتعويض $u_{n+1}$ وتبسيط المقلوب نحصل على:",
-                    fr="En substituant $u_{n+1}$ et en inversant la fraction, on obtient :",
+                    ar="Substitute $u_{n+1}$ and simplify the reciprocal:",
+                    fr="Substitute $u_{n+1}$ and simplify the reciprocal:",
                 ),
                 latex=rf"v_{{n+1}} = \frac{{1}}{{{vn_den}}} + {_fmt_frac_or_int(r)} = v_n + {_fmt_frac_or_int(r)} \implies r = {_fmt_frac_or_int(r)}",
             )
@@ -1035,29 +1035,29 @@ def _build_homographic_arith(
         expected = un_expr
         ans_kind = AnswerKind.EXPRESSION_N
         prompt = BilingualText(
-            ar="علماً أن $(v_n)$ حسابية، عبّر عن $u_n$ بدلالة $n$:",
-            fr="Sachant que $(v_n)$ est arithmétique, exprimer $u_n$ en fonction de $n$ :",
+            ar="Given that $(v_n)$ is arithmetic, express $u_n$ in terms of $n$:",
+            fr="Given that $(v_n)$ is arithmetic, express $u_n$ in terms of $n$:",
         )
         hints = [
             BilingualText(
-                ar=rf"أوجد الأساس $r$ و $v_0 = 1$ لتكتب $v_n = 1 + n r$، ثم استنتج $u_n = {alpha} + \frac{{1}}{{v_n}}$.",
-                fr=rf"Trouvez la raison $r$ et $v_0 = 1$ pour écrire $v_n = 1 + nr$, puis déduisez $u_n = {alpha} + \frac{{1}}{{v_n}}$.",
+                ar=rf"Find the common difference $r$ and $v_0 = 1$ to write $v_n = 1 + n r$, then deduce $u_n = {alpha} + \frac{{1}}{{v_n}}$.",
+                fr=rf"Find the common difference $r$ and $v_0 = 1$ to write $v_n = 1 + n r$, then deduce $u_n = {alpha} + \frac{{1}}{{v_n}}$.",
             )
         ]
         steps = [
             SolutionStep(
-                title=BilingualText(ar="تعبير المتتالية الحسابية $v_n$", fr="Expression de la suite arithmétique $v_n$"),
+                title=BilingualText(ar="Arithmetic Auxiliary Sequence $v_n$", fr="Arithmetic Auxiliary Sequence $v_n$"),
                 explanation=BilingualText(
-                    ar=rf"$(v_n)$ حسابية أساسها $r = {_fmt_frac_or_int(r)}$ وحدها الأول $v_0 = 1$، إذن:",
-                    fr=rf"$(v_n)$ est arithmétique de raison $r = {_fmt_frac_or_int(r)}$ et $v_0 = 1$, donc :",
+                    ar=rf"$(v_n)$ is arithmetic with common difference $r = {_fmt_frac_or_int(r)}$ and first term $v_0 = 1$, so:",
+                    fr=rf"$(v_n)$ is arithmetic with common difference $r = {_fmt_frac_or_int(r)}$ and first term $v_0 = 1$, so:",
                 ),
                 latex=rf"v_n = {value_latex(vn_expr)}",
             ),
             SolutionStep(
-                title=BilingualText(ar="استنتاج $u_n$ بدلالة $n$", fr="Déduction de $u_n$"),
+                title=BilingualText(ar="Express $u_n$ in Terms of $n$", fr="Express $u_n$ in Terms of $n$"),
                 explanation=BilingualText(
-                    ar=rf"بما أن $v_n = \frac{{1}}{{{vn_den}}}$ فإن $u_n = {alpha} + \frac{{1}}{{v_n}}$:",
-                    fr=rf"Comme $v_n = \frac{{1}}{{{vn_den}}}$, on a $u_n = {alpha} + \frac{{1}}{{v_n}}$ :",
+                    ar=rf"Since $v_n = \frac{{1}}{{{vn_den}}}$, we have $u_n = {alpha} + \frac{{1}}{{v_n}}$:",
+                    fr=rf"Since $v_n = \frac{{1}}{{{vn_den}}}$, we have $u_n = {alpha} + \frac{{1}}{{v_n}}$:",
                 ),
                 latex=rf"u_n = {value_latex(expected)}",
             ),
@@ -1135,18 +1135,18 @@ def _build_fixed_point_sqrt(
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="حل المعادلة $f(l) = l$", fr="Résolution de l'équation $f(l) = l$"),
+            title=BilingualText(ar="Solve the Fixed Point Equation $f(l) = l$", fr="Solve the Fixed Point Equation $f(l) = l$"),
             explanation=BilingualText(
-                ar="بما أن $(u_n)$ متقاربة و $f$ متصلة على $[0, +\\infty[$، فإن نهايتها $l \\ge 0$ تحقق $f(l) = l$:",
-                fr="Comme $(u_n)$ converge et $f$ est continue sur $[0, +\\infty[$, sa limite $l \\ge 0$ vérifie $f(l) = l$ :",
+                ar="Since $(u_n)$ converges and $f$ is continuous on $[0, +\\infty[$, its limit $l \\ge 0$ satisfies $f(l) = l$:",
+                fr="Since $(u_n)$ converges and $f$ is continuous on $[0, +\\infty[$, its limit $l \\ge 0$ satisfies $f(l) = l$:",
             ),
             latex=rf"\sqrt{{{a}l + {b}}} = l \iff l^2 - {a}l - {b} = 0 \iff (l - {l_root})(l + {neg_mag}) = 0",
         ),
         SolutionStep(
-            title=BilingualText(ar="اختيار الحل المنتمي للمجال $[0, +\\infty[$", fr="Sélection de la solution dans $[0, +\\infty[$"),
+            title=BilingualText(ar="Keep the Root in $[0, +\\infty[$", fr="Keep the Root in $[0, +\\infty[$"),
             explanation=BilingualText(
-                ar=f"بما أن $l \\ge 0$ فإن الحل السالب $-{neg_mag}$ مرفوض، ومنه:",
-                fr=f"Comme $l \\ge 0$, la racine négative $-{neg_mag}$ est écartée, d'où :",
+                ar=f"Since $l \\ge 0$, reject the negative root $-{neg_mag}$, hence:",
+                fr=f"Since $l \\ge 0$, reject the negative root $-{neg_mag}$, hence:",
             ),
             latex=rf"\lim_{{n \to +\infty}} u_n = {l_root}",
         ),
@@ -1160,8 +1160,8 @@ def _build_fixed_point_sqrt(
         difficulty=difficulty,
         answer_kind=AnswerKind.CONSTANT,
         prompt=BilingualText(
-            ar="نفترض أن المتتالية $(u_n)$ متقاربة. حدّد نهايتها $l$:",
-            fr="On admet que $(u_n)$ est convergente. Déterminer sa limite $l$ :",
+            ar="Assume $(u_n)$ converges. Determine its limit $l$:",
+            fr="Assume $(u_n)$ converges. Determine its limit $l$:",
         ),
         point=point,
         expr_latex=system_tex,
@@ -1171,8 +1171,8 @@ def _build_fixed_point_sqrt(
         indeterminate_form="fixed_point",
         hints=[
             BilingualText(
-                ar="حلّ المعادلة $f(l) = l$ بالرفع إلى المربع، ثم احتفظ بالحل الموجب المنتمي للمجال $[0, +\\infty[$.",
-                fr="Résolvez $f(l) = l$ en élevant au carré, puis gardez uniquement la solution dans $[0, +\\infty[$.",
+                ar="Solve $f(l) = l$ by squaring both sides, then keep only the non-negative root in $[0, +\\infty[$.",
+                fr="Solve $f(l) = l$ by squaring both sides, then keep only the non-negative root in $[0, +\\infty[$.",
             )
         ],
         steps=steps,
@@ -1218,18 +1218,18 @@ def _build_fixed_point_interval_trap(
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="حل المعادلة $f(l) = l$", fr="Résolution de $f(l) = l$"),
+            title=BilingualText(ar="Solve the Fixed Point Equation $f(l) = l$", fr="Solve the Fixed Point Equation $f(l) = l$"),
             explanation=BilingualText(
-                ar="نحل المعادلة $\\frac{" + num_tex.replace("u_n", "l") + "}{" + den_tex.replace("u_n", "l") + "} = l$:",
-                fr="On résout l'équation $\\frac{" + num_tex.replace("u_n", "l") + "}{" + den_tex.replace("u_n", "l") + "} = l$ :",
+                ar="Solve $\\frac{" + num_tex.replace("u_n", "l") + "}{" + den_tex.replace("u_n", "l") + "} = l$:",
+                fr="Solve $\\frac{" + num_tex.replace("u_n", "l") + "}{" + den_tex.replace("u_n", "l") + "} = l$:",
             ),
             latex=rf"l^2 - ({r1 + r2})l + ({r1 * r2}) = 0 \iff (l - ({r1}))(l - ({r2})) = 0 \implies l \in \{{{r1},\; {r2}\}}",
         ),
         SolutionStep(
-            title=BilingualText(ar="استعمال التأطير لاختيار النهاية الصحيحة", fr="Sélection grâce à l'intervalle d'encadrement"),
+            title=BilingualText(ar="Select the Valid Root Using the Interval", fr="Select the Valid Root Using the Interval"),
             explanation=BilingualText(
-                ar=rf"بما أن $u_n \in {interval_tex}$ لكل $n$، فإن $l \in {interval_tex}$؛ ومنه الحل الوحيد المقبول هو:",
-                fr=rf"Comme $u_n \in {interval_tex}$ pour tout $n$, on a $l \in {interval_tex}$, donc l'unique limite possible est :",
+                ar=rf"Since $u_n \in {interval_tex}$ for all $n$, we have $l \in {interval_tex}$; the only valid limit is:",
+                fr=rf"Since $u_n \in {interval_tex}$ for all $n$, we have $l \in {interval_tex}$; the only valid limit is:",
             ),
             latex=rf"\lim_{{n \to +\infty}} u_n = {expected}",
         ),
@@ -1243,8 +1243,8 @@ def _build_fixed_point_interval_trap(
         difficulty=difficulty,
         answer_kind=AnswerKind.CONSTANT,
         prompt=BilingualText(
-            ar="نفترض أن المتتالية $(u_n)$ متقاربة. حدّد نهايتها $l$ بالانتباه للمجال:",
-            fr="On admet que $(u_n)$ est convergente. Déterminer sa limite $l$ en tenant compte de l'intervalle :",
+            ar="Assume $(u_n)$ converges. Determine its limit $l$ within the given interval:",
+            fr="Assume $(u_n)$ converges. Determine its limit $l$ within the given interval:",
         ),
         point=point,
         expr_latex=system_tex,
@@ -1254,8 +1254,8 @@ def _build_fixed_point_interval_trap(
         indeterminate_form="fixed_point",
         hints=[
             BilingualText(
-                ar=rf"حلّ $f(l) = l$ (معادلة من الدرجة الثانية) ثم اختر الجذر الوحيد الذي ينتمي إلى ${interval_tex}$.",
-                fr=rf"Résolvez $f(l) = l$ (équation du second degré) puis retenez la seule racine appartenant à ${interval_tex}$.",
+                ar=rf"Solve $f(l) = l$ (quadratic equation), then keep the unique root in ${interval_tex}$.",
+                fr=rf"Solve $f(l) = l$ (quadratic equation), then keep the unique root in ${interval_tex}$.",
             )
         ],
         steps=steps,
@@ -1301,18 +1301,18 @@ def _build_threshold_rank(
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="تبسيط المتراجحة بدلالة $n$", fr="Simplification de l'inéquation en $n$"),
+            title=BilingualText(ar="Simplify the Inequality in $n$", fr="Simplify the Inequality in $n$"),
             explanation=BilingualText(
-                ar=rf"نعوّض $u_n$ فنجد المتراجحة المكافئة:",
-                fr=rf"En remplaçant $u_n$, on obtient l'inéquation équivalente :",
+                ar=rf"Substitute $u_n$ to obtain the equivalent inequality:",
+                fr=rf"Substitute $u_n$ to obtain the equivalent inequality:",
             ),
             latex=rf"{c_pre}\frac{{1}}{{{b}^n}} < {eps_tex} \iff {b}^n > {c * M}",
         ),
         SolutionStep(
-            title=BilingualText(ar="تحديد أصغر عدد صحيح طبيعي $n_0$", fr="Détermination du plus petit entier naturel $n_0$"),
+            title=BilingualText(ar="Find the Smallest Natural Number $n_0$", fr="Find the Smallest Natural Number $n_0$"),
             explanation=BilingualText(
-                ar=rf"بما أن ${b}^{{{target_n0 - 1}}} = {b**(target_n0 - 1)} \le {c * M} < {b**target_n0} = {b}^{{{target_n0}}}$ (أو باستعمال $\ln$):",
-                fr=rf"Comme ${b}^{{{target_n0 - 1}}} = {b**(target_n0 - 1)} \le {c * M} < {b**target_n0} = {b}^{{{target_n0}}}$ (ou avec $\ln$) :",
+                ar=rf"Since ${b}^{{{target_n0 - 1}}} = {b**(target_n0 - 1)} \le {c * M} < {b**target_n0} = {b}^{{{target_n0}}}$ (or using $\ln$):",
+                fr=rf"Since ${b}^{{{target_n0 - 1}}} = {b**(target_n0 - 1)} \le {c * M} < {b**target_n0} = {b}^{{{target_n0}}}$ (or using $\ln$):",
             ),
             latex=rf"n \ge {target_n0} \implies n_0 = {target_n0}",
         ),
@@ -1326,8 +1326,8 @@ def _build_threshold_rank(
         difficulty=difficulty,
         answer_kind=AnswerKind.CONSTANT,
         prompt=BilingualText(
-            ar="حدّد أصغر عدد صحيح طبيعي $n_0$ بحيث تتحقق المتراجحة لكل $n \\ge n_0$:",
-            fr="Déterminer le plus petit entier naturel $n_0$ tel que l'inégalité soit vérifiée pour tout $n \\ge n_0$ :",
+            ar="Find the smallest natural number $n_0$ such that the inequality holds for all $n \\ge n_0$:",
+            fr="Find the smallest natural number $n_0$ such that the inequality holds for all $n \\ge n_0$:",
         ),
         point=point,
         expr_latex=system_tex,
@@ -1337,8 +1337,8 @@ def _build_threshold_rank(
         indeterminate_form="threshold_rank",
         hints=[
             BilingualText(
-                ar=rf"حوّل المتراجحة إلى الشكل ${b}^n > {c * M}$ ثم أوجد أصغر قوة لـ ${b}$ أكبر قطعا من ${c * M}$.",
-                fr=rf"Transformez l'inéquation en ${b}^n > {c * M}$ puis trouvez la plus petite puissance de ${b}$ strictement supérieure à ${c * M}$.",
+                ar=rf"Rewrite the inequality as ${b}^n > {c * M}$, then find the smallest power of ${b}$ strictly greater than ${c * M}$.",
+                fr=rf"Rewrite the inequality as ${b}^n > {c * M}$, then find the smallest power of ${b}$ strictly greater than ${c * M}$.",
             )
         ],
         steps=steps,

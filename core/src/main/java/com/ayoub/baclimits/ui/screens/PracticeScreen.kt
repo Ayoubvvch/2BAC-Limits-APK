@@ -142,7 +142,7 @@ fun PracticeScreen(
     var formulaOverflows by remember(ui.exercise?.seed) { mutableStateOf(false) }
 
     val ex = ui.exercise
-    val isRtl = ui.lang == "ar"
+    val isRtl = false
 
     Column(
         modifier = Modifier
@@ -180,16 +180,16 @@ fun PracticeScreen(
             }
         }
 
-        // Mode Switcher Bar: Plan (DAG) | Chain (Mental Step-by-Step) | Blitz 60s
+        // Mode Switcher Bar: Step-by-Step (Default) | Plan (DAG) | Blitz 60s
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            ModePill(strings.modePlanLabel, ui.practiceMode == PracticeMode.Plan, OledColors.Primary, Modifier.weight(1f)) {
-                onSelectPracticeMode(PracticeMode.Plan)
-            }
-            ModePill(strings.modeChainLabel, ui.practiceMode == PracticeMode.Chain, OledColors.Teal, Modifier.weight(1.1f)) {
+            ModePill(strings.modeChainLabel, ui.practiceMode == PracticeMode.Chain, OledColors.Teal, Modifier.weight(1.15f)) {
                 onSelectPracticeMode(PracticeMode.Chain)
+            }
+            ModePill(strings.modePlanLabel, ui.practiceMode == PracticeMode.Plan, OledColors.Primary, Modifier.weight(0.95f)) {
+                onSelectPracticeMode(PracticeMode.Plan)
             }
             ModePill(strings.modeBlitzLabel, ui.practiceMode == PracticeMode.Blitz, OledColors.Amber, Modifier.weight(1f)) {
                 onSelectPracticeMode(PracticeMode.Blitz)
@@ -197,6 +197,7 @@ fun PracticeScreen(
         }
 
         // ==================== BLITZ 60s ARENA ====================
+        // Use clean if/else (never non-local return@Column inside Compose inline lambdas!)
         if (ui.practiceMode == PracticeMode.Blitz) {
             BlitzArenaView(
                 ui = ui,
@@ -208,8 +209,7 @@ fun PracticeScreen(
                 onSubmitBlitz = onSubmitStrategy
             )
             Spacer(modifier = Modifier.height(6.dp))
-            return@Column
-        }
+        } else {
 
         // Compact Control Strip
         Row(
@@ -819,6 +819,7 @@ fun PracticeScreen(
                 }
             }
         }
+        } // end else (Plan / Chain)
         Spacer(modifier = Modifier.height(6.dp))
     }
 }
@@ -836,155 +837,154 @@ private fun BlitzArenaView(
     val bz = ui.blitz
     val haptic = LocalHapticFeedback.current
 
-    if (!bz.active && !bz.finished) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-            shape = RoundedCornerShape(20.dp),
-            color = OledColors.Surface,
-            border = BorderStroke(1.dp, OledColors.Amber.copy(alpha = 0.5f))
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(22.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+    when {
+        !bz.active && !bz.finished -> {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                shape = RoundedCornerShape(20.dp),
+                color = OledColors.Surface,
+                border = BorderStroke(1.dp, OledColors.Amber.copy(alpha = 0.5f))
             ) {
-                Icon(Icons.Rounded.Bolt, contentDescription = null, tint = OledColors.Amber, modifier = Modifier.size(44.dp))
-                Text(strings.blitzStartTitle, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-                Text(strings.blitzStartDesc, style = MaterialTheme.typography.bodyMedium, color = OledColors.TextSecondary, textAlign = TextAlign.Center)
-                Button(
-                    onClick = onStartBlitz,
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = OledColors.Amber, contentColor = Color.Black)
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(strings.blitzStartBtn, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                    Icon(Icons.Rounded.Bolt, contentDescription = null, tint = OledColors.Amber, modifier = Modifier.size(44.dp))
+                    Text(strings.blitzStartTitle, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+                    Text(strings.blitzStartDesc, style = MaterialTheme.typography.bodyMedium, color = OledColors.TextSecondary, textAlign = TextAlign.Center)
+                    Button(
+                        onClick = onStartBlitz,
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = OledColors.Amber, contentColor = Color.Black)
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(strings.blitzStartBtn, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                    }
                 }
             }
         }
-        return
-    }
-
-    if (bz.finished) {
-        val avg = if (bz.attemptCount > 0) String.format(Locale.US, "%.1fs", bz.totalTimeSec / bz.attemptCount) else "—"
-        val fast = bz.fastestSec?.let { String.format(Locale.US, "%.1fs", it) } ?: "—"
-        val acc = if (bz.attemptCount > 0) "${(bz.correctCount * 100) / bz.attemptCount}%" else "0%"
-        Surface(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-            shape = RoundedCornerShape(20.dp),
-            color = OledColors.Surface,
-            border = BorderStroke(1.2.dp, OledColors.Primary)
-        ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(strings.blitzSummaryTitle, style = MaterialTheme.typography.titleLarge)
-                Text("${bz.score} ${strings.blitzScoreLabel}", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = OledColors.Amber)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BlitzStatTile("${bz.correctCount}/${bz.attemptCount} ($acc)", strings.blitzCorrectLabel, OledColors.Green, Modifier.weight(1f))
-                    BlitzStatTile("${bz.bestStreak}", strings.blitzBestStreakLabel, OledColors.Amber, Modifier.weight(1f))
+        bz.finished -> {
+            val avg = if (bz.attemptCount > 0) String.format(Locale.US, "%.1fs", bz.totalTimeSec / bz.attemptCount) else "—"
+            val fast = bz.fastestSec?.let { String.format(Locale.US, "%.1fs", it) } ?: "—"
+            val acc = if (bz.attemptCount > 0) "${(bz.correctCount * 100) / bz.attemptCount}%" else "0%"
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                shape = RoundedCornerShape(20.dp),
+                color = OledColors.Surface,
+                border = BorderStroke(1.2.dp, OledColors.Primary)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(strings.blitzSummaryTitle, style = MaterialTheme.typography.titleLarge)
+                    Text("${bz.score} ${strings.blitzScoreLabel}", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = OledColors.Amber)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BlitzStatTile("${bz.correctCount}/${bz.attemptCount} ($acc)", strings.blitzCorrectLabel, OledColors.Green, Modifier.weight(1f))
+                        BlitzStatTile("${bz.bestStreak}", strings.blitzBestStreakLabel, OledColors.Amber, Modifier.weight(1f))
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BlitzStatTile(avg, strings.blitzAvgTimeLabel, OledColors.Teal, Modifier.weight(1f))
+                        BlitzStatTile(fast, strings.blitzFastestLabel, OledColors.Primary, Modifier.weight(1f))
+                    }
+                    Button(
+                        onClick = onStartBlitz,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = OledColors.Primary)
+                    ) {
+                        Text(strings.blitzRetryBtn, fontWeight = FontWeight.ExtraBold)
+                    }
                 }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BlitzStatTile(avg, strings.blitzAvgTimeLabel, OledColors.Teal, Modifier.weight(1f))
-                    BlitzStatTile(fast, strings.blitzFastestLabel, OledColors.Primary, Modifier.weight(1f))
+            }
+        }
+        else -> {
+            val mult = minOf(3, 1 + (bz.streak / 3))
+            val timerColor = if (bz.remainingSec <= 12) OledColors.Red else OledColors.Amber
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                BlitzHeaderBadge("${bz.remainingSec}s", timerColor, Modifier.weight(1f))
+                BlitzHeaderBadge("${bz.score} ${strings.blitzScoreLabel}", OledColors.Green, Modifier.weight(1f))
+                BlitzHeaderBadge("×$mult  🔥${bz.streak}", OledColors.Primary, Modifier.weight(1f))
+            }
+
+            if (bz.lastFeedback != null) {
+                val ok = bz.lastFeedbackCorrect == true
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (ok) OledColors.GreenSoft else OledColors.RedSoft
+                ) {
+                    Text(
+                        text = bz.lastFeedback,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (ok) OledColors.Green else OledColors.Red,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            val card = bz.currentExercise
+            if (card != null) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = OledColors.Background,
+                    border = BorderStroke(1.dp, OledColors.BorderStrong)
+                ) {
+                    KaTeXFormulaView(
+                        latex = card.fullLimitLatex,
+                        displayMode = true,
+                        fontPx = 21f,
+                        minScale = 0.68f,
+                        centerWhenFits = true,
+                        minHeightDp = 80
+                    )
+                }
+                OrderedPlanBar(
+                    selectedTools = bz.selectedTools,
+                    toolById = { ui.toolById(it) },
+                    lang = ui.lang,
+                    isRtl = isRtl,
+                    strings = strings,
+                    onClear = onClearBlitzTools,
+                    onMoveEarlier = {},
+                    onMoveLater = {},
+                    onRemove = onToggleTool
+                )
+                val tools = ui.toolsForActiveChapter
+                val columns = if (ui.selectedChapter == "sequences") 2 else 3
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    tools.chunked(columns).forEach { rowTools ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            rowTools.forEach { tool ->
+                                val idx = bz.selectedTools.indexOf(tool.id)
+                                StrategyToolTile(
+                                    tool = tool,
+                                    lang = ui.lang,
+                                    orderNumber = if (idx >= 0) idx + 1 else null,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onToggleTool(tool.id)
+                                    }
+                                )
+                            }
+                            repeat(columns - rowTools.size) { Spacer(modifier = Modifier.weight(1f)) }
+                        }
+                    }
                 }
                 Button(
-                    onClick = onStartBlitz,
+                    onClick = onSubmitBlitz,
+                    enabled = bz.selectedTools.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(13.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = OledColors.Primary)
+                    colors = ButtonDefaults.buttonColors(containerColor = OledColors.Green, contentColor = Color.Black)
                 ) {
-                    Text(strings.blitzRetryBtn, fontWeight = FontWeight.ExtraBold)
+                    Text(strings.checkPlanBtn, fontWeight = FontWeight.ExtraBold)
                 }
             }
-        }
-        return
-    }
-
-    // Active Blitz Loop
-    val mult = minOf(3, 1 + (bz.streak / 3))
-    val timerColor = if (bz.remainingSec <= 12) OledColors.Red else OledColors.Amber
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        BlitzHeaderBadge("${bz.remainingSec}s", timerColor, Modifier.weight(1f))
-        BlitzHeaderBadge("${bz.score} ${strings.blitzScoreLabel}", OledColors.Green, Modifier.weight(1f))
-        BlitzHeaderBadge("×$mult  🔥${bz.streak}", OledColors.Primary, Modifier.weight(1f))
-    }
-
-    if (bz.lastFeedback != null) {
-        val ok = bz.lastFeedbackCorrect == true
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp),
-            color = if (ok) OledColors.GreenSoft else OledColors.RedSoft
-        ) {
-            Text(
-                text = bz.lastFeedback,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (ok) OledColors.Green else OledColors.Red,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-
-    val card = bz.currentExercise
-    if (card != null) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = OledColors.Background,
-            border = BorderStroke(1.dp, OledColors.BorderStrong)
-        ) {
-            KaTeXFormulaView(
-                latex = card.fullLimitLatex,
-                displayMode = true,
-                fontPx = 21f,
-                minScale = 0.68f,
-                centerWhenFits = true,
-                minHeightDp = 80
-            )
-        }
-        OrderedPlanBar(
-            selectedTools = bz.selectedTools,
-            toolById = { ui.toolById(it) },
-            lang = ui.lang,
-            isRtl = isRtl,
-            strings = strings,
-            onClear = onClearBlitzTools,
-            onMoveEarlier = {},
-            onMoveLater = {},
-            onRemove = onToggleTool
-        )
-        val tools = ui.toolsForActiveChapter
-        val columns = if (ui.selectedChapter == "sequences") 2 else 3
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            tools.chunked(columns).forEach { rowTools ->
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    rowTools.forEach { tool ->
-                        val idx = bz.selectedTools.indexOf(tool.id)
-                        StrategyToolTile(
-                            tool = tool,
-                            lang = ui.lang,
-                            orderNumber = if (idx >= 0) idx + 1 else null,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onToggleTool(tool.id)
-                            }
-                        )
-                    }
-                    repeat(columns - rowTools.size) { Spacer(modifier = Modifier.weight(1f)) }
-                }
-            }
-        }
-        Button(
-            onClick = onSubmitBlitz,
-            enabled = bz.selectedTools.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-            shape = RoundedCornerShape(13.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = OledColors.Green, contentColor = Color.Black)
-        ) {
-            Text(strings.checkPlanBtn, fontWeight = FontWeight.ExtraBold)
         }
     }
 }

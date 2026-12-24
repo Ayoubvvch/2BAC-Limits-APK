@@ -64,18 +64,18 @@ def _build_ln_croissance_inf(
 
         steps = [
             SolutionStep(
-                title=BilingualText(ar="التحقق من الشكل غير المحدد", fr="Forme indéterminée"),
+                title=BilingualText(ar="Identify the Indeterminate Form", fr="Identify the Indeterminate Form"),
                 explanation=BilingualText(
-                    ar=r"عند $+\infty$ لدينا $\ln(" + arg_tex + r") \to +\infty$ و $" + den_tex + r" \to +\infty$، إذن شكل غير محدد $\frac{\infty}{\infty}$.",
-                    fr=r"En $+\infty$, $\ln(" + arg_tex + r") \to +\infty$ et $" + den_tex + r" \to +\infty$, d'où la FI $\frac{\infty}{\infty}$.",
+                    ar=r"As $x \to +\infty$, $\ln(" + arg_tex + r") \to +\infty$ and $" + den_tex + r" \to +\infty$, giving the Indeterminate Form $\frac{\infty}{\infty}$.",
+                    fr=r"As $x \to +\infty$, $\ln(" + arg_tex + r") \to +\infty$ and $" + den_tex + r" \to +\infty$, giving the Indeterminate Form $\frac{\infty}{\infty}$.",
                 ),
-                latex=rf"\lim_{{x \to +\infty}} {full_tex} \quad \left(\text{{FI }} \frac{{\infty}}{{\infty}}\right)",
+                latex=rf"\lim_{{x \to +\infty}} {full_tex} \quad \left(\text{{Indet. Form }} \frac{{\infty}}{{\infty}}\right)",
             ),
             SolutionStep(
-                title=BilingualText(ar="استعمال النهاية الأساسية للمقارنة", fr="Croissance comparée logarithmique"),
+                title=BilingualText(ar="Standard Logarithmic Growth Limit", fr="Standard Logarithmic Growth Limit"),
                 explanation=BilingualText(
-                    ar=rf"نستعمل النهاية الأساسية $\lim_{{t \to +\infty}} \frac{{\ln t}}{{t^{{{p}}}}} = 0$ (بعد وضع $t = {arg_tex} \to +\infty$):",
-                    fr=rf"On utilise la limite usuelle $\lim_{{t \to +\infty}} \frac{{\ln t}}{{t^{{{p}}}}} = 0$ (en posant $t = {arg_tex} \to +\infty$) :",
+                    ar=rf"Apply the Standard Limit $\lim_{{t \to +\infty}} \frac{{\ln t}}{{t^{{{p}}}}} = 0$ (setting $t = {arg_tex} \to +\infty$):",
+                    fr=rf"Apply the Standard Limit $\lim_{{t \to +\infty}} \frac{{\ln t}}{{t^{{{p}}}}} = 0$ (setting $t = {arg_tex} \to +\infty$):",
                 ),
                 latex=rf"\lim_{{x \to +\infty}} {full_tex} = 0",
             ),
@@ -102,18 +102,18 @@ def _build_ln_croissance_inf(
         den_tail = "" if f == 0 else rf"\frac{{{abs(f)}}}{{{xp_tex}}}"
         steps = [
             SolutionStep(
-                title=BilingualText(ar="التعميل بالحد الأكبر درجة", fr="Factorisation par le terme dominant"),
+                title=BilingualText(ar="Factor Out the Dominant Term", fr="Factor Out the Dominant Term"),
                 explanation=BilingualText(
-                    ar=rf"نُعمّل البسط والمقام بـ ${xp_tex}$ لاستغلال $\lim_{{x \to +\infty}} \frac{{\ln({arg_tex})}}{{{xp_tex}}} = 0$:",
-                    fr=rf"On factorise numérateur et dénominateur par ${xp_tex}$ pour utiliser $\lim_{{x \to +\infty}} \frac{{\ln({arg_tex})}}{{{xp_tex}}} = 0$ :",
+                    ar=rf"Factor numerator and denominator by ${xp_tex}$ to apply $\lim_{{x \to +\infty}} \frac{{\ln({arg_tex})}}{{{xp_tex}}} = 0$:",
+                    fr=rf"Factor numerator and denominator by ${xp_tex}$ to apply $\lim_{{x \to +\infty}} \frac{{\ln({arg_tex})}}{{{xp_tex}}} = 0$:",
                 ),
                 latex=rf"{full_tex} = \frac{{{d} {'+' if a > 0 else '-'} {a_abs}\frac{{{ln_tex}}}{{{xp_tex}}}}}{{{e} {den_sign} {den_tail}}}",
             ),
             SolutionStep(
-                title=BilingualText(ar="المرور إلى النهاية", fr="Passage à la limite"),
+                title=BilingualText(ar="Take the Limit", fr="Take the Limit"),
                 explanation=BilingualText(
-                    ar=rf"بما أن $\frac{{\ln({arg_tex})}}{{{xp_tex}}} \to 0$ فإن النهاية تساوي:",
-                    fr=rf"Comme $\frac{{\ln({arg_tex})}}{{{xp_tex}}} \to 0$, on obtient :",
+                    ar=rf"Since $\frac{{\ln({arg_tex})}}{{{xp_tex}}} \to 0$, we get:",
+                    fr=rf"Since $\frac{{\ln({arg_tex})}}{{{xp_tex}}} \to 0$, we get:",
                 ),
                 latex=rf"\lim_{{x \to +\infty}} {full_tex} = {value_latex(expected)}",
             ),
@@ -133,8 +133,8 @@ def _build_ln_croissance_inf(
         indeterminate_form="oo/oo",
         hints=[
             BilingualText(
-                ar=r"عمّل بأكبر قوة لـ $x$ واستعمل النهاية الأساسية $\lim_{x \to +\infty} \frac{\ln x}{x^n} = 0$.",
-                fr=r"Factorisez par la plus grande puissance de $x$ et utilisez $\lim_{x \to +\infty} \frac{\ln x}{x^n} = 0$.",
+                ar=r"Factor out the highest power of $x$ and apply the Standard Limit $\lim_{x \to +\infty} \frac{\ln x}{x^n} = 0$.",
+                fr=r"Factor out the highest power of $x$ and apply the Standard Limit $\lim_{x \to +\infty} \frac{\ln x}{x^n} = 0$.",
             )
         ],
         steps=steps,
@@ -166,10 +166,10 @@ def _build_ln_zero_plus(
         core_tex = rf"{a_pre}{xp_tex}(\ln x)^2"
         full_tex = core_tex if d == 0 else signed_combo_latex(core_tex, "+" if d > 0 else "-", str(abs(d)))
         expected = sp.Integer(d)
-        hint_ar = r"اكتب $x(\ln x)^2 = 4\left(\sqrt{x}\ln(\sqrt{x})\right)^2$ واستعمل $\lim_{t \to 0^+} t\ln t = 0$."
-        hint_fr = r"Écrivez $x(\ln x)^2 = 4\left(\sqrt{x}\ln(\sqrt{x})\right)^2$ et utilisez $\lim_{t \to 0^+} t\ln t = 0$."
-        step_expl_ar = r"بوضع $t = \sqrt{x} \to 0^+$ نجد $x(\ln x)^2 = 4(t \ln t)^2 \to 0$، ومنه:"
-        step_expl_fr = r"En posant $t = \sqrt{x} \to 0^+$, on a $x(\ln x)^2 = 4(t \ln t)^2 \to 0$, d'où :"
+        hint_ar = r"Rewrite $x(\ln x)^2 = 4\left(\sqrt{x}\ln(\sqrt{x})\right)^2$ and apply the Standard Limit $\lim_{t \to 0^+} t\ln t = 0$."
+        hint_fr = r"Rewrite $x(\ln x)^2 = 4\left(\sqrt{x}\ln(\sqrt{x})\right)^2$ and apply the Standard Limit $\lim_{t \to 0^+} t\ln t = 0$."
+        step_expl_ar = r"Setting $t = \sqrt{x} \to 0^+$ gives $x(\ln x)^2 = 4(t \ln t)^2 \to 0$, hence:"
+        step_expl_fr = r"Setting $t = \sqrt{x} \to 0^+$ gives $x(\ln x)^2 = 4(t \ln t)^2 \to 0$, hence:"
         sub_pat = "ln_zero_plus_sq"
     else:
         inner = sp.Integer(a) * sp.log(sp.Integer(b) * X) + sp.Integer(c)
@@ -179,23 +179,23 @@ def _build_ln_zero_plus(
         core_tex = rf"{xp_tex}\left({inner_tex}\right)" if c != 0 else rf"{a_pre}{xp_tex}\ln({bx_tex})"
         full_tex = core_tex if d == 0 else signed_combo_latex(core_tex, "+" if d > 0 else "-", str(abs(d)))
         expected = sp.Integer(d)
-        hint_ar = r"انشر التعبير واستعمل النهاية الأساسية $\lim_{x \to 0^+} x^n \ln x = 0$."
-        hint_fr = r"Développez puis utilisez la limite usuelle $\lim_{x \to 0^+} x^n \ln x = 0$."
-        step_expl_ar = rf"نستعمل $\ln({bx_tex}) = \ln {b} + \ln x$ والنهاية الأساسية $\lim_{{x \to 0^+}} {xp_tex}\ln x = 0$:" if b > 1 else rf"ننشر ونستعمل النهاية الأساسية $\lim_{{x \to 0^+}} {xp_tex}\ln x = 0$:"
-        step_expl_fr = rf"On écrit $\ln({bx_tex}) = \ln {b} + \ln x$ puis on utilise $\lim_{{x \to 0^+}} {xp_tex}\ln x = 0$ :" if b > 1 else rf"On développe puis on utilise $\lim_{{x \to 0^+}} {xp_tex}\ln x = 0$ :"
+        hint_ar = r"Expand the expression and apply the Standard Limit $\lim_{x \to 0^+} x^n \ln x = 0$."
+        hint_fr = r"Expand the expression and apply the Standard Limit $\lim_{x \to 0^+} x^n \ln x = 0$."
+        step_expl_ar = rf"Rewrite $\ln({bx_tex}) = \ln {b} + \ln x$ and apply the Standard Limit $\lim_{{x \to 0^+}} {xp_tex}\ln x = 0$:" if b > 1 else rf"Expand and apply the Standard Limit $\lim_{{x \to 0^+}} {xp_tex}\ln x = 0$:"
+        step_expl_fr = rf"Rewrite $\ln({bx_tex}) = \ln {b} + \ln x$ and apply the Standard Limit $\lim_{{x \to 0^+}} {xp_tex}\ln x = 0$:" if b > 1 else rf"Expand and apply the Standard Limit $\lim_{{x \to 0^+}} {xp_tex}\ln x = 0$:"
         sub_pat = "ln_zero_plus_basic"
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="التحقق من الشكل غير المحدد عند $0^+$", fr="Forme indéterminée en $0^+$"),
+            title=BilingualText(ar="Indeterminate Form at $0^+$", fr="Indeterminate Form at $0^+$"),
             explanation=BilingualText(
-                ar=r"عند $0^+$ لدينا $x \to 0^+$ و $\ln x \to -\infty$، ما يعطي شكلاً غير محدد $0 \times (-\infty)$.",
-                fr=r"En $0^+$, $x \to 0^+$ et $\ln x \to -\infty$, soit une FI $0 \times (-\infty)$.",
+                ar=r"As $x \to 0^+$, $x \to 0^+$ and $\ln x \to -\infty$, giving the Indeterminate Form $0 \times (-\infty)$.",
+                fr=r"As $x \to 0^+$, $x \to 0^+$ and $\ln x \to -\infty$, giving the Indeterminate Form $0 \times (-\infty)$.",
             ),
-            latex=rf"\lim_{{x \to 0^+}} \left({full_tex}\right) \quad (\text{{FI }} 0 \times \infty)",
+            latex=rf"\lim_{{x \to 0^+}} \left({full_tex}\right) \quad (\text{{Indet. Form }} 0 \times \infty)",
         ),
         SolutionStep(
-            title=BilingualText(ar="تطبيق النهاية اللوغاريتمية الأساسية", fr="Application de la limite usuelle"),
+            title=BilingualText(ar="Apply the Standard Logarithmic Limit", fr="Apply the Standard Logarithmic Limit"),
             explanation=BilingualText(ar=step_expl_ar, fr=step_expl_fr),
             latex=rf"\lim_{{x \to 0^+}} \left({full_tex}\right) = {value_latex(expected)}",
         ),
@@ -280,18 +280,18 @@ def _build_ln_inf_minus_inf(
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="التحقق من الشكل غير المحدد", fr="Forme indéterminée"),
+            title=BilingualText(ar="Identify the Indeterminate Form", fr="Identify the Indeterminate Form"),
             explanation=BilingualText(
-                ar=r"عند $+\infty$ نحصل على الشكل غير المحدد $\infty - \infty$.",
-                fr=r"En $+\infty$, on obtient une forme indéterminée $\infty - \infty$.",
+                ar=r"As $x \to +\infty$, we get the Indeterminate Form $\infty - \infty$.",
+                fr=r"As $x \to +\infty$, we get the Indeterminate Form $\infty - \infty$.",
             ),
-            latex=rf"\lim_{{x \to +\infty}} \left({full_tex}\right) \quad (\text{{FI }} \infty - \infty)",
+            latex=rf"\lim_{{x \to +\infty}} \left({full_tex}\right) \quad (\text{{Indet. Form }} \infty - \infty)",
         ),
         SolutionStep(
-            title=BilingualText(ar=rf"التعميل بـ ${xp_tex}$ والمقارنة", fr=rf"Factorisation par ${xp_tex}$ et croissance comparée"),
+            title=BilingualText(ar=rf"Factor Out ${xp_tex}$ and Compare Growth", fr=rf"Factor Out ${xp_tex}$ and Compare Growth"),
             explanation=BilingualText(
-                ar=rf"نُعمّل بـ ${xp_tex}$ ونستعمل $\lim_{{x \to +\infty}} \frac{{\ln({arg_tex})}}{{{xp_tex}}} = 0$:",
-                fr=rf"On factorise par ${xp_tex}$ et on utilise $\lim_{{x \to +\infty}} \frac{{\ln({arg_tex})}}{{{xp_tex}}} = 0$ :",
+                ar=rf"Factor out ${xp_tex}$ and apply $\lim_{{x \to +\infty}} \frac{{\ln({arg_tex})}}{{{xp_tex}}} = 0$:",
+                fr=rf"Factor out ${xp_tex}$ and apply $\lim_{{x \to +\infty}} \frac{{\ln({arg_tex})}}{{{xp_tex}}} = 0$:",
             ),
             latex=rf"{full_tex} = {xp_tex}\left({a} {'-' if b > 0 else '+'} {b_abs}\frac{{\ln({arg_tex})}}{{{xp_tex}}}\right) \to {value_latex(expected)}",
         ),
@@ -310,8 +310,8 @@ def _build_ln_inf_minus_inf(
         indeterminate_form="oo - oo",
         hints=[
             BilingualText(
-                ar=rf"عمّل بـ ${xp_tex}$ لتحويل $\infty - \infty$ إلى جداء ثم طبّق $\frac{{\ln x}}{{{xp_tex}}} \to 0$.",
-                fr=rf"Factorisez par ${xp_tex}$ puis utilisez $\lim_{{x \to +\infty}} \frac{{\ln x}}{{{xp_tex}}} = 0$.",
+                ar=rf"Factor out ${xp_tex}$ to turn $\infty - \infty$ into a product, then apply $\lim_{{x \to +\infty}} \frac{{\ln x}}{{{xp_tex}}} = 0$.",
+                fr=rf"Factor out ${xp_tex}$ to turn $\infty - \infty$ into a product, then apply $\lim_{{x \to +\infty}} \frac{{\ln x}}{{{xp_tex}}} = 0$.",
             )
         ],
         steps=steps,
@@ -347,18 +347,18 @@ def _build_ln_ratio_of_logs(
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="التعميل بالحد الأكبر داخل كل لوغاريتم", fr="Factorisation par le terme dominant dans chaque ln"),
+            title=BilingualText(ar="Factor Out the Dominant Term Inside Each Logarithm", fr="Factor Out the Dominant Term Inside Each Logarithm"),
             explanation=BilingualText(
-                ar=rf"عند $+\infty$ نكتب $\ln({p1_tex}) = {p}\ln x + \ln\left({a} + \dots\right)$ و $\ln({p2_tex}) = {q}\ln x + \ln\left({d} + \dots\right)$.",
-                fr=rf"En $+\infty$, on factorise par $x^{{{p}}}$ et $x^{{{q}}}$ dans chaque $\ln$ : $\ln({p1_tex}) = {p}\ln x + \ln({a} + \dots)$ et $\ln({p2_tex}) = {q}\ln x + \ln({d} + \dots)$.",
+                ar=rf"As $x \to +\infty$, factor by $x^{{{p}}}$ and $x^{{{q}}}$ inside each $\ln$: $\ln({p1_tex}) = {p}\ln x + \ln\left({a} + \dots\right)$ and $\ln({p2_tex}) = {q}\ln x + \ln\left({d} + \dots\right)$.",
+                fr=rf"As $x \to +\infty$, factor by $x^{{{p}}}$ and $x^{{{q}}}$ inside each $\ln$: $\ln({p1_tex}) = {p}\ln x + \ln\left({a} + \dots\right)$ and $\ln({p2_tex}) = {q}\ln x + \ln\left({d} + \dots\right)$.",
             ),
             latex=rf"{full_tex} = \frac{{{p} + \frac{{\ln({a} + \dots)}}{{\ln x}}}}{{{q} + \frac{{\ln({d} + \dots)}}{{\ln x}}}}",
         ),
         SolutionStep(
-            title=BilingualText(ar="الاختزال بـ $\\ln x$ وحساب النهاية", fr="Simplification par $\\ln x$ et conclusion"),
+            title=BilingualText(ar="Cancel $\\ln x$ and Evaluate", fr="Cancel $\\ln x$ and Evaluate"),
             explanation=BilingualText(
-                ar=r"بما أن $\ln x \to +\infty$ فإن الكسور الإضافية تؤول إلى $0$ ونحصل على:",
-                fr=r"Comme $\ln x \to +\infty$, les termes résiduels tendent vers $0$ et il vient :",
+                ar=r"Since $\ln x \to +\infty$, the residual fractions tend to $0$, giving:",
+                fr=r"Since $\ln x \to +\infty$, the residual fractions tend to $0$, giving:",
             ),
             latex=rf"\lim_{{x \to +\infty}} {full_tex} = {value_latex(expected)}",
         ),
@@ -377,8 +377,8 @@ def _build_ln_ratio_of_logs(
         indeterminate_form="oo/oo",
         hints=[
             BilingualText(
-                ar=r"عمّل بأكبر قوة لـ $x$ داخل كل $\ln$ واستعمل $\ln(A \cdot B) = \ln A + \ln B$ ثم اختزل بـ $\ln x$.",
-                fr=r"Factorisez par le terme de plus haut degré dans chaque $\ln$, utilisez $\ln(AB)=\ln A + \ln B$ puis simplifiez par $\ln x$.",
+                ar=r"Factor out the highest power of $x$ inside each $\ln$, apply $\ln(A \cdot B) = \ln A + \ln B$, then cancel $\ln x$.",
+                fr=r"Factor out the highest power of $x$ inside each $\ln$, apply $\ln(A \cdot B) = \ln A + \ln B$, then cancel $\ln x$.",
             )
         ],
         steps=steps,
@@ -411,18 +411,18 @@ def _build_ln_x_diff_inf(
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="تحويل فرق اللوغاريتمين إلى لوغاريتم خارج", fr="Propriété $\\ln A - \\ln B = \\ln(A/B)$"),
+            title=BilingualText(ar="Logarithm Quotient Property $\\ln A - \\ln B = \\ln(A/B)$", fr="Logarithm Quotient Property $\\ln A - \\ln B = \\ln(A/B)$"),
             explanation=BilingualText(
-                ar=r"عند $+\infty$ لدينا $\infty \times 0$. نجمع اللوغاريتمين ثم نُظهر الشكل $\ln(1 + u)$:",
-                fr=r"En $+\infty$, on a une FI $\infty \times 0$. On regroupe les logarithmes pour faire apparaître $\ln(1 + u)$ :",
+                ar=r"As $x \to +\infty$, we have the Indeterminate Form $\infty \times 0$. Combine the logarithms to reveal $\ln(1 + u)$:",
+                fr=r"As $x \to +\infty$, we have the Indeterminate Form $\infty \times 0$. Combine the logarithms to reveal $\ln(1 + u)$:",
             ),
             latex=rf"{full_tex} = x\ln\left(\frac{{{u1_tex}}}{{{u2_tex}}}\right) = x\ln\left(1 + \frac{{{diff_ab}}}{{{u2_tex}}}\right)",
         ),
         SolutionStep(
-            title=BilingualText(ar=r"استعمال $\lim_{u \to 0} \frac{\ln(1+u)}{u} = 1$", fr=r"Utilisation de $\lim_{u \to 0} \frac{\ln(1+u)}{u} = 1$"),
+            title=BilingualText(ar=r"Apply $\lim_{u \to 0} \frac{\ln(1+u)}{u} = 1$", fr=r"Apply $\lim_{u \to 0} \frac{\ln(1+u)}{u} = 1$"),
             explanation=BilingualText(
-                ar=rf"نضع $u = \frac{{{diff_ab}}}{{{u2_tex}}} \to 0$ عند $x \to +\infty$ فنكتب:",
-                fr=rf"En posant $u = \frac{{{diff_ab}}}{{{u2_tex}}} \to 0$ lorsque $x \to +\infty$ :",
+                ar=rf"Set $u = \frac{{{diff_ab}}}{{{u2_tex}}} \to 0$ as $x \to +\infty$:",
+                fr=rf"Set $u = \frac{{{diff_ab}}}{{{u2_tex}}} \to 0$ as $x \to +\infty$:",
             ),
             latex=rf"\lim_{{x \to +\infty}} \frac{{{diff_ab}x}}{{{u2_tex}}} \cdot \frac{{\ln(1 + u)}}{{u}} = \frac{{{diff_ab}}}{{{k}}} = {value_latex(expected)}",
         ),
@@ -441,8 +441,8 @@ def _build_ln_x_diff_inf(
         indeterminate_form="oo * 0",
         hints=[
             BilingualText(
-                ar=r"استعمل الخاصية $\ln A - \ln B = \ln\left(\frac{A}{B}\right)$ واكتب الكسر على شكل $1 + u(x)$ حيث $u(x) \to 0$.",
-                fr=r"Utilisez $\ln A - \ln B = \ln(A/B)$ puis écrivez le quotient sous la forme $1 + u(x)$ avec $u(x) \to 0$.",
+                ar=r"Use $\ln A - \ln B = \ln\left(\frac{A}{B}\right)$ and rewrite the fraction as $1 + u(x)$ with $u(x) \to 0$.",
+                fr=r"Use $\ln A - \ln B = \ln\left(\frac{A}{B}\right)$ and rewrite the fraction as $1 + u(x)$ with $u(x) \to 0$.",
             )
         ],
         steps=steps,

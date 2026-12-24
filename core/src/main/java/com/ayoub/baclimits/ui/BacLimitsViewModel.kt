@@ -62,9 +62,9 @@ data class BlitzState(
 )
 
 data class BacLimitsUiState(
-    val lang: String = "ar",
+    val lang: String = "en",
     val selectedTab: MainTab = MainTab.Practice,
-    val practiceMode: PracticeMode = PracticeMode.Plan,
+    val practiceMode: PracticeMode = PracticeMode.Chain,
     val username: String = "ayoub",
     val displayName: String = "Ayoub",
     val isInitializingEngine: Boolean = true,
@@ -350,10 +350,12 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
     fun toggleHighlighted() = _uiState.update { it.copy(showHighlighted = !it.showHighlighted) }
 
     fun toggleLanguage() {
+        // App is unified in English (LTR)
         val st = _uiState.value
-        val next = if (st.lang == "ar") "fr" else "ar"
-        repo.saveLang(st.username, next)
-        _uiState.update { it.copy(lang = next) }
+        if (st.lang != "en") {
+            repo.saveLang(st.username, "en")
+            _uiState.update { it.copy(lang = "en") }
+        }
     }
 
     fun setInstantSightMode(enabled: Boolean) {
@@ -406,7 +408,7 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                 selectedTechnique = technique,
                 showTechniqueSheet = false,
                 selectedTools = emptyList(),
-                practiceMode = if (it.practiceMode == PracticeMode.Blitz) PracticeMode.Plan else it.practiceMode
+                practiceMode = if (it.practiceMode == PracticeMode.Blitz) PracticeMode.Chain else it.practiceMode
             )
         }
         loadNextExercise(chapter = nextChapter, technique = technique, difficulty = _uiState.value.selectedDifficulty, seed = null)
@@ -713,8 +715,13 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun loadNextBlitzCard(chapter: String) {
+        val username = _uiState.value.username
         ioExecutor.execute {
-            val res = repo.nextBlitzExercise(chapter)
+            val res = try {
+                repo.nextBlitzExercise(chapter = chapter, username = username)
+            } catch (t: Throwable) {
+                Result.failure(t)
+            }
             mainHandler.post {
                 res.onSuccess { ex ->
                     _uiState.update {
@@ -723,6 +730,15 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                                 currentExercise = ex,
                                 selectedTools = emptyList(),
                                 questionStartedMs = SystemClock.elapsedRealtime()
+                            )
+                        )
+                    }
+                }.onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            blitz = it.blitz.copy(
+                                lastFeedback = err.message ?: "Could not load next blitz exercise",
+                                lastFeedbackCorrect = false
                             )
                         )
                     }
@@ -739,7 +755,11 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
         val dtSec = ((SystemClock.elapsedRealtime() - bz.questionStartedMs).coerceAtLeast(100L)) / 1000.0
         val chosen = bz.selectedTools
         ioExecutor.execute {
-            val res = repo.gradeBlitzStrategy(ex.seed, chosen)
+            val res = try {
+                repo.gradeBlitzStrategy(ex.seed, chosen)
+            } catch (t: Throwable) {
+                Result.failure(t)
+            }
             val grade = res.getOrNull() ?: return@execute
             mainHandler.post {
                 val cur = _uiState.value.blitz

@@ -175,7 +175,7 @@ private fun HistoryItemCard(
         false -> Triple(strings.statusFail, OledColors.Red, OledColors.RedSoft)
         null -> Triple(strings.statusPending, OledColors.Amber, OledColors.AmberSoft)
     }
-    val isRtl = strings.langCode == "ar"
+    val isRtl = false
 
     Surface(
         modifier = Modifier

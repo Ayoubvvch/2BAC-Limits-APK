@@ -23,18 +23,8 @@ class LimitsRepository(
 
     fun ensureLocalSession(): Pair<String, String> {
         val savedUser = prefs.getString(KEY_ACTIVE_USER, null)?.trim()?.takeIf { it.isNotEmpty() }
-        val savedLang = prefs.getString(KEY_APP_LANG, null)?.takeIf { it == "ar" || it == "fr" }
-
-        val (user, lang) = if (savedUser != null) {
-            savedUser to (savedLang ?: "ar")
-        } else {
-            val existing = db.getLastActiveStudent()
-            if (existing != null) {
-                existing.first to (savedLang ?: existing.second)
-            } else {
-                DEFAULT_PROFILE to (savedLang ?: "ar")
-            }
-        }
+        val user = savedUser ?: db.getLastActiveStudent()?.first ?: DEFAULT_PROFILE
+        val lang = "en"
 
         val key = db.ensureStudent(user, lang)
         prefs.edit()
@@ -54,9 +44,8 @@ class LimitsRepository(
     }
 
     fun saveLang(username: String, lang: String) {
-        val cleanLang = if (lang == "fr") "fr" else "ar"
-        prefs.edit().putString(KEY_APP_LANG, cleanLang).apply()
-        db.updateLang(username, cleanLang)
+        prefs.edit().putString(KEY_APP_LANG, "en").apply()
+        db.updateLang(username, "en")
     }
 
     fun isInstantSightMode(): Boolean = prefs.getBoolean(KEY_INSTANT_SIGHT, true)
@@ -96,21 +85,13 @@ class LimitsRepository(
 
             val activeIncomplete = db.getActiveIncompleteSeed(username)
             if (activeIncomplete != null && cleanSeed != activeIncomplete.uppercase()) {
-                val msg = if (lang == "fr") {
-                    "Terminez d'abord l'exercice en cours (vérifiez votre plan ou affichez la stratégie)."
-                } else {
-                    "أكمل التمرين الحالي أولاً (تحقق من خطتك أو اعرض الخطة الكاملة)."
-                }
-                return Result.failure(IllegalStateException(msg))
+                return Result.failure(
+                    IllegalStateException("Finish the active exercise first (verify your plan or reveal the strategy).")
+                )
             }
 
             if (cleanSeed != null && !engine.isValidSeed(cleanSeed)) {
-                val msg = if (lang == "fr") {
-                    "Code d'exercice (Seed) invalide."
-                } else {
-                    "كود التمرين (Seed) غير صالح."
-                }
-                return Result.failure(IllegalArgumentException(msg))
+                return Result.failure(IllegalArgumentException("Invalid exercise seed code."))
             }
 
             val ctx = db.getAdaptiveContext(username)
@@ -264,14 +245,48 @@ class LimitsRepository(
         }
     }
 
-    fun nextBlitzExercise(chapter: String, technique: String = "adaptive", difficulty: Int = 0): Result<ExerciseData> {
+    fun nextBlitzExercise(
+        chapter: String,
+        technique: String = "adaptive",
+        difficulty: Int = 0,
+        username: String = ""
+    ): Result<ExerciseData> {
         return try {
             val engine = OfflineLimitsEngineHolder.get()
+            val normChap = if (chapter == "sequences") "sequences" else "limits"
+            val chapTechs = CurriculumCatalog.techniquesForChapter(normChap)
+            val chosenTech: String
+            val chosenDiff: Int
+            if (technique != "adaptive") {
+                chosenTech = technique
+                chosenDiff = if (difficulty in 1..3) difficulty else 1
+            } else {
+                val st = if (username.isNotBlank()) {
+                    try { db.getStats(username, engine) } catch (_: Throwable) { null }
+                } else null
+                val unlocked = st?.masteryByTechnique
+                    ?.filter { it.chapter == normChap && it.isUnlocked }
+                    ?.map { it.technique }
+                    .orEmpty()
+                val pool = when {
+                    unlocked.size >= 2 -> unlocked
+                    normChap == "sequences" -> chapTechs.take(3)
+                    else -> listOf("poly_factor", "sqrt_conjugate", "trig", "ln_limits")
+                }
+                chosenTech = pool.random()
+                val chapSolved = st?.solvedByChapter?.get(normChap) ?: 0
+                chosenDiff = when {
+                    difficulty in 1..3 -> difficulty
+                    chapSolved >= 10 -> listOf(1, 2, 2, 3).random()
+                    chapSolved >= 3 -> listOf(1, 1, 2).random()
+                    else -> 1
+                }
+            }
             val ex = engine.generate(
-                requestedTechnique = technique,
-                requestedDifficulty = difficulty,
+                requestedTechnique = chosenTech,
+                requestedDifficulty = chosenDiff,
                 explicitSeed = null,
-                chapter = chapter
+                chapter = normChap
             )
             Result.success(
                 ex.copy(
@@ -280,7 +295,7 @@ class LimitsRepository(
                     timer = TimerState(state = "running", elapsedSec = 0.0, liveElapsedSec = 0.0, targetFastSec = ex.targetFastSec, targetNormalSec = ex.targetNormalSec)
                 )
             )
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Result.failure(e)
         }
     }

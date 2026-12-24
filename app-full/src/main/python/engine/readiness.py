@@ -113,20 +113,20 @@ def evaluate_readiness(
 
     if is_ready:
         verdict_code = "ready"
-        verdict_ar = "جاهز تماماً للوطني — تشخيص ذهني صلب ومناعة عالية ضد الفخاخ."
-        verdict_fr = "Prêt pour l'Examen National — diagnostic mental solide et pièges maîtrisés."
+        verdict_ar = "Ready for the National Exam — solid mental diagnosis and strong trap resistance."
+        verdict_fr = "Ready for the National Exam — solid mental diagnosis and strong trap resistance."
     elif score_pct >= 58 and coverage_done >= max(2, len(chap_techs) // 2):
         verdict_code = "almost"
-        verdict_ar = f"قريب من الجاهزية — أضعف نقطة الآن: {weakest_tech} ({weakest_score}%)."
-        verdict_fr = f"Presque prêt — point le plus faible : {weakest_tech} ({weakest_score}%)."
+        verdict_ar = f"Almost ready — weakest area right now: {weakest_tech} ({weakest_score}%)."
+        verdict_fr = f"Almost ready — weakest area right now: {weakest_tech} ({weakest_score}%)."
     else:
         verdict_code = "not_ready"
         if coverage_done < len(chap_techs):
-            verdict_ar = f"ليس بعد — غطِّ كل التقنيات أولاً ({coverage_done}/{len(chap_techs)} بتجربتين على الأقل)."
-            verdict_fr = f"Pas encore — couvrez toutes les techniques ({coverage_done}/{len(chap_techs)})."
+            verdict_ar = f"Not ready yet — cover all techniques first ({coverage_done}/{len(chap_techs)} with at least 2 attempts)."
+            verdict_fr = f"Not ready yet — cover all techniques first ({coverage_done}/{len(chap_techs)} with at least 2 attempts)."
         else:
-            verdict_ar = f"ليس بعد — نقطة الانهيار الحالية: {weakest_tech} ({weakest_score}%)."
-            verdict_fr = f"Pas encore — point faible critique : {weakest_tech} ({weakest_score}%)."
+            verdict_ar = f"Not ready yet — current weakest area: {weakest_tech} ({weakest_score}%)."
+            verdict_fr = f"Not ready yet — current weakest area: {weakest_tech} ({weakest_score}%)."
 
     return {
         "chapter": chap_enum.value,

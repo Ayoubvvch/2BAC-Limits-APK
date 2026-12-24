@@ -149,21 +149,21 @@ def _build_reciprocal_wrapper(rng: random.Random, seed: str, difficulty: Difficu
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="توحيد المقامات في البسط", fr="Réduction au même dénominateur au numérateur"),
+            title=BilingualText(ar="Common Denominator in the Numerator", fr="Common Denominator in the Numerator"),
             explanation=BilingualText(
-                ar=f"بالتعويض نجد $\\frac{{0}}{{0}}$. نبدأ بتوحيد المقام في البسط:",
-                fr=f"On a une forme indéterminée $\\frac{{0}}{{0}}$. On réduit d'abord le numérateur au même dénominateur :",
+                ar=f"Direct substitution gives $\\frac{{0}}{{0}}$. First rewrite the numerator over a common denominator:",
+                fr=f"Direct substitution gives $\\frac{{0}}{{0}}$. First rewrite the numerator over a common denominator:",
             ),
             latex=rf"{full_tex} = \frac{{{L} - {rad_tex}}}{{{L}\,{rad_tex}\left({den.latex}\right)}}",
         ),
         SolutionStep(
             title=BilingualText(
-                ar=f"تطبيق المرافق من الرتبة {n}",
-                fr=f"Expression conjuguée d'ordre {n}",
+                ar=f"Order-{n} Conjugate",
+                fr=f"Order-{n} Conjugate",
             ),
             explanation=BilingualText(
-                ar=f"نضرب في مرافق $({L} - {rad_tex})$ من الرتبة {n} لإظهار العامل $({lin_tex})$:",
-                fr=f"On utilise l'expression conjuguée d'ordre {n} de $({L} - {rad_tex})$ pour faire apparaître $({lin_tex})$ :",
+                ar=f"Apply the order-{n} conjugate to $({L} - {rad_tex})$ to reveal the factor $({lin_tex})$:",
+                fr=f"Apply the order-{n} conjugate to $({L} - {rad_tex})$ to reveal the factor $({lin_tex})$:",
             ),
             latex=rf"\lim_{{x \to {x0}}} \frac{{{L} - {rad_tex}}}{{{lin_tex}}} = {value_latex(num_slope)}",
         ),
@@ -171,10 +171,10 @@ def _build_reciprocal_wrapper(rng: random.Random, seed: str, difficulty: Difficu
     steps.extend(den.steps)
     steps.append(
         SolutionStep(
-            title=BilingualText(ar="الاختزال وحساب النتيجة النهائية", fr="Conclusion finale"),
+            title=BilingualText(ar="Cancel and Evaluate", fr="Cancel and Evaluate"),
             explanation=BilingualText(
-                ar=f"بدمج كل العوامل وحساب النهاية عند ${x0}$ (مع $L\\sqrt[{n}]{{P({x0})}} = {L**2}$):",
-                fr=f"En regroupant tous les facteurs en ${x0}$ (avec $L\\sqrt[{n}]{{P({x0})}} = {L**2}$) :",
+                ar=f"Combine all factors and evaluate at ${x0}$ (with $L\\sqrt[{n}]{{P({x0})}} = {L**2}$):",
+                fr=f"Combine all factors and evaluate at ${x0}$ (with $L\\sqrt[{n}]{{P({x0})}} = {L**2}$):",
             ),
             latex=rf"\lim_{{x \to {x0}}} {full_tex} = \frac{{{value_latex(num_slope)}}}{{{L**2} \cdot ({value_latex(den.slope_limit)})}} = {value_latex(expected)}",
         )
@@ -193,15 +193,15 @@ def _build_reciprocal_wrapper(rng: random.Random, seed: str, difficulty: Difficu
         indeterminate_form="0/0",
         hints=[
             BilingualText(
-                ar="ابدأ بتوحيد المقامات في البسط، ثم استعمل المرافق الموافق.",
-                fr="Commencez par réduire le numérateur au même dénominateur, puis utilisez le conjugué adapté.",
+                ar="Start with a common denominator in the numerator, then apply the matching conjugate.",
+                fr="Start with a common denominator in the numerator, then apply the matching conjugate.",
             ),
             BilingualText(
-                ar=f"في المقام: {den.hint_ar}",
-                fr=f"Au dénominateur : {den.hint_fr}",
+                ar=f"Denominator: {den.hint_ar}",
+                fr=f"Denominator: {den.hint_fr}",
             ) if den.hint_ar else BilingualText(
-                ar=f"اختزل بـ $({lin_tex})$.",
-                fr=f"Simplifiez par $({lin_tex})$.",
+                ar=f"Cancel $({lin_tex})$.",
+                fr=f"Cancel $({lin_tex})$.",
             ),
         ],
         steps=steps,
@@ -265,18 +265,18 @@ def _build_monster_ln_of_trig(
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="تركيب ثلاثي: ln + sin + مرافق²", fr="Composition à 3 couches : ln + sin + conjugué²"),
+            title=BilingualText(ar="3-Layer Composition: ln + sin + Square-Root Conjugate", fr="3-Layer Composition: ln + sin + Square-Root Conjugate"),
             explanation=BilingualText(
-                ar=r"عند $0$ نحصل على $\frac{0}{0}$. نضرب في المرافق التربيعي للمقام:",
-                fr=r"En $0$, FI $\frac{0}{0}$. On multiplie par le conjugué du dénominateur :",
+                ar=r"At $0$, we get $\frac{0}{0}$. Multiply by the square-root conjugate of the denominator:",
+                fr=r"At $0$, we get $\frac{0}{0}$. Multiply by the square-root conjugate of the denominator:",
             ),
             latex=rf"{full_tex} = \frac{{\ln(1+\sin({a_tex}))\left({rad_tex}+{k}\right)}}{{{b}x}}",
         ),
         SolutionStep(
-            title=BilingualText(ar="نهايتان اعتياديتان متتاليتان", fr="Deux limites usuelles enchaînées"),
+            title=BilingualText(ar="Two Chained Standard Limits", fr="Two Chained Standard Limits"),
             explanation=BilingualText(
-                ar=rf"نستعمل $\frac{{\ln(1+\sin({a_tex}))}}{{\sin({a_tex})}} \to 1$ ثم $\frac{{\sin({a_tex})}}{{x}} \to {a}$:",
-                fr=rf"On écrit $\frac{{\ln(1+\sin({a_tex}))}}{{\sin({a_tex})}} \cdot \frac{{\sin({a_tex})}}{{x}} \to {a}$ :",
+                ar=rf"Use $\frac{{\ln(1+\sin({a_tex}))}}{{\sin({a_tex})}} \to 1$, then $\frac{{\sin({a_tex})}}{{x}} \to {a}$:",
+                fr=rf"Use $\frac{{\ln(1+\sin({a_tex}))}}{{\sin({a_tex})}} \to 1$, then $\frac{{\sin({a_tex})}}{{x}} \to {a}$:",
             ),
             latex=rf"\lim_{{x \to 0}} {full_tex} = \frac{{{a} \cdot {2*k}}}{{{b}}} = {value_latex(expected)}",
         ),
@@ -295,8 +295,8 @@ def _build_monster_ln_of_trig(
         indeterminate_form="0/0",
         hints=[
             BilingualText(
-                ar=r"في البسط تركيب $\ln(1+u)$ مع $u=\sin(ax)$، وفي المقام مرافق تربيعي.",
-                fr=r"Au numérateur : $\ln(1+u)$ avec $u=\sin(ax)$, au dénominateur : conjugué².",
+                ar=r"Numerator: $\ln(1+u)$ with $u=\sin(ax)$. Denominator: square-root conjugate.",
+                fr=r"Numerator: $\ln(1+u)$ with $u=\sin(ax)$. Denominator: square-root conjugate.",
             )
         ],
         steps=steps,
@@ -330,18 +330,18 @@ def _build_monster_exp_of_sqrt(
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="تركيب ثلاثي: exp + مرافق² + تعميل", fr="Composition à 3 couches : exp + conjugué² + factorisation"),
+            title=BilingualText(ar="3-Layer Composition: exp + Square-Root Conjugate + Factoring", fr="3-Layer Composition: exp + Square-Root Conjugate + Factoring"),
             explanation=BilingualText(
-                ar=rf"نضع $u(x) = {rad_tex} - {L} \to 0$ عند $x \to {x0}$ فنكتب:",
-                fr=rf"On pose $u(x) = {rad_tex} - {L} \to 0$ lorsque $x \to {x0}$ :",
+                ar=rf"Set $u(x) = {rad_tex} - {L} \to 0$ as $x \to {x0}$, and write:",
+                fr=rf"Set $u(x) = {rad_tex} - {L} \to 0$ as $x \to {x0}$, and write:",
             ),
             latex=rf"{full_tex} = \frac{{e^{{u(x)}}-1}}{{u(x)}} \cdot \frac{{{rad_tex}-{L}}}{{{den.latex}}}",
         ),
         SolutionStep(
-            title=BilingualText(ar="المرافق التربيعي ثم تعميل المقام", fr="Conjugué quadratique et factorisation"),
+            title=BilingualText(ar="Square-Root Conjugate and Denominator Factoring", fr="Square-Root Conjugate and Denominator Factoring"),
             explanation=BilingualText(
-                ar=rf"بالمرافق في البسط وتعميل المقام بـ $({lin_tex})$ نختزل ونحسب:",
-                fr=rf"Par conjugué au numérateur et factorisation par $({lin_tex})$ au dénominateur :",
+                ar=rf"Apply the conjugate in the numerator and factor the denominator by $({lin_tex})$ to cancel and evaluate:",
+                fr=rf"Apply the conjugate in the numerator and factor the denominator by $({lin_tex})$ to cancel and evaluate:",
             ),
             latex=rf"\lim_{{x \to {x0}}} {full_tex} = \frac{{{value_latex(u_slope)}}}{{{value_latex(den.slope_limit)}}} = {value_latex(expected)}",
         ),
@@ -360,8 +360,8 @@ def _build_monster_exp_of_sqrt(
         indeterminate_form="0/0",
         hints=[
             BilingualText(
-                ar=r"أظهر $\frac{e^u-1}{u}$ أولاً ثم عالج $u=\sqrt{P}-L$ بالمرافق والمقام بالتعميل.",
-                fr=r"Faites apparaître $\frac{e^u-1}{u}$ puis conjugué sur $u$ et factorisation au dénominateur.",
+                ar=r"Isolate $\frac{e^u-1}{u}$ first, then apply the conjugate to $u=\sqrt{P}-L$ and factor the denominator.",
+                fr=r"Isolate $\frac{e^u-1}{u}$ first, then apply the conjugate to $u=\sqrt{P}-L$ and factor the denominator.",
             )
         ],
         steps=steps,

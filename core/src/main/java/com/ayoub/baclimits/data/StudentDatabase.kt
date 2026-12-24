@@ -271,7 +271,7 @@ class StudentDatabase(context: Context) :
     }
 
     @Synchronized
-    fun ensureStudent(rawName: String, lang: String = "ar"): String {
+    fun ensureStudent(rawName: String, lang: String = "en"): String {
         val display = rawName.trim().ifEmpty { "Ayoub" }
         val key = display.lowercase(Locale.US)
         val now = System.currentTimeMillis()
@@ -284,13 +284,14 @@ class StudentDatabase(context: Context) :
             val cv = ContentValues().apply {
                 put("username", key)
                 put("display_name", display)
-                put("lang", if (lang == "fr") "fr" else "ar")
+                put("lang", "en")
                 put("updated_at", now)
             }
             db.insert("students", null, cv)
         } else {
             val cv = ContentValues().apply {
                 put("display_name", display)
+                put("lang", "en")
                 put("updated_at", now)
             }
             db.update("students", cv, "username = ?", arrayOf(key))
@@ -325,9 +326,8 @@ class StudentDatabase(context: Context) :
 
     @Synchronized
     fun updateLang(usernameKey: String, lang: String) {
-        val cleanLang = if (lang == "fr") "fr" else "ar"
         val cv = ContentValues().apply {
-            put("lang", cleanLang)
+            put("lang", "en")
             put("updated_at", System.currentTimeMillis())
         }
         writableDatabase.update("students", cv, "username = ?", arrayOf(usernameKey.lowercase(Locale.US)))

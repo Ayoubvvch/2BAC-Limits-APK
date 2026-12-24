@@ -526,13 +526,13 @@ def grade_student_answer(
     except Exception:
         if kind == AnswerKind.EXPRESSION_N:
             err_msg = BilingualText(
-                ar=r"صيغة التعبير غير واضحة. أمثلة: `2 + 3*(1/2)^n` أو `(2^n - 1)/(2^n + 1)` أو `4*(1 - (1/3)^(n+1))`.",
-                fr=r"Format d'expression invalide. Exemples : `2 + 3*(1/2)^n`, `(2^n - 1)/(2^n + 1)` ou `4*(1 - (1/3)^(n+1))`.",
+                ar=r"Invalid expression format. Examples: `2 + 3*(1/2)^n`, `(2^n - 1)/(2^n + 1)`, or `4*(1 - (1/3)^(n+1))`.",
+                fr=r"Invalid expression format. Examples: `2 + 3*(1/2)^n`, `(2^n - 1)/(2^n + 1)`, or `4*(1 - (1/3)^(n+1))`.",
             )
         else:
             err_msg = BilingualText(
-                ar=r"صيغة الإجابة غير واضحة. أمثلة: `1/2` أو `sqrt(3)/2` أو `ln(2)` أو `e^2` أو `+inf` أو `-inf`.",
-                fr=r"Format de réponse invalide. Exemples : `1/2`, `sqrt(3)/2`, `ln(2)`, `e^2`, `+inf` ou `-inf`.",
+                ar=r"Invalid answer format. Examples: `1/2`, `sqrt(3)/2`, `ln(2)`, `e^2`, `+inf`, or `-inf`.",
+                fr=r"Invalid answer format. Examples: `1/2`, `sqrt(3)/2`, `ln(2)`, `e^2`, `+inf`, or `-inf`.",
             )
         return GradeResult(
             valid_syntax=False,
@@ -547,13 +547,13 @@ def grade_student_answer(
 
     if correct:
         msg = BilingualText(
-            ar="أحسنت! إجابتك صحيحة تماماً.",
-            fr="Bravo ! Votre réponse est exacte.",
+            ar="Correct! Your answer is exact.",
+            fr="Correct! Your answer is exact.",
         )
     else:
         msg = BilingualText(
-            ar="إجابة غير صحيحة. راجع التلميحات أو جرّب التحقق من الإشارات والمعاملات.",
-            fr="Réponse incorrecte. Consultez les indices ou vérifiez les signes et coefficients.",
+            ar="Incorrect answer. Review the hints or double-check your signs and coefficients.",
+            fr="Incorrect answer. Review the hints or double-check your signs and coefficients.",
         )
 
     return GradeResult(

@@ -97,26 +97,26 @@ def _build_nth_inf_cube(rng: random.Random, seed: str, difficulty: Difficulty) -
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="التحقق من الشكل غير المحدد", fr="Forme indéterminée"),
+            title=BilingualText(ar="Identify the Indeterminate Form", fr="Identify the Indeterminate Form"),
             explanation=BilingualText(
-                ar=f"عند ${point.point_latex()}$ نحصل على الشكل غير المحدد $\\infty - \\infty$.",
-                fr=f"En ${point.point_latex()}$, on obtient la forme indéterminée $\\infty - \\infty$.",
+                ar=f"As $x \\to {point.point_latex()}$, we get the Indeterminate Form $\\infty - \\infty$.",
+                fr=f"As $x \\to {point.point_latex()}$, we get the Indeterminate Form $\\infty - \\infty$.",
             ),
-            latex=rf"\lim_{{x \to {point.point_latex()}}} \left({full_tex}\right) \quad (\text{{FI }} \infty - \infty)",
+            latex=rf"\lim_{{x \to {point.point_latex()}}} \left({full_tex}\right) \quad (\text{{Indet. Form }} \infty - \infty)",
         ),
         SolutionStep(
-            title=BilingualText(ar="المرافق التكعيبي (من الرتبة 3)", fr="Expression conjuguée d'ordre 3"),
+            title=BilingualText(ar="Cubic Conjugate (Order 3)", fr="Cubic Conjugate (Order 3)"),
             explanation=BilingualText(
-                ar="نستعمل المتطابقة $u - v = \\frac{u^3 - v^3}{u^2 + uv + v^2}$:",
-                fr="On utilise l'identité $u - v = \\frac{u^3 - v^3}{u^2 + uv + v^2}$ :",
+                ar="Apply the identity $u - v = \\frac{u^3 - v^3}{u^2 + uv + v^2}$:",
+                fr="Apply the identity $u - v = \\frac{u^3 - v^3}{u^2 + uv + v^2}$:",
             ),
             latex=rf"{full_tex} = \frac{{{poly_latex(diff_poly)}}}{{{conj_tex}}}",
         ),
         SolutionStep(
-            title=BilingualText(ar=r"التعميل بـ $x^2$ وحساب النهاية", fr=r"Factorisation par $x^2$ et calcul final"),
+            title=BilingualText(ar=r"Factor Out $x^2$ and Evaluate", fr=r"Factor Out $x^2$ and Evaluate"),
             explanation=BilingualText(
-                ar="بما أن الجذر التكعيبي يوافق $ax$ في كلا اللانهايتين (دون قيمة مطلقة)، نُعمّل البسط والمقام بـ $x^2$:",
-                fr="Comme la racine cubique se comporte comme $ax$ aux deux infinis, on factorise par $x^2$ :",
+                ar="Since the cube root matches $ax$ at both infinities (no absolute value needed), factor numerator and denominator by $x^2$:",
+                fr="Since the cube root matches $ax$ at both infinities (no absolute value needed), factor numerator and denominator by $x^2$:",
             ),
             latex=rf"\lim_{{x \to {point.point_latex()}}} \frac{{{poly_latex(diff_poly)}}}{{{conj_tex}}} = \frac{{{b - 3*a*a*e}}}{{3 \cdot {a*a}}} = {value_latex(expected)}",
         ),
@@ -135,8 +135,8 @@ def _build_nth_inf_cube(rng: random.Random, seed: str, difficulty: Difficulty) -
         indeterminate_form="oo - oo",
         hints=[
             BilingualText(
-                ar="استعمل المرافق من الدرجة 3 ($u^3 - v^3$) ثم عمّل بـ $x^2$.",
-                fr="Utilisez l'expression conjuguée d'ordre 3 ($u^3 - v^3$) puis factorisez par $x^2$.",
+                ar="Multiply by the order-3 Conjugate ($u^3 - v^3$), then factor out $x^2$.",
+                fr="Multiply by the order-3 Conjugate ($u^3 - v^3$), then factor out $x^2$.",
             )
         ],
         steps=steps,
@@ -252,12 +252,12 @@ def _build_nth_nested_rules(rng: random.Random, seed: str, difficulty: Difficult
     steps = [
         SolutionStep(
             title=BilingualText(
-                ar="تحويل الجذور المتداخلة باستعمال القواعد الجبرية",
-                fr="Transformation des radicaux imbriqués par les règles des puissances",
+                ar="Rewrite Nested Radicals Using Exponent Rules",
+                fr="Rewrite Nested Radicals Using Exponent Rules",
             ),
             explanation=BilingualText(
-                ar=r"نستعمل خاصيتي $\sqrt[p]{\sqrt[q]{x}} = \sqrt[pq]{x}$ و $\sqrt[p]{x^r} = x^{r/p}$ لتحديد الأس المكافئ لكل حد عند $+\infty$:",
-                fr=r"On utilise $\sqrt[p]{\sqrt[q]{x}} = \sqrt[pq]{x}$ et $\sqrt[p]{x^r} = x^{r/p}$ pour déterminer la puissance équivalente de chaque terme en $+\infty$ :",
+                ar=r"Use $\sqrt[p]{\sqrt[q]{x}} = \sqrt[pq]{x}$ and $\sqrt[p]{x^r} = x^{r/p}$ to find the Dominant Term power as $x \to +\infty$:",
+                fr=r"Use $\sqrt[p]{\sqrt[q]{x}} = \sqrt[pq]{x}$ and $\sqrt[p]{x^r} = x^{r/p}$ to find the Dominant Term power as $x \to +\infty$:",
             ),
             latex=(
                 rf"{num_rad_tex} \sim {value_latex(lead_num)}\, x^{{{sp.latex(exp1)}}}, \quad "
@@ -265,10 +265,10 @@ def _build_nth_nested_rules(rng: random.Random, seed: str, difficulty: Difficult
             ),
         ),
         SolutionStep(
-            title=BilingualText(ar="التعميل بالأس الأكبر والاختزال", fr="Factorisation par la plus grande puissance"),
+            title=BilingualText(ar="Factor Out the Highest Power and Simplify", fr="Factor Out the Highest Power and Simplify"),
             explanation=BilingualText(
-                ar="بالتعميل بالحد الأكبر أساً في البسط والمقام ثم الاختزال عند $+\\infty$:",
-                fr="En factorisant numérateur et dénominateur par les termes dominants puis en simplifiant en $+\\infty$ :",
+                ar="Factor numerator and denominator by the Dominant Term power and simplify as $x \to +\\infty$:",
+                fr="Factor numerator and denominator by the Dominant Term power and simplify as $x \to +\\infty$:",
             ),
             latex=rf"\lim_{{x \to +\infty}} {full_tex} = {value_latex(expected)}",
         ),
@@ -287,8 +287,8 @@ def _build_nth_nested_rules(rng: random.Random, seed: str, difficulty: Difficult
         indeterminate_form="oo/oo",
         hints=[
             BilingualText(
-                ar=r"حوّل الجذور المتداخلة إلى قوى كسرية باستعمال $\sqrt[p]{x^r\sqrt[q]{x^s}} = x^{\frac{rq+s}{pq}}$.",
-                fr=r"Convertissez les radicaux imbriqués en puissances rationnelles via $\sqrt[p]{x^r\sqrt[q]{x^s}} = x^{\frac{rq+s}{pq}}$.",
+                ar=r"Convert nested radicals to rational exponents via $\sqrt[p]{x^r\sqrt[q]{x^s}} = x^{\frac{rq+s}{pq}}$.",
+                fr=r"Convert nested radicals to rational exponents via $\sqrt[p]{x^r\sqrt[q]{x^s}} = x^{\frac{rq+s}{pq}}$.",
             )
         ],
         steps=steps,

@@ -61,24 +61,24 @@ class LimitsModelsTest {
             )
             .put("strict_order", true)
             .put("indeterminate_form", "0/0")
-            .put("trap_note", JSONObject().put("ar", "فخ").put("fr", "Piège"))
+            .put("trap_note", JSONObject().put("ar", "Trap").put("fr", "Trap"))
             .put(
                 "step_cards",
                 JSONArray().put(
                     JSONObject()
                         .put("tool_id", "common_denom")
-                        .put("label_ar", "توحيد المقام")
-                        .put("label_fr", "Même dénominateur")
-                        .put("short_ar", "توحيد المقام")
-                        .put("short_fr", "Dén. commun")
+                        .put("label_ar", "Common Denominator")
+                        .put("label_fr", "Common Denominator")
+                        .put("short_ar", "Common Denom")
+                        .put("short_fr", "Common Denom")
                         .put("color_hex", "#F472B6")
-                        .put("reason_ar", "ابدأ بتوحيد المقام")
-                        .put("reason_fr", "Réduire d'abord")
+                        .put("reason_ar", "Combine over a common denominator first")
+                        .put("reason_fr", "Combine over a common denominator first")
                 )
             )
             .put(
                 "strategy_hints",
-                JSONArray().put(JSONObject().put("ar", "تلميح غير كاشف").put("fr", "Indice"))
+                JSONArray().put(JSONObject().put("ar", "Non-spoiling hint").put("fr", "Non-spoiling hint"))
             )
 
         val bp = LimitsJsonParser.parseStrategyBlueprint(bpJson)
@@ -86,7 +86,7 @@ class LimitsModelsTest {
         assertEquals(listOf("common_denom", "conj_2", "factor"), bp!!.canonicalOrder)
         assertTrue(bp.strictOrder)
         assertEquals(2, bp.stages.size)
-        assertEquals("فخ", bp.trapNote?.get("ar"))
+        assertEquals("Trap", bp.trapNote?.get("en"))
         assertEquals(1, bp.stepCards.size)
         assertEquals(1, bp.strategyHints.size)
 
@@ -96,13 +96,13 @@ class LimitsModelsTest {
             .put("status", "wrong_order")
             .put("submitted", JSONArray().put("conj_2").put("common_denom"))
             .put("canonical_order", JSONArray().put("common_denom").put("conj_2"))
-            .put("message", JSONObject().put("ar", "الترتيب خاطئ").put("fr", "Ordre incorrect"))
+            .put("message", JSONObject().put("ar", "Wrong order").put("fr", "Wrong order"))
 
         val gr = LimitsJsonParser.parseStrategyGrade(gradeJson)
         assertNotNull(gr)
         assertFalse(gr!!.isCorrect)
         assertEquals("wrong_order", gr.status)
-        assertEquals("الترتيب خاطئ", gr.message.get("ar"))
+        assertEquals("Wrong order", gr.message.get("en"))
     }
 
     @Test
@@ -125,21 +125,21 @@ class LimitsModelsTest {
                 JSONArray().put(
                     JSONObject()
                         .put("stage_index", 0)
-                        .put("prompt_ar", "ما أول خطوة؟")
-                        .put("prompt_fr", "Première étape ?")
+                        .put("prompt_ar", "First step?")
+                        .put("prompt_fr", "First step?")
                         .put("expr_latex", "\\lim_{x\\to +\\infty} (\\sqrt{x^2+1}-x)")
                         .put("required_tools", JSONArray().put("conj_2"))
                         .put("valid_tools", JSONArray().put("conj_2"))
                         .put("primary_tool", "conj_2")
-                        .put("transition_ar", "مرافق")
-                        .put("transition_fr", "Conjugué")
+                        .put("transition_ar", "Conjugate")
+                        .put("transition_fr", "Conjugate")
                 )
             )
             .put(
                 "final_check",
                 JSONObject()
-                    .put("question_ar", "إلى أي صنف تؤول؟")
-                    .put("question_fr", "Nature du résultat ?")
+                    .put("question_ar", "Final category?")
+                    .put("question_fr", "Final category?")
                     .put("correct_bucket", "zero")
                     .put(
                         "options",
@@ -161,35 +161,35 @@ class LimitsModelsTest {
         assertEquals("zero", chain.finalCheck?.correctBucket)
 
         val hlJson = JSONObject()
-            .put("latex", "\\color{#60A5FA}{\\sqrt{x^2+1}}")
+            .put("latex", "\\textcolor{#60A5FA}{\\sqrt{x^2+1}}")
             .put(
                 "legend",
                 JSONArray().put(
                     JSONObject()
                         .put("color_hex", "#60A5FA")
-                        .put("ar", "مرافق")
-                        .put("fr", "Conjugué")
+                        .put("ar", "Conjugate")
+                        .put("fr", "Conjugate")
                 )
             )
         val hl = LimitsJsonParser.parseHighlighted(hlJson)
         assertNotNull(hl)
         assertEquals(1, hl!!.legend.size)
-        assertEquals("مرافق", hl.legend[0].label("ar"))
+        assertEquals("Conjugate", hl.legend[0].label("en"))
 
         val twin = LimitsJsonParser.parseTwinNote(
-            JSONObject().put("source_seed", "2BAC-SQRT-L2-ABCDEF1234").put("ar", "توأم").put("fr", "Jumeau")
+            JSONObject().put("source_seed", "2BAC-SQRT-L2-ABCDEF1234").put("ar", "Twin").put("fr", "Twin")
         )
         assertNotNull(twin)
         assertEquals("2BAC-SQRT-L2-ABCDEF1234", twin!!.sourceSeed)
-        assertEquals("توأم", twin.get("ar"))
+        assertEquals("Twin", twin.get("en"))
 
         val readiness = LimitsJsonParser.parseReadiness(
             JSONObject()
                 .put("chapter", "limits")
                 .put("score_pct", 84)
                 .put("verdict_code", "ready")
-                .put("verdict_ar", "جاهز")
-                .put("verdict_fr", "Prêt")
+                .put("verdict_ar", "Ready")
+                .put("verdict_fr", "Ready")
                 .put("weakest_technique", "add_sub_zero")
                 .put("weakest_score_pct", 72)
                 .put("first_try_pct", 85)
@@ -211,7 +211,7 @@ class LimitsModelsTest {
                 .put("status", "wrong_order")
                 .put("submitted", JSONArray().put("conj_2").put("common_denom"))
                 .put("canonical_order", JSONArray().put("common_denom").put("conj_2"))
-                .put("message", JSONObject().put("ar", "ترتيب معكوس").put("fr", "Ordre inversé"))
+                .put("message", JSONObject().put("ar", "Reversed order").put("fr", "Reversed order"))
                 .put("order_violation", JSONArray().put("common_denom").put("conj_2"))
                 .put(
                     "confusion_pairs",

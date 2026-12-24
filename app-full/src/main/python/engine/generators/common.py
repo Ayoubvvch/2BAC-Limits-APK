@@ -122,12 +122,12 @@ def assemble_vanishing_fraction(
 
     steps: list[SolutionStep] = [
         SolutionStep(
-            title=BilingualText(ar="التعويض المباشر", fr="Substitution directe"),
+            title=BilingualText(ar="Direct Substitution", fr="Direct Substitution"),
             explanation=BilingualText(
-                ar=f"بتعويض $x$ بـ ${x0}$ في البسط والمقام نحصل على الشكل غير المحدد $\\frac{{0}}{{0}}$.",
-                fr=f"En remplaçant $x$ par ${x0}$ au numérateur et au dénominateur, on obtient une forme indéterminée $\\frac{{0}}{{0}}$.",
+                ar=f"Substituting $x = {x0}$ into the numerator and denominator yields the indeterminate form $\\frac{{0}}{{0}}$.",
+                fr=f"Substituting $x = {x0}$ into the numerator and denominator yields the indeterminate form $\\frac{{0}}{{0}}$.",
             ),
-            latex=rf"\lim_{{x \to {point.point_latex()}}} {full_tex} \quad \left(\text{{FI }} \frac{{0}}{{0}}\right)",
+            latex=rf"\lim_{{x \to {point.point_latex()}}} {full_tex} \quad \left(\text{{Indet. Form }} \frac{{0}}{{0}}\right)",
         )
     ]
 
@@ -144,10 +144,10 @@ def assemble_vanishing_fraction(
     # Final combination step
     steps.append(
         SolutionStep(
-            title=BilingualText(ar="الجمع وحساب النهاية", fr="Conclusion et calcul final"),
+            title=BilingualText(ar="Combine and Evaluate", fr="Combine and Evaluate"),
             explanation=BilingualText(
-                ar=f"بقسمة البسط والمقام على ${factor_tex}$ (أو اختزاله مباشرة) ثم المرور للنهاية عند ${x0}$:",
-                fr=f"En divisant numérateur et dénominateur par ${factor_tex}$ puis en passant à la limite en ${x0}$ :",
+                ar=f"Dividing numerator and denominator by ${factor_tex}$ (or canceling it directly) and evaluating at ${x0}$:",
+                fr=f"Dividing numerator and denominator by ${factor_tex}$ (or canceling it directly) and evaluating at ${x0}$:",
             ),
             latex=rf"\lim_{{x \to {point.point_latex()}}} {full_tex} = \frac{{{num_calc_tex}}}{{{den_calc_tex}}} = {value_latex(expected)}",
         )
@@ -155,14 +155,14 @@ def assemble_vanishing_fraction(
 
     hints: list[BilingualText] = [
         BilingualText(
-            ar=f"بالتعويض المباشر نجد شكلاً غير محدد $\\frac{{0}}{{0}}$؛ يجب إظهار العامل ${factor_tex}$ في البسط والمقام للاختزال.",
-            fr=f"La substitution directe donne $\\frac{{0}}{{0}}$ ; il faut faire apparaître le facteur ${factor_tex}$ pour simplifier.",
+            ar=f"Direct substitution gives $\\frac{{0}}{{0}}$; reveal and cancel the factor ${factor_tex}$ in both numerator and denominator.",
+            fr=f"Direct substitution gives $\\frac{{0}}{{0}}$; reveal and cancel the factor ${factor_tex}$ in both numerator and denominator.",
         )
     ]
     if num.hint_ar:
-        hints.append(BilingualText(ar=f"في البسط: {num.hint_ar}", fr=f"Au numérateur : {num.hint_fr}"))
+        hints.append(BilingualText(ar=f"Numerator: {num.hint_ar}", fr=f"Numerator: {num.hint_fr}"))
     if den.hint_ar:
-        hints.append(BilingualText(ar=f"في المقام: {den.hint_ar}", fr=f"Au dénominateur : {den.hint_fr}"))
+        hints.append(BilingualText(ar=f"Denominator: {den.hint_ar}", fr=f"Denominator: {den.hint_fr}"))
 
     merged_tags = sorted(set((tags or []) + num.tags + den.tags))
     brick_meta = {

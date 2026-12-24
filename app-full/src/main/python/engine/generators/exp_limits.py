@@ -65,18 +65,18 @@ def _build_exp_croissance(
 
         steps = [
             SolutionStep(
-                title=BilingualText(ar="النهاية الأساسية للدالة الأسية", fr="Croissance comparée exponentielle"),
+                title=BilingualText(ar="Standard Exponential Limit", fr="Standard Exponential Limit"),
                 explanation=BilingualText(
-                    ar=rf"عند $+\infty$ لدينا شكل غير محدد $\frac{{\infty}}{{\infty}}$. نستعمل $\lim_{{t \to +\infty}} \frac{{e^t}}{{t^{{{p}}}}} = +\infty$ مع الإشارة ${'+' if a > 0 else '-'}$:",
-                    fr=rf"En $+\infty$, on a une FI $\frac{{\infty}}{{\infty}}$. On utilise $\lim_{{t \to +\infty}} \frac{{e^t}}{{t^{{{p}}}}} = +\infty$ avec le signe ${'+' if a > 0 else '-'}$ :",
+                    ar=rf"As $x \to +\infty$, we get the Indeterminate Form $\frac{{\infty}}{{\infty}}$. Using $\lim_{{t \to +\infty}} \frac{{e^t}}{{t^{{{p}}}}} = +\infty$ with sign ${'+' if a > 0 else '-'}$:",
+                    fr=rf"As $x \to +\infty$, we get the Indeterminate Form $\frac{{\infty}}{{\infty}}$. Using $\lim_{{t \to +\infty}} \frac{{e^t}}{{t^{{{p}}}}} = +\infty$ with sign ${'+' if a > 0 else '-'}$:",
                 ),
                 latex=rf"\lim_{{x \to +\infty}} {full_tex} = {value_latex(expected)}",
             )
         ]
         sub_pat = "exp_croissance_pos_inf"
         fi = "oo/oo"
-        hint_ar = rf"استعمل النهاية الأساسية $\lim_{{x \to +\infty}} \frac{{e^x}}{{x^{{{p}}}}} = +\infty$ وانتبه لإشارة المعامل ${a}$."
-        hint_fr = rf"Utilisez $\lim_{{x \to +\infty}} \frac{{e^x}}{{x^{{{p}}}}} = +\infty$ en faisant attention au signe de ${a}$."
+        hint_ar = rf"Use the Standard Limit $\lim_{{x \to +\infty}} \frac{{e^x}}{{x^{{{p}}}}} = +\infty$ and watch the sign of the coefficient ${a}$."
+        hint_fr = rf"Use the Standard Limit $\lim_{{x \to +\infty}} \frac{{e^x}}{{x^{{{p}}}}} = +\infty$ and watch the sign of the coefficient ${a}$."
     else:
         point = LimitPoint(kind="-oo", side=ApproachSide.NEG_INF)
         a = _nonzero_int(rng, -4, 4)
@@ -92,26 +92,26 @@ def _build_exp_croissance(
 
         steps = [
             SolutionStep(
-                title=BilingualText(ar="التحقق من الشكل غير المحدد عند $-\\infty$", fr="Forme indéterminée en $-\\infty$"),
+                title=BilingualText(ar="Indeterminate Form at $-\\infty$", fr="Indeterminate Form at $-\\infty$"),
                 explanation=BilingualText(
-                    ar=rf"عند $-\infty$ لدينا ${poly_tex} \to \pm\infty$ و ${_exp_tex(k)} \to 0$ (شكل $\infty \times 0$).",
-                    fr=rf"En $-\infty$, on obtient une FI $\infty \times 0$ car ${_exp_tex(k)} \to 0$.",
+                    ar=rf"As $x \to -\infty$, ${poly_tex} \to \pm\infty$ and ${_exp_tex(k)} \to 0$, giving the Indeterminate Form $\infty \times 0$.",
+                    fr=rf"As $x \to -\infty$, ${poly_tex} \to \pm\infty$ and ${_exp_tex(k)} \to 0$, giving the Indeterminate Form $\infty \times 0$.",
                 ),
-                latex=rf"\lim_{{x \to -\infty}} \left({full_tex}\right) \quad (\text{{FI }} \infty \times 0)",
+                latex=rf"\lim_{{x \to -\infty}} \left({full_tex}\right) \quad (\text{{Indet. Form }} \infty \times 0)",
             ),
             SolutionStep(
-                title=BilingualText(ar="استعمال $\\lim_{t \\to -\\infty} t^n e^t = 0$", fr="Application de $\\lim_{t \\to -\\infty} t^n e^t = 0$"),
+                title=BilingualText(ar="Apply $\\lim_{t \\to -\\infty} t^n e^t = 0$", fr="Apply $\\lim_{t \\to -\\infty} t^n e^t = 0$"),
                 explanation=BilingualText(
-                    ar=r"ننشر ونستعمل النهاية الأساسية $\lim_{t \to -\infty} t^n e^t = 0$:",
-                    fr=r"En développant et en utilisant $\lim_{t \to -\infty} t^n e^t = 0$ :",
+                    ar=r"Expand and apply the Standard Limit $\lim_{t \to -\infty} t^n e^t = 0$:",
+                    fr=r"Expand and apply the Standard Limit $\lim_{t \to -\infty} t^n e^t = 0$:",
                 ),
                 latex=rf"\lim_{{x \to -\infty}} \left({full_tex}\right) = {value_latex(expected)}",
             ),
         ]
         sub_pat = "exp_croissance_neg_inf"
         fi = "oo * 0"
-        hint_ar = r"انشر التعبير واستعمل النهاية الأساسية $\lim_{x \to -\infty} x^n e^x = 0$."
-        hint_fr = r"Développez puis appliquez la limite usuelle $\lim_{x \to -\infty} x^n e^x = 0$."
+        hint_ar = r"Expand the expression and apply the Standard Limit $\lim_{x \to -\infty} x^n e^x = 0$."
+        hint_fr = r"Expand the expression and apply the Standard Limit $\lim_{x \to -\infty} x^n e^x = 0$."
 
     ex = GeneratedExercise(
         seed=seed,
@@ -203,31 +203,31 @@ def _build_exp_rational_inf(
         fi = "oo/oo"
         steps = [
             SolutionStep(
-                title=BilingualText(ar=r"التعميل بـ $e^{2x}$ عند $+\infty$", fr=r"Factorisation par $e^{2x}$ en $+\infty$"),
+                title=BilingualText(ar=r"Factor Out $e^{2x}$ as $x \to +\infty$", fr=r"Factor Out $e^{2x}$ as $x \to +\infty$"),
                 explanation=BilingualText(
-                    ar=r"بما أن $x \to +\infty$ فإن $e^{-x} \to 0$ و $e^{-2x} \to 0$. نُعمّل البسط والمقام بالحد المهيمن $e^{2x}$:",
-                    fr=r"En $+\infty$, $e^{-x} \to 0$ et $e^{-2x} \to 0$. On factorise par le terme dominant $e^{2x}$ :",
+                    ar=r"As $x \to +\infty$, $e^{-x} \to 0$ and $e^{-2x} \to 0$. Factor numerator and denominator by the Dominant Term $e^{2x}$:",
+                    fr=r"As $x \to +\infty$, $e^{-x} \to 0$ and $e^{-2x} \to 0$. Factor numerator and denominator by the Dominant Term $e^{2x}$:",
                 ),
                 latex=rf"\lim_{{x \to +\infty}} {full_tex} = \frac{{{a}}}{{{d}}} = {value_latex(expected)}",
             )
         ]
-        hint_ar = r"عند $+\infty$ عمّل البسط والمقام بالحد الأسي الأكبر $e^{2x}$."
-        hint_fr = r"En $+\infty$, factorisez numérateur et dénominateur par $e^{2x}$."
+        hint_ar = r"As $x \to +\infty$, factor numerator and denominator by the Dominant Term $e^{2x}$."
+        hint_fr = r"As $x \to +\infty$, factor numerator and denominator by the Dominant Term $e^{2x}$."
     else:
         expected = sp.Rational(c, g)
         fi = "direct"
         steps = [
             SolutionStep(
-                title=BilingualText(ar=r"فخّ $-\infty$: ليس شكلاً غير محدد!", fr=r"Piège en $-\infty$ : pas de forme indéterminée !"),
+                title=BilingualText(ar=r"Trap at $-\infty$: Not an Indeterminate Form", fr=r"Trap at $-\infty$: Not an Indeterminate Form"),
                 explanation=BilingualText(
-                    ar=r"انتبه! عند $-\infty$ لدينا $\lim_{x \to -\infty} e^x = 0$ و $\lim_{x \to -\infty} e^{2x} = 0$، لذا التعويض مباشر دون تعميل:",
-                    fr=r"Attention ! En $-\infty$, $e^x \to 0$ et $e^{2x} \to 0$, donc le calcul est direct sans factorisation :",
+                    ar=r"Careful! As $x \to -\infty$, $\lim_{x \to -\infty} e^x = 0$ and $\lim_{x \to -\infty} e^{2x} = 0$, so substitute directly without Factoring:",
+                    fr=r"Careful! As $x \to -\infty$, $\lim_{x \to -\infty} e^x = 0$ and $\lim_{x \to -\infty} e^{2x} = 0$, so substitute directly without Factoring:",
                 ),
                 latex=rf"\lim_{{x \to -\infty}} {full_tex} = \frac{{{c}}}{{{g}}} = {value_latex(expected)}",
             )
         ]
-        hint_ar = r"انتبه لنقطة النهاية ($-\infty$)! ما هي نهاية $e^x$ عندما يؤول $x$ إلى $-\infty$؟"
-        hint_fr = r"Attention à la borne ($-\infty$) ! Quelle est la limite de $e^x$ en $-\infty$ ?"
+        hint_ar = r"Watch the limit point ($-\infty$)! What is the limit of $e^x$ as $x \to -\infty$?"
+        hint_fr = r"Watch the limit point ($-\infty$)! What is the limit of $e^x$ as $x \to -\infty$?"
 
     ex = GeneratedExercise(
         seed=seed,
@@ -271,10 +271,10 @@ def _build_exp_inf_minus_poly(
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar=rf"التعميل بـ ${_exp_tex(k)}$ عند $+\infty$", fr=rf"Factorisation par ${_exp_tex(k)}$ en $+\infty$"),
+            title=BilingualText(ar=rf"Factor Out ${_exp_tex(k)}$ as $x \to +\infty$", fr=rf"Factor Out ${_exp_tex(k)}$ as $x \to +\infty$"),
             explanation=BilingualText(
-                ar=rf"لدينا شكل غير محدد $\infty - \infty$. نُعمّل بـ ${_exp_tex(k)}$ ونستعمل $\lim_{{x \to +\infty}} \frac{{{xp_tex}}}{{{_exp_tex(k)}}} = 0$:",
-                fr=rf"Forme indéterminée $\infty - \infty$. On factorise par ${_exp_tex(k)}$ et on utilise $\lim_{{x \to +\infty}} \frac{{{xp_tex}}}{{{_exp_tex(k)}}} = 0$ :",
+                ar=rf"Indeterminate Form $\infty - \infty$. Factor out ${_exp_tex(k)}$ and use $\lim_{{x \to +\infty}} \frac{{{xp_tex}}}{{{_exp_tex(k)}}} = 0$:",
+                fr=rf"Indeterminate Form $\infty - \infty$. Factor out ${_exp_tex(k)}$ and use $\lim_{{x \to +\infty}} \frac{{{xp_tex}}}{{{_exp_tex(k)}}} = 0$:",
             ),
             latex=rf"{full_tex} = {_exp_tex(k)}\left({a} {'-' if b > 0 else '+'} {b_abs}\frac{{{xp_tex}}}{{{_exp_tex(k)}}} \dots\right) \to {value_latex(expected)}",
         )
@@ -293,8 +293,8 @@ def _build_exp_inf_minus_poly(
         indeterminate_form="oo - oo",
         hints=[
             BilingualText(
-                ar=rf"عمّل بالحد المهيمن ${_exp_tex(k)}$ واستعمل $\lim_{{x \to +\infty}} \frac{{x^{{{p}}}}}{{{_exp_tex(k)}}} = 0$.",
-                fr=rf"Factorisez par ${_exp_tex(k)}$ puis utilisez $\lim_{{x \to +\infty}} \frac{{x^{{{p}}}}}{{{_exp_tex(k)}}} = 0$.",
+                ar=rf"Factor out the Dominant Term ${_exp_tex(k)}$ and apply $\lim_{{x \to +\infty}} \frac{{x^{{{p}}}}}{{{_exp_tex(k)}}} = 0$.",
+                fr=rf"Factor out the Dominant Term ${_exp_tex(k)}$ and apply $\lim_{{x \to +\infty}} \frac{{x^{{{p}}}}}{{{_exp_tex(k)}}} = 0$.",
             )
         ],
         steps=steps,
@@ -321,26 +321,26 @@ def _build_exp_ln_combo_challenge(
 
         steps = [
             SolutionStep(
-                title=BilingualText(ar=rf"التعميل بـ ${_exp_tex(k)}$ داخل اللوغاريتم", fr=rf"Factorisation par ${_exp_tex(k)}$ dans le logarithme"),
+                title=BilingualText(ar=rf"Factor Out ${_exp_tex(k)}$ Inside the Logarithm", fr=rf"Factor Out ${_exp_tex(k)}$ Inside the Logarithm"),
                 explanation=BilingualText(
-                    ar=rf"لدينا $\infty - \infty$. نُعمّل بـ ${_exp_tex(k)}$ داخل $\ln$ ثم نستعمل $\ln(e^{{{kx_tex}}} \cdot U) = {kx_tex} + \ln(U)$:",
-                    fr=rf"FI $\infty - \infty$. On factorise par ${_exp_tex(k)}$ dans $\ln$ puis on utilise $\ln(e^{{{kx_tex}}} U) = {kx_tex} + \ln U$ :",
+                    ar=rf"Indeterminate Form $\infty - \infty$. Factor out ${_exp_tex(k)}$ inside $\ln$ and apply $\ln(e^{{{kx_tex}}} \cdot U) = {kx_tex} + \ln(U)$:",
+                    fr=rf"Indeterminate Form $\infty - \infty$. Factor out ${_exp_tex(k)}$ inside $\ln$ and apply $\ln(e^{{{kx_tex}}} \cdot U) = {kx_tex} + \ln(U)$:",
                 ),
                 latex=rf"\ln\left({a}{_exp_tex(k)} + {b}\right) - {kx_tex} = \ln\left({_exp_tex(k)}\left({a} + {b}e^{{-{kx_tex}}}\right)\right) - {kx_tex} = \ln\left({a} + {b}e^{{-{kx_tex}}}\right)",
             ),
             SolutionStep(
-                title=BilingualText(ar="حساب النهاية عند $+\\infty$", fr="Calcul de la limite en $+\\infty$"),
+                title=BilingualText(ar="Evaluate the Limit as $x \\to +\\infty$", fr="Evaluate the Limit as $x \\to +\\infty$"),
                 explanation=BilingualText(
-                    ar=rf"بما أن $e^{{-{kx_tex}}} \to 0$ عند $+\infty$، نجد:",
-                    fr=rf"Comme $e^{{-{kx_tex}}} \to 0$ en $+\infty$, on obtient :",
+                    ar=rf"Since $e^{{-{kx_tex}}} \to 0$ as $x \to +\infty$, we get:",
+                    fr=rf"Since $e^{{-{kx_tex}}} \to 0$ as $x \to +\infty$, we get:",
                 ),
                 latex=rf"\lim_{{x \to +\infty}} \left({full_tex}\right) = \ln({a})",
             ),
         ]
         sub_pat = "exp_ln_asymptote_combo"
         fi = "oo - oo"
-        hint_ar = rf"عمّل بـ ${_exp_tex(k)}$ داخل اللوغاريتم لتختزل ${kx_tex}$ مع $-{kx_tex}$!"
-        hint_fr = rf"Factorisez par ${_exp_tex(k)}$ dans le $\ln$ pour simplifier ${kx_tex} - {kx_tex}$ !"
+        hint_ar = rf"Factor out ${_exp_tex(k)}$ inside $\ln$ so that ${kx_tex}$ cancels with $-{kx_tex}$."
+        hint_fr = rf"Factor out ${_exp_tex(k)}$ inside $\ln$ so that ${kx_tex}$ cancels with $-{kx_tex}$."
     else:
         a = _nonzero_int(rng, -6, 6)
         b = rng.randint(-4, 4)
@@ -352,26 +352,26 @@ def _build_exp_ln_combo_challenge(
 
         steps = [
             SolutionStep(
-                title=BilingualText(ar=r"تغيير المتغير $t = \frac{1}{x} \to 0^+$", fr=r"Changement de variable $t = \frac{1}{x} \to 0^+$"),
+                title=BilingualText(ar=r"Substitution $t = \frac{1}{x} \to 0^+$", fr=r"Substitution $t = \frac{1}{x} \to 0^+$"),
                 explanation=BilingualText(
-                    ar=r"لدينا $\infty \times 0$. نضع $t = \frac{1}{x}$؛ عندما $x \to +\infty$ فإن $t \to 0^+$:",
-                    fr=r"FI $\infty \times 0$. En posant $t = \frac{1}{x} \to 0^+$ lorsque $x \to +\infty$ :",
+                    ar=r"Indeterminate Form $\infty \times 0$. Set $t = \frac{1}{x}$; as $x \to +\infty$, we have $t \to 0^+$:",
+                    fr=r"Indeterminate Form $\infty \times 0$. Set $t = \frac{1}{x}$; as $x \to +\infty$, we have $t \to 0^+$:",
                 ),
                 latex=rf"\lim_{{x \to +\infty}} {core_tex} = \lim_{{t \to 0^+}} \frac{{e^{{{a}t}} - 1}}{{t}} = {a}",
             ),
             SolutionStep(
-                title=BilingualText(ar="النتيجة النهائية", fr="Conclusion"),
+                title=BilingualText(ar="Final Result", fr="Final Result"),
                 explanation=BilingualText(
-                    ar=f"بإضافة الحد الثابت نحصل على:",
-                    fr=f"En ajoutant la constante :",
+                    ar="Adding the constant term gives:",
+                    fr="Adding the constant term gives:",
                 ),
                 latex=rf"\lim_{{x \to +\infty}} \left({full_tex}\right) = {value_latex(expected)}",
             ),
         ]
         sub_pat = "exp_x_times_e_inv_x"
         fi = "oo * 0"
-        hint_ar = r"ضع تغيير المتغير $t = \frac{1}{x} \to 0^+$ لاستعمال $\lim_{t \to 0} \frac{e^{at} - 1}{t} = a$."
-        hint_fr = r"Posez $t = \frac{1}{x} \to 0^+$ pour utiliser $\lim_{t \to 0} \frac{e^{at} - 1}{t} = a$."
+        hint_ar = r"Substitute $t = \frac{1}{x} \to 0^+$ to apply the Standard Limit $\lim_{t \to 0} \frac{e^{at} - 1}{t} = a$."
+        hint_fr = r"Substitute $t = \frac{1}{x} \to 0^+$ to apply the Standard Limit $\lim_{t \to 0} \frac{e^{at} - 1}{t} = a$."
 
     ex = GeneratedExercise(
         seed=seed,

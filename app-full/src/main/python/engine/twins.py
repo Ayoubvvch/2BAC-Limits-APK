@@ -28,15 +28,15 @@ def _pick_twin_rule(ex: GeneratedExercise) -> _TwinRule:
                 Technique.SQRT_CONJUGATE,
                 Difficulty.INTERMEDIATE,
                 lambda c: c.sub_pattern == "sqrt_no_conj_trap",
-                "توأم معاكِس: هنا المعاملان المهيمنان لا يختزلان — لا مرافق، أكبر حد فقط!",
-                "Jumeau opposé : ici les termes dominants ne s'annulent pas — sans conjugué !",
+                "Opposite twin: dominant coefficients do not cancel — no conjugate, factor the dominant term.",
+                "Opposite twin: dominant coefficients do not cancel — no conjugate, factor the dominant term.",
             )
         return (
             Technique.SQRT_CONJUGATE,
             Difficulty.INTERMEDIATE,
             lambda c: c.sub_pattern == "sqrt_inf_linear" and c.point.kind == "-oo",
-            "توأم معاكِس عند −∞: انتبه لفخّ √(x²) = |x| = −x!",
-            "Jumeau opposé en −∞ : attention au piège √(x²) = |x| = −x !",
+            "Opposite twin at −∞: watch the trap √(x²) = |x| = −x.",
+            "Opposite twin at −∞: watch the trap √(x²) = |x| = −x.",
         )
 
     if sp_name == "sqrt_no_conj_trap":
@@ -44,8 +44,8 @@ def _pick_twin_rule(ex: GeneratedExercise) -> _TwinRule:
             Technique.SQRT_CONJUGATE,
             Difficulty.INTERMEDIATE,
             lambda c: c.sub_pattern == "sqrt_inf_linear",
-            "توأم معاكِس: هنا الحدان المهيمنان يلغيان بعضهما — يجب المرافق أولاً!",
-            "Jumeau opposé : ici les termes dominants s'annulent — conjugué d'abord !",
+            "Opposite twin: dominant terms cancel — apply Conjugate² first.",
+            "Opposite twin: dominant terms cancel — apply Conjugate² first.",
         )
 
     if sp_name == "exp_rational_-oo":
@@ -53,8 +53,8 @@ def _pick_twin_rule(ex: GeneratedExercise) -> _TwinRule:
             Technique.EXP_LIMITS,
             Difficulty.INTERMEDIATE,
             lambda c: c.sub_pattern == "exp_rational_+oo",
-            "توأم معاكِس عند +∞: لم يعد تعويضاً مباشراً — يجب التعميل بـ e²ˣ!",
-            "Jumeau opposé en +∞ : plus direct — factoriser par e²ˣ !",
+            "Opposite twin at +∞: not direct substitution — factor by e²ˣ.",
+            "Opposite twin at +∞: not direct substitution — factor by e²ˣ.",
         )
 
     if sp_name == "exp_rational_+oo":
@@ -62,8 +62,8 @@ def _pick_twin_rule(ex: GeneratedExercise) -> _TwinRule:
             Technique.EXP_LIMITS,
             Difficulty.INTERMEDIATE,
             lambda c: c.sub_pattern == "exp_rational_-oo",
-            "توأم معاكِس عند −∞: فخّ! eˣ → 0 مباشرة ولا حاجة للتعميل!",
-            "Jumeau opposé en −∞ : piège ! eˣ → 0 directement sans factoriser !",
+            "Opposite twin at −∞: trap — eˣ → 0 directly with no factoring needed.",
+            "Opposite twin at −∞: trap — eˣ → 0 directly with no factoring needed.",
         )
 
     if sp_name.startswith("trig_squeeze_"):
@@ -71,8 +71,8 @@ def _pick_twin_rule(ex: GeneratedExercise) -> _TwinRule:
             Technique.TRIG,
             Difficulty.BASIC,
             lambda c: c.sub_pattern.startswith("trig_basic_"),
-            "توأم معاكِس: هنا نهاية اعتيادية عند 0 وليس تأطيراً!",
-            "Jumeau opposé : ici limite usuelle en 0 et non théorème des gendarmes !",
+            "Opposite twin: standard trig limit at 0, not Squeeze Theorem.",
+            "Opposite twin: standard trig limit at 0, not Squeeze Theorem.",
         )
 
     if sp_name.startswith("trig_basic_") or sp_name.startswith("trig_order2_"):
@@ -80,8 +80,8 @@ def _pick_twin_rule(ex: GeneratedExercise) -> _TwinRule:
             Technique.TRIG,
             Difficulty.INTERMEDIATE,
             lambda c: c.sub_pattern.startswith("trig_squeeze_"),
-            "توأم معاكِس: انتبه! sin/cos هنا محدودة — ليس sin(x)/x بل تأطير!",
-            "Jumeau opposé : sin/cos est bornée ici — encadrement obligatoire !",
+            "Opposite twin: sin/cos is bounded here — use Squeeze Theorem, not sin(x)/x.",
+            "Opposite twin: sin/cos is bounded here — use Squeeze Theorem, not sin(x)/x.",
         )
 
     if sp_name == "poly_one_sided_inf":
@@ -89,8 +89,8 @@ def _pick_twin_rule(ex: GeneratedExercise) -> _TwinRule:
             Technique.POLY_FACTOR,
             Difficulty.BASIC,
             lambda c: c.sub_pattern == "poly_0_0",
-            "توأم معاكِس: هنا 0/0 حقيقية تحتاج تعميلاً واختزالاً (وليس k/0±)!",
-            "Jumeau opposé : ici vraie FI 0/0 à factoriser (pas k/0±) !",
+            "Opposite twin: true 0/0 indeterminate form — factor and cancel (not k/0±).",
+            "Opposite twin: true 0/0 indeterminate form — factor and cancel (not k/0±).",
         )
 
     if sp_name in ("poly_0_0", "poly_0_0_cubic", "poly_double_root"):
@@ -98,8 +98,8 @@ def _pick_twin_rule(ex: GeneratedExercise) -> _TwinRule:
             Technique.POLY_FACTOR,
             Difficulty.INTERMEDIATE,
             lambda c: c.sub_pattern == "poly_one_sided_inf",
-            "توأم معاكِس: تحقق قبل التعميل! هل البسط ينعدم حقاً أم هو k/0±؟",
-            "Jumeau opposé : vérifiez d'abord ! Vraie FI 0/0 ou k/0± ?",
+            "Opposite twin: check before factoring — true 0/0 indeterminate form or k/0±?",
+            "Opposite twin: check before factoring — true 0/0 indeterminate form or k/0±?",
         )
 
     if sp_name.startswith("add_zero_inf_"):
@@ -107,8 +107,8 @@ def _pick_twin_rule(ex: GeneratedExercise) -> _TwinRule:
             Technique.SQRT_CONJUGATE,
             Difficulty.INTERMEDIATE,
             lambda c: c.sub_pattern == "sqrt_inf_sqrt",
-            "توأم معاكِس: هنا الجذران من نفس الرتبة (2) — مرافق مباشر دون إضافة وطرح!",
-            "Jumeau opposé : mêmes ordres (2) — conjugué direct sans pivot ± !",
+            "Opposite twin: both roots have order 2 — direct Conjugate² without Add & Subtract 0.",
+            "Opposite twin: both roots have order 2 — direct Conjugate² without Add & Subtract 0.",
         )
 
     if sp_name == "sqrt_inf_sqrt":
@@ -116,8 +116,8 @@ def _pick_twin_rule(ex: GeneratedExercise) -> _TwinRule:
             Technique.ADD_SUB_ZERO,
             Difficulty.INTERMEDIATE,
             lambda c: c.sub_pattern.startswith("add_zero_inf_"),
-            "توأم معاكِس: رتبتان مختلفتان (2 و 3/4) — يجب إضافة وطرح ax أولاً!",
-            "Jumeau opposé : ordres différents — ajouter et retrancher ax d'abord !",
+            "Opposite twin: different root orders (2 and 3/4) — add and subtract ax first.",
+            "Opposite twin: different root orders (2 and 3/4) — add and subtract ax first.",
         )
 
     if sp_name == "sqrt_finite_basic":
@@ -125,8 +125,8 @@ def _pick_twin_rule(ex: GeneratedExercise) -> _TwinRule:
             Technique.SQRT_CONJUGATE,
             Difficulty.INTERMEDIATE,
             lambda c: c.sub_pattern == "sqrt_finite_inter",
-            "توأم معاكِس: هنا المقام حدودية ≥ الدرجة 2 (مرافق + تعميل معاً)!",
-            "Jumeau opposé : dénominateur degré ≥ 2 (conjugué + factorisation) !",
+            "Opposite twin: denominator has degree ≥ 2 (Conjugate² + Factoring).",
+            "Opposite twin: denominator has degree ≥ 2 (Conjugate² + Factoring).",
         )
 
     if sp_name == "ln_croissance_inf_zero":
@@ -134,8 +134,8 @@ def _pick_twin_rule(ex: GeneratedExercise) -> _TwinRule:
             Technique.LN_LIMITS,
             Difficulty.INTERMEDIATE,
             lambda c: c.sub_pattern == "ln_croissance_inf_ratio",
-            "توأم معاكِس: هنا نحتاج التعميل بأكبر حد أولاً ثم النهاية الأساسية!",
-            "Jumeau opposé : factoriser par le dominant d'abord puis limite usuelle !",
+            "Opposite twin: factor out the dominant term first, then apply the standard limit.",
+            "Opposite twin: factor out the dominant term first, then apply the standard limit.",
         )
 
     if sp_name == "seq_lim_hidden_base_trap":
@@ -143,8 +143,8 @@ def _pick_twin_rule(ex: GeneratedExercise) -> _TwinRule:
             Technique.SEQ_LIMITS,
             Difficulty.INTERMEDIATE,
             lambda c: c.sub_pattern == "seq_lim_dominant_exp",
-            "توأم معاكِس: قارن الأساس مباشرة دون تحويل 2²ⁿ = 4ⁿ.",
-            "Jumeau opposé : comparer la base dominante directement.",
+            "Opposite twin: compare the dominant base directly without rewriting 2²ⁿ = 4ⁿ.",
+            "Opposite twin: compare the dominant base directly without rewriting 2²ⁿ = 4ⁿ.",
         )
 
     if sp_name == "seq_lim_dominant_exp":
@@ -152,8 +152,8 @@ def _pick_twin_rule(ex: GeneratedExercise) -> _TwinRule:
             Technique.SEQ_LIMITS,
             Difficulty.CHALLENGE,
             lambda c: c.sub_pattern == "seq_lim_hidden_base_trap",
-            "توأم معاكِس مع فخّ: انتبه للأساس المخفي 2²ⁿ = 4ⁿ قبل التعميل!",
-            "Jumeau opposé piège : attention à la base cachée 2²ⁿ = 4ⁿ !",
+            "Opposite twin trap: rewrite the hidden base 2²ⁿ = 4ⁿ before factoring.",
+            "Opposite twin trap: rewrite the hidden base 2²ⁿ = 4ⁿ before factoring.",
         )
 
     if sp_name.startswith("reciprocal_order"):
@@ -161,8 +161,8 @@ def _pick_twin_rule(ex: GeneratedExercise) -> _TwinRule:
             Technique.HYBRID,
             Difficulty.INTERMEDIATE,
             lambda c: c.sub_pattern.startswith("hybrid_"),
-            "توأم مقارن: كسر هجين مباشر بدون توحيد المقام أولاً.",
-            "Jumeau comparé : fraction hybride directe sans dénominateur commun.",
+            "Contrasting twin: direct hybrid fraction without a common denominator first.",
+            "Contrasting twin: direct hybrid fraction without a common denominator first.",
         )
 
     # Fallback: contrast with a different sub_pattern in the same technique
@@ -170,8 +170,8 @@ def _pick_twin_rule(ex: GeneratedExercise) -> _TwinRule:
         ex.technique,
         Difficulty.INTERMEDIATE if ex.difficulty == Difficulty.BASIC else ex.difficulty,
         lambda c: c.sub_pattern != sp_name,
-        "توأم مقارن داخل نفس التقنية لاختبار تمييزك للنمط الجديد.",
-        "Exercice contrasté de la même technique pour tester votre discernement.",
+        "Contrasting exercise in the same technique to test pattern recognition.",
+        "Contrasting exercise in the same technique to test pattern recognition.",
     )
 
 

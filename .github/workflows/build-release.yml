@@ -123,18 +123,14 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.prepare_apk.outputs.tag_name }}
-          name: "2BAC Limits Full v${{ steps.prepare_apk.outputs.version }} (100% Offline Mental Strategy)"
+          name: "2BAC Limits Full v${{ steps.prepare_apk.outputs.version }} (100% Offline • English)"
           body: |
-            ### 2BAC Limits Full — v${{ steps.prepare_apk.outputs.version }} (100% Offline)
+            ### 2BAC Limits Full — v${{ steps.prepare_apk.outputs.version }} (100% Offline • English)
 
-            نسخة **Full فقط** مستقلة تماماً عن أي سيرفر وبدون أي صلاحية إنترنت:
-            * **سلسلة التحويل الذهني (`خطوة بخطوة`)**: انتقال حي عبر أشكال KaTeX وسيطة + فحص الإشارة/الصنف النهائي (`+∞`، `−∞`، `0`، `عدد > 0`، `عدد < 0`) دون كشف الحل.
-            * **أزواج التوائم المتعاكسة (`توأم معاكِس ↔`)**: مقارنة نهايات متشابهة بصرياً تتطلب طرق حل متضادة.
-            * **مصفوفة اللّبس التشخيصية**: رصد محلي في SQLite لأكثر الأدوات خلطاً وأكثر الترتيبات عكساً.
-            * **إبراز المفجّر البصري**: تلوين الحدود المفجّرة للطريقة داخل KaTeX أوفلاين (`\textcolor{#HEX}{...}`) مع دليل لوني بعد الإنجاز.
-            * **مقياس الجاهزية الحقيقي (No-Mercy Boss Gate)**: تقييم صارم مربوط بأضعف تقنية، مناعة الفخاخ، أول محاولة، دقة الترتيب، والتغطية.
-            * **سباق 60ث (Blitz Reflex Arena)** و**الوحوش الهجينة ثلاثية الطبقات** (`monster_ln_of_trig`, `monster_exp_of_sqrt`).
-            * **الحفاظ الكامل على الخوارزمية الأصلية**: Python 3.11 + **SymPy 1.13+** مدمج + توليد إجرائي (`VanishingBricks`) + **SM-2 Spaced Repetition** + منحنى النسيان + Focus Lock.
+            Standalone **Full** edition (zero server, zero internet permission):
+            * **Crash fix for Blitz 60s**: Removed early `return@Column` inside Compose inline lambda, refactored `BlitzArenaView` to clean `when`, hardened WebView disposal via `AndroidView.onRelease` with disposed guards & parent detachment, and randomized Blitz across unlocked techniques & difficulties.
+            * **Step-by-Step (Mental Chain) as default mode**: Opens directly into live KaTeX step-by-step transitions + final sign/category check.
+            * **100% English (LTR)**: All UI strings, tool catalog, strategy blueprints, trap notes, hints, proofs, twin notes, confusion matrix, readiness gate, and adaptive coach messages.
           files: |
             ${{ steps.prepare_apk.outputs.full_path }}
           draft: false

@@ -87,8 +87,8 @@ def _build_add_zero_inf(rng: random.Random, seed: str, difficulty: Difficulty) -
         s2 = sp.Rational(d, q_order * (a ** (q_order - 1)))
         expected = sp.simplify(s1 - s2)
         split_tex = rf"({r1_tex} - {ax_tex}) - ({r2_tex} - {ax_tex})"
-        add_note_ar = f"نضيف ونطرح ${ax_tex}$ (الحد السائد المشترك لكلا الجذرين عند $+\\infty$):"
-        add_note_fr = f"On ajoute et on retranche ${ax_tex}$ (terme dominant commun en $+\\infty$) :"
+        add_note_ar = f"Add and subtract ${ax_tex}$ (the common dominant term of both radicals at $+\\infty$):"
+        add_note_fr = f"Add and subtract ${ax_tex}$ (the common dominant term of both radicals at $+\\infty$):"
         ans_calc_tex = rf"{value_latex(s1)} - ({value_latex(s2)}) = {value_latex(expected)}"
     else:
         # At -oo, sqrt(a^2 x^2 + ...) ~ -ax while root_3(a^3 x^3 + ...) ~ +ax
@@ -99,37 +99,37 @@ def _build_add_zero_inf(rng: random.Random, seed: str, difficulty: Difficulty) -
         expected = sp.simplify(s1 + s2)
         split_tex = rf"({r1_tex} + {ax_tex}) + ({r2_tex} - {ax_tex})"
         add_note_ar = (
-            f"انتبه للإشارة عند $-\\infty$: $\\sqrt{{{a*a}x^2}} = -{ax_tex}$ بينما $\\sqrt[3]{{{a**3}x^3}} = +{ax_tex}$. "
-            f"لذا نضيف ونطرح ${ax_tex}$:"
+            f"Watch the sign at $-\\infty$: $\\sqrt{{{a*a}x^2}} = -{ax_tex}$ while $\\sqrt[3]{{{a**3}x^3}} = +{ax_tex}$. "
+            f"So add and subtract ${ax_tex}$:"
         )
         add_note_fr = (
-            f"Attention au signe en $-\\infty$ : $\\sqrt{{{a*a}x^2}} = -{ax_tex}$ tandis que $\\sqrt[3]{{{a**3}x^3}} = +{ax_tex}$. "
-            f"On ajoute et on retranche ${ax_tex}$ :"
+            f"Watch the sign at $-\\infty$: $\\sqrt{{{a*a}x^2}} = -{ax_tex}$ while $\\sqrt[3]{{{a**3}x^3}} = +{ax_tex}$. "
+            f"So add and subtract ${ax_tex}$:"
         )
         ans_calc_tex = rf"{value_latex(s1)} + ({value_latex(s2)}) = {value_latex(expected)}"
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="التحقق من الشكل غير المحدد", fr="Forme indéterminée"),
+            title=BilingualText(ar="Indeterminate Form", fr="Indeterminate Form"),
             explanation=BilingualText(
-                ar=f"عند ${point.point_latex()}$ نحصل على $\\infty - \\infty$ مع جذرين من رتبتين مختلفتين ($2$ و ${q_order}$).",
-                fr=f"En ${point.point_latex()}$, on obtient $\\infty - \\infty$ avec deux radicaux d'ordres différents ($2$ et ${q_order}$).",
+                ar=f"At ${point.point_latex()}$, we get $\\infty - \\infty$ with two radicals of different orders ($2$ and ${q_order}$).",
+                fr=f"At ${point.point_latex()}$, we get $\\infty - \\infty$ with two radicals of different orders ($2$ and ${q_order}$).",
             ),
-            latex=rf"\lim_{{x \to {point.point_latex()}}} \left({full_tex}\right) \quad (\text{{FI }} \infty - \infty)",
+            latex=rf"\lim_{{x \to {point.point_latex()}}} \left({full_tex}\right) \quad (\text{{Indet. Form }} \infty - \infty)",
         ),
         SolutionStep(
             title=BilingualText(
-                ar=f"إضافة وطرح ${ax_tex}$",
-                fr=f"Ajout et retranchement de ${ax_tex}$",
+                ar=f"Add & Subtract ${ax_tex}$",
+                fr=f"Add & Subtract ${ax_tex}$",
             ),
             explanation=BilingualText(ar=add_note_ar, fr=add_note_fr),
             latex=rf"{full_tex} = {split_tex}",
         ),
         SolutionStep(
-            title=BilingualText(ar="حساب كل جزء بالمرافق الموافق", fr="Calcul de chaque terme par son conjugué"),
+            title=BilingualText(ar="Evaluate Each Term by Its Conjugate", fr="Evaluate Each Term by Its Conjugate"),
             explanation=BilingualText(
-                ar=f"نطبق المرافق التربيعي على الجزء الأول، والمرافق من الرتبة ${q_order}$ على الجزء الثاني:",
-                fr=f"On applique le conjugué d'ordre 2 au premier terme et celui d'ordre ${q_order}$ au second :",
+                ar=f"Apply the square-root conjugate to the first term and the order-${q_order}$ conjugate to the second:",
+                fr=f"Apply the square-root conjugate to the first term and the order-${q_order}$ conjugate to the second:",
             ),
             latex=rf"\lim_{{x \to {point.point_latex()}}} \left({full_tex}\right) = {ans_calc_tex}",
         ),
@@ -148,8 +148,8 @@ def _build_add_zero_inf(rng: random.Random, seed: str, difficulty: Difficulty) -
         indeterminate_form="oo - oo",
         hints=[
             BilingualText(
-                ar=f"بسبب اختلاف رتبتي الجذرين عند ${point.point_latex()}$، أضف واطرح ${ax_tex}$ لفصل كل جذر.",
-                fr=f"Les deux radicaux ayant des ordres différents en ${point.point_latex()}$, ajoutez et retranchez ${ax_tex}$ pour les séparer.",
+                ar=f"Because the radicals have different orders at ${point.point_latex()}$, add and subtract ${ax_tex}$ to separate them.",
+                fr=f"Because the radicals have different orders at ${point.point_latex()}$, add and subtract ${ax_tex}$ to separate them.",
             )
         ],
         steps=steps,
@@ -182,26 +182,26 @@ def _build_add_zero_oo_times_0(rng: random.Random, seed: str, difficulty: Diffic
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="التحقق من الشكل غير المحدد", fr="Forme indéterminée"),
+            title=BilingualText(ar="Indeterminate Form", fr="Indeterminate Form"),
             explanation=BilingualText(
-                ar="عند $+\\infty$ نحصل على الشكل غير المحدد $\\infty \\times 0$.",
-                fr="En $+\\infty$, on obtient une forme indéterminée $\\infty \\times 0$.",
+                ar="At $+\\infty$, we get the indeterminate form $\\infty \\times 0$.",
+                fr="At $+\\infty$, we get the indeterminate form $\\infty \\times 0$.",
             ),
-            latex=rf"\lim_{{x \to +\infty}} {full_tex} \quad (\text{{FI }} \infty \times 0)",
+            latex=rf"\lim_{{x \to +\infty}} {full_tex} \quad (\text{{Indet. Form }} \infty \times 0)",
         ),
         SolutionStep(
-            title=BilingualText(ar=r"إضافة وطرح العدد $1$", fr=r"Ajout et retranchement de $1$"),
+            title=BilingualText(ar=r"Add & Subtract $1$", fr=r"Add & Subtract $1$"),
             explanation=BilingualText(
-                ar="نضيف ونطرح $1$ داخل القوسين لفصل الجذر التربيعي عن الجذر التكعيبي:",
-                fr="On ajoute et on retranche $1$ à l'intérieur des parenthèses pour séparer les deux radicaux :",
+                ar="Add and subtract $1$ inside the parentheses to separate the square root and cube root:",
+                fr="Add and subtract $1$ inside the parentheses to separate the square root and cube root:",
             ),
             latex=rf"x\left[({r1_tex} - 1) - ({r2_tex} - 1)\right]",
         ),
         SolutionStep(
-            title=BilingualText(ar=r"المرافق والاختزال بـ $x$", fr=r"Conjugués et simplification par $x$"),
+            title=BilingualText(ar=r"Conjugates and Cancellation by $x$", fr=r"Conjugates and Cancellation by $x$"),
             explanation=BilingualText(
-                ar="نطبق المرافق على كل جزء فنختزل بـ $x$:",
-                fr="On applique le conjugué adapté à chaque terme, ce qui simplifie le facteur $x$ :",
+                ar="Apply each radical's conjugate and cancel the factor $x$:",
+                fr="Apply each radical's conjugate and cancel the factor $x$:",
             ),
             latex=(
                 rf"\lim_{{x \to +\infty}} \left(\frac{{{a}}}{{{r1_tex} + 1}} - "
@@ -223,8 +223,8 @@ def _build_add_zero_oo_times_0(rng: random.Random, seed: str, difficulty: Diffic
         indeterminate_form="oo * 0",
         hints=[
             BilingualText(
-                ar="أضف واطرح $1$ داخل القوسين لتطبيق المرافق على كل جذر ثم اختزل بـ $x$.",
-                fr="Ajoutez et retranchez $1$ dans la parenthèse pour utiliser le conjugué sur chaque radical puis simplifier par $x$.",
+                ar="Add and subtract $1$ inside the parentheses, apply the conjugate to each radical, then cancel $x$.",
+                fr="Add and subtract $1$ inside the parentheses, apply the conjugate to each radical, then cancel $x$.",
             )
         ],
         steps=steps,

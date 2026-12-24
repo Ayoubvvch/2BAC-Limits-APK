@@ -31,7 +31,6 @@ import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -115,7 +114,7 @@ open class CoreMainActivity : ComponentActivity() {
 private fun BacLimitsRootApp(viewModel: BacLimitsViewModel) {
     val ui by viewModel.uiState.collectAsState()
     val strings = remember(ui.lang) { AppStrings.forLang(ui.lang) }
-    val layoutDirection = if (ui.lang == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr
+    val layoutDirection = LayoutDirection.Ltr
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(ui.snackbarMessage) {
@@ -135,10 +134,7 @@ private fun BacLimitsRootApp(viewModel: BacLimitsViewModel) {
             containerColor = OledColors.Background,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
-                OfflineTopBar(
-                    strings = strings,
-                    onToggleLanguage = { viewModel.toggleLanguage() }
-                )
+                OfflineTopBar(strings = strings)
             },
             bottomBar = {
                 NativeBottomNav(
@@ -370,8 +366,7 @@ private fun EngineErrorScreen(
 
 @Composable
 private fun OfflineTopBar(
-    strings: AppStrings,
-    onToggleLanguage: () -> Unit
+    strings: AppStrings
 ) {
     Surface(
         color = OledColors.Background,
@@ -436,31 +431,6 @@ private fun OfflineTopBar(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = OledColors.Green,
                                 maxLines = 1
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(99.dp),
-                        color = OledColors.SurfaceElevated,
-                        border = BorderStroke(1.dp, OledColors.BorderStrong),
-                        modifier = Modifier.clickable { onToggleLanguage() }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Translate,
-                                contentDescription = null,
-                                tint = OledColors.Primary,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = strings.switchLangShort,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = OledColors.TextPrimary
                             )
                         }
                     }

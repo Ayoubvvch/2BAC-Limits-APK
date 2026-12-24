@@ -123,10 +123,10 @@ def make_poly_brick(
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="التعميل بالحد الخطي", fr="Factorisation par le facteur linéaire"),
+            title=BilingualText(ar="Factoring Out the Linear Factor", fr="Factoring Out the Linear Factor"),
             explanation=BilingualText(
-                ar=f"بما أن ${p_tex}$ تنعدم عند $x_0 = {x0}$، فإنها تقبل القسمة على $({lin_tex})$.",
-                fr=f"Comme ${p_tex}$ s'annule en $x_0 = {x0}$, il est factorisable par $({lin_tex})$.",
+                ar=f"Since ${p_tex}$ vanishes at $x_0 = {x0}$, it is divisible by $({lin_tex})$.",
+                fr=f"Since ${p_tex}$ vanishes at $x_0 = {x0}$, it is divisible by $({lin_tex})$.",
             ),
             latex=rf"{p_tex} = ({lin_tex})({q_tex}), \quad \lim_{{x \to {x0}}} \left({q_tex}\right) = {value_latex(q_at_x0)}",
         )
@@ -139,8 +139,8 @@ def make_poly_brick(
         slope_limit=q_at_x0,
         family="poly_factor",
         sub_pattern=f"poly_deg{deg}",
-        hint_ar=f"عمّل التعبير $({p_tex})$ بـ $({lin_tex})$ (بالقسمة الإقليدية أو المتطابقات الهامة).",
-        hint_fr=f"Factorisez $({p_tex})$ par $({lin_tex})$ (division euclidienne ou identités remarquables).",
+        hint_ar=f"Factor $({p_tex})$ by $({lin_tex})$ (polynomial division or algebraic identities).",
+        hint_fr=f"Factor $({p_tex})$ by $({lin_tex})$ (polynomial division or algebraic identities).",
         steps=steps,
         tags=[f"deg_{deg}"],
     )
@@ -183,10 +183,10 @@ def make_sqrt_conj_brick(
 
         steps = [
             SolutionStep(
-                title=BilingualText(ar="الضرب في المرافق التربيعي", fr="Multiplication par l'expression conjuguée"),
+                title=BilingualText(ar="Square-Root Conjugate", fr="Square-Root Conjugate"),
                 explanation=BilingualText(
-                    ar=f"نضرب ونقسم التعبير $({tex})$ على مرافقه $({conj_tex})$ ثم نُبسّط بـ $({lin_tex})$.",
-                    fr=f"On multiplie et on divise $({tex})$ par son conjugué $({conj_tex})$ puis on factorise par $({lin_tex})$.",
+                    ar=f"Multiply and divide $({tex})$ by its conjugate $({conj_tex})$, then factor out $({lin_tex})$.",
+                    fr=f"Multiply and divide $({tex})$ by its conjugate $({conj_tex})$, then factor out $({lin_tex})$.",
                 ),
                 latex=(
                     rf"{tex} = \frac{{{num_tex}}}{{{conj_tex}}} = \frac{{({lin_tex})({poly_latex(signed_r)})}}{{{conj_tex}}}"
@@ -202,8 +202,8 @@ def make_sqrt_conj_brick(
             slope_limit=slope,
             family="sqrt_conjugate",
             sub_pattern="sqrt_minus_const",
-            hint_ar=f"استعمل المرافق التربيعي للتعبير $({tex})$.",
-            hint_fr=f"Utilisez l'expression conjuguée de $({tex})$.",
+            hint_ar=f"Multiply by the conjugate of $({tex})$.",
+            hint_fr=f"Multiply by the conjugate of $({tex})$.",
             steps=steps,
             tags=["sqrt_const"],
         )
@@ -224,10 +224,10 @@ def make_sqrt_conj_brick(
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="المرافق التربيعي لجذرين", fr="Expression conjuguée de deux radicaux"),
+            title=BilingualText(ar="Conjugate of Two Square Roots", fr="Conjugate of Two Square Roots"),
             explanation=BilingualText(
-                ar=f"نضرب ونقسم $({tex})$ على المرافق $({conj_tex})$.",
-                fr=f"On multiplie et on divise $({tex})$ par son conjugué $({conj_tex})$.",
+                ar=f"Multiply and divide $({tex})$ by its conjugate $({conj_tex})$.",
+                fr=f"Multiply and divide $({tex})$ by its conjugate $({conj_tex})$.",
             ),
             latex=(
                 rf"{tex} = \frac{{({p1_tex}) - ({p2_tex})}}{{{conj_tex}}} = \frac{{({lin_tex})({poly_latex(diff_r)})}}{{{conj_tex}}}"
@@ -243,8 +243,8 @@ def make_sqrt_conj_brick(
         slope_limit=slope,
         family="sqrt_conjugate",
         sub_pattern="sqrt_minus_sqrt",
-        hint_ar=f"استعمل المرافق للفرق بين الجذرين $({tex})$.",
-        hint_fr=f"Multipliez par l'expression conjuguée de $({tex})$.",
+        hint_ar=f"Use the conjugate for the difference of two square roots $({tex})$.",
+        hint_fr=f"Use the conjugate for the difference of two square roots $({tex})$.",
         steps=steps,
         tags=["sqrt_sqrt"],
     )
@@ -290,12 +290,12 @@ def make_nth_conj_brick(
         steps = [
             SolutionStep(
                 title=BilingualText(
-                    ar=f"مرافق الجذر من الرتبة {n}",
-                    fr=f"Expression conjuguée d'ordre {n}",
+                    ar=f"Order-{n} Conjugate",
+                    fr=f"Order-{n} Conjugate",
                 ),
                 explanation=BilingualText(
-                    ar=rf"نستعمل المتطابقة $u^{{{n}}} - v^{{{n}}} = (u - v)({conj_tex})$ بوضع $u = {u_tex}$ و $v = {L}$.",
-                    fr=rf"On utilise l'identité $u^{{{n}}} - v^{{{n}}} = (u - v)({conj_tex})$ avec $u = {u_tex}$ et $v = {L}$.",
+                    ar=rf"Apply $u^{{{n}}} - v^{{{n}}} = (u - v)({conj_tex})$ with $u = {u_tex}$ and $v = {L}$.",
+                    fr=rf"Apply $u^{{{n}}} - v^{{{n}}} = (u - v)({conj_tex})$ with $u = {u_tex}$ and $v = {L}$.",
                 ),
                 latex=(
                     rf"{tex} = \frac{{({p_tex}) {l_pow_diff_tex}}}{{{conj_tex}}}"
@@ -312,8 +312,8 @@ def make_nth_conj_brick(
             slope_limit=slope,
             family="nth_root",
             sub_pattern=f"root{n}_minus_const",
-            hint_ar=f"استعمل المرافق من الرتبة {n} للتعبير $({tex})$.",
-            hint_fr=f"Utilisez l'expression conjuguée d'ordre {n} pour $({tex})$.",
+            hint_ar=f"Use the order-{n} conjugate for $({tex})$.",
+            hint_fr=f"Use the order-{n} conjugate for $({tex})$.",
             steps=steps,
             tags=[f"order_{n}"],
         )
@@ -334,12 +334,12 @@ def make_nth_conj_brick(
     steps = [
         SolutionStep(
             title=BilingualText(
-                ar=f"المرافق من الرتبة {n} بين جذرين",
-                fr=f"Expression conjuguée d'ordre {n} entre deux radicaux",
+                ar=f"Order-{n} Conjugate Between Two Radicals",
+                fr=f"Order-{n} Conjugate Between Two Radicals",
             ),
             explanation=BilingualText(
-                ar=f"نضرب ونقسم $({tex})$ على المرافق من الدرجة {n}.",
-                fr=f"On multiplie et on divise $({tex})$ par le conjugué d'ordre {n}.",
+                ar=f"Multiply and divide $({tex})$ by the order-{n} conjugate.",
+                fr=f"Multiply and divide $({tex})$ by the order-{n} conjugate.",
             ),
             latex=rf"{tex} = \frac{{({lin_tex})({poly_latex(diff_r)})}}{{{conj_tex}}} \implies \lim_{{x \to {x0}}} \frac{{{tex}}}{{{lin_tex}}} = {value_latex(slope)}",
         )
@@ -352,8 +352,8 @@ def make_nth_conj_brick(
         slope_limit=slope,
         family="nth_root",
         sub_pattern=f"root{n}_minus_root{n}",
-        hint_ar=f"استعمل متطابقة $u^{{{n}}} - v^{{{n}}}$ للفرق بين الجذرين.",
-        hint_fr=f"Utilisez l'identité $u^{{{n}}} - v^{{{n}}}$ pour la différence des deux radicaux.",
+        hint_ar=f"Use the identity $u^{{{n}}} - v^{{{n}}}$ for the difference of the two radicals.",
+        hint_fr=f"Use the identity $u^{{{n}}} - v^{{{n}}}$ for the difference of the two radicals.",
         steps=steps,
         tags=[f"order_{n}", "two_roots"],
     )
@@ -399,17 +399,17 @@ def make_add_zero_brick(
         steps = [
             SolutionStep(
                 title=BilingualText(
-                    ar=rf"إضافة وطرح العدد ${target_L}$ (توليد الصفر)",
-                    fr=rf"Ajout et retranchement de ${target_L}$",
+                    ar=rf"Add & Subtract ${target_L}$",
+                    fr=rf"Add & Subtract ${target_L}$",
                 ),
                 explanation=BilingualText(
                     ar=(
-                        f"بما أن الجذرين من رتبتين مختلفتين ($p={p}$ و $q={q}$) ويتشاركان القيمة ${target_L}$ عند $x_0={x0}$، "
-                        f"نضيف ونطرح ${target_L}$ لفصل كل جذر واستعمال مرافقه الخاص:"
+                        f"Since the two radicals have different orders ($p={p}$ and $q={q}$) and both equal ${target_L}$ at $x_0={x0}$, "
+                        f"add and subtract ${target_L}$ to separate each radical and apply its own conjugate:"
                     ),
                     fr=(
-                        f"Les deux radicaux étant d'ordres différents ($p={p}$ et $q={q}$) et prenant la valeur ${target_L}$ en $x_0={x0}$, "
-                        f"on ajoute et on retranche ${target_L}$ pour traiter chaque radical séparément :"
+                        f"Since the two radicals have different orders ($p={p}$ and $q={q}$) and both equal ${target_L}$ at $x_0={x0}$, "
+                        f"add and subtract ${target_L}$ to separate each radical and apply its own conjugate:"
                     ),
                 ),
                 latex=(
@@ -418,10 +418,10 @@ def make_add_zero_brick(
                 ),
             ),
             SolutionStep(
-                title=BilingualText(ar="تبسيط العامل المشترك", fr="Simplification du facteur commun"),
+                title=BilingualText(ar="Cancel the Common Factor", fr="Cancel the Common Factor"),
                 explanation=BilingualText(
-                    ar=f"بعد الاختزال بـ $({lin_tex})$ والتعويض بـ $x_0={x0}$ نحصل على:",
-                    fr=f"Après simplification par $({lin_tex})$ et passage à la limite en $x_0={x0}$, on obtient :",
+                    ar=f"After canceling $({lin_tex})$ and evaluating at $x_0={x0}$:",
+                    fr=f"After canceling $({lin_tex})$ and evaluating at $x_0={x0}$:",
                 ),
                 latex=rf"\lim_{{x \to {x0}}} \frac{{{tex}}}{{{lin_tex}}} = {alpha_prefix}\left({value_latex(s1)} - {wrap_parens(value_latex(s2))}\right) = {value_latex(slope)}",
             ),
@@ -434,8 +434,8 @@ def make_add_zero_brick(
             slope_limit=slope,
             family="add_sub_zero",
             sub_pattern=f"mixed_roots_{p}_{q}",
-            hint_ar=f"أضف واطرح العدد ${target_L}$ في التعبير $({tex})$ لفصل الجذرين المختلفي الرتبة.",
-            hint_fr=f"Ajoutez et retranchez ${target_L}$ dans $({tex})$ pour séparer les radicaux d'ordres différents.",
+            hint_ar=f"Add and subtract ${target_L}$ in $({tex})$ to separate the radicals of different orders.",
+            hint_fr=f"Add and subtract ${target_L}$ in $({tex})$ to separate the radicals of different orders.",
             steps=steps,
             tags=["add_zero", f"roots_{p}_{q}"],
         )
@@ -474,17 +474,17 @@ def make_add_zero_brick(
     steps = [
         SolutionStep(
             title=BilingualText(
-                ar="إضافة وطرح حدّ وسيط لتفكيك الجداء",
-                fr="Ajout et retranchement d'un terme intermédiaire",
+                ar="Add & Subtract an Intermediate Term",
+                fr="Add & Subtract an Intermediate Term",
             ),
             explanation=BilingualText(
                 ar=(
-                    f"نضيف ونطرح الحد ${u0_rad_tex}$ (حيث $U({x0}) = {u0}$) "
-                    f"ثم نُعمّل كل جزء على حدة:"
+                    f"Add and subtract ${u0_rad_tex}$ (since $U({x0}) = {u0}$), "
+                    f"then factor each part separately:"
                 ),
                 fr=(
-                    f"On ajoute et on retranche le terme ${u0_rad_tex}$ (car $U({x0}) = {u0}$), "
-                    f"puis on factorise chaque partie :"
+                    f"Add and subtract ${u0_rad_tex}$ (since $U({x0}) = {u0}$), "
+                    f"then factor each part separately:"
                 ),
             ),
             latex=(
@@ -492,10 +492,10 @@ def make_add_zero_brick(
             ),
         ),
         SolutionStep(
-            title=BilingualText(ar="التبسيط والمرافق", fr="Factorisation et conjugué"),
+            title=BilingualText(ar="Factoring and Conjugate", fr="Factoring and Conjugate"),
             explanation=BilingualText(
-                ar=f"الحد الأول يتبسط بـ $({lin_tex})$ مباشرة، والحد الثاني باستعمال مرافق الرتبة {n}.",
-                fr=f"Le premier terme se factorise directement par $({lin_tex})$ et le second par le conjugué d'ordre {n}.",
+                ar=f"The first term factors directly by $({lin_tex})$, and the second uses the order-{n} conjugate.",
+                fr=f"The first term factors directly by $({lin_tex})$, and the second uses the order-{n} conjugate.",
             ),
             latex=rf"\lim_{{x \to {x0}}} \frac{{{tex}}}{{{lin_tex}}} = {value_latex(q_expr.subs(X, x0) * L)} + {wrap_parens(value_latex(u0 * root_slope))} = {value_latex(total_slope)}",
         ),
@@ -508,8 +508,8 @@ def make_add_zero_brick(
         slope_limit=total_slope,
         family="add_sub_zero",
         sub_pattern="product_split",
-        hint_ar=rf"فكّك الجداء بإضافة وطرح الحد ${u0_rad_tex}$ (أو ${u_tex} \cdot {L}$).",
-        hint_fr=rf"Décomposez le produit en ajoutant et retranchant ${u0_rad_tex}$ (ou ${u_tex} \cdot {L}$).",
+        hint_ar=rf"Split the product by adding and subtracting ${u0_rad_tex}$ (or ${u_tex} \cdot {L}$).",
+        hint_fr=rf"Split the product by adding and subtracting ${u0_rad_tex}$ (or ${u_tex} \cdot {L}$).",
         steps=steps,
         tags=["add_zero", "product_split", f"order_{n}"],
     )
@@ -586,12 +586,12 @@ def make_subst_root_brick(
     steps = [
         SolutionStep(
             title=BilingualText(
-                ar="تغيير المتغير وتوحيد رتبة الجذور",
-                fr="Changement de variable et mise au même ordre",
+                ar="Substitution to Unify Root Orders",
+                fr="Substitution to Unify Root Orders",
             ),
             explanation=BilingualText(
-                ar=rf"نضع $t = {root_latex(u_tex, k)}$؛ عند $x \to {x0}$ لدينا $t \to {t0}$ و ${u_tex} = t^{{{k}}}$، وبالتالي:",
-                fr=rf"On pose $t = {root_latex(u_tex, k)}$ ; lorsque $x \to {x0}$, on a $t \to {t0}$ et ${u_tex} = t^{{{k}}}$, d'où :",
+                ar=rf"Set $t = {root_latex(u_tex, k)}$; as $x \to {x0}$, $t \to {t0}$ and ${u_tex} = t^{{{k}}}$, so:",
+                fr=rf"Set $t = {root_latex(u_tex, k)}$; as $x \to {x0}$, $t \to {t0}$ and ${u_tex} = t^{{{k}}}$, so:",
             ),
             latex=(
                 rf"{tex} = {poly_latex(s_t_poly, t_var)} = (t - {t0})\left({poly_latex(q_t_poly, t_var)}\right), "
@@ -599,10 +599,10 @@ def make_subst_root_brick(
             ),
         ),
         SolutionStep(
-            title=BilingualText(ar="الاختزال وحساب النسبة", fr="Simplification en $t$"),
+            title=BilingualText(ar="Cancel and Evaluate in $t$", fr="Cancel and Evaluate in $t$"),
             explanation=BilingualText(
-                ar=f"نختزل بـ $(t - {t0})$ ونعوّض بـ $t = {t0}$.",
-                fr=f"On simplifie par $(t - {t0})$ puis on évalue en $t = {t0}$.",
+                ar=f"Cancel $(t - {t0})$ and substitute $t = {t0}$.",
+                fr=f"Cancel $(t - {t0})$ and substitute $t = {t0}$.",
             ),
             latex=rf"\lim_{{x \to {x0}}} \frac{{{tex}}}{{{linear_factor_latex('x', x0)}}} = {value_latex(slope)}",
         ),
@@ -615,8 +615,8 @@ def make_subst_root_brick(
         slope_limit=slope,
         family="nth_root",
         sub_pattern=f"subst_root_{k}",
-        hint_ar=rf"ضع تغيير المتغير $t = {root_latex(u_tex, k)}$ لتتحول الجذور إلى حدودية بدلالة $t$.",
-        hint_fr=rf"Effectuez le changement de variable $t = {root_latex(u_tex, k)}$ pour obtenir un polynôme en $t$.",
+        hint_ar=rf"Substitute $t = {root_latex(u_tex, k)}$ to rewrite the radicals as a polynomial in $t$.",
+        hint_fr=rf"Substitute $t = {root_latex(u_tex, k)}$ to rewrite the radicals as a polynomial in $t$.",
         steps=steps,
         tags=["change_of_variable", f"order_{k}"],
     )
@@ -636,34 +636,34 @@ def make_trig_brick(rng: random.Random, x0: int) -> VanishingBrick:
     lin_tex = linear_factor_latex("x", x0)
 
     if x0 == 0:
-        hint_ar = rf"استعمل النهاية الاعتيادية $\lim_{{x \to 0}} \frac{{\{fn_name}({arg_tex})}}{{{arg_tex}}} = 1$."
-        hint_fr = rf"Utilisez la limite usuelle $\lim_{{x \to 0}} \frac{{\{fn_name}({arg_tex})}}{{{arg_tex}}} = 1$."
+        hint_ar = rf"Use the standard limit $\lim_{{x \to 0}} \frac{{\{fn_name}({arg_tex})}}{{{arg_tex}}} = 1$."
+        hint_fr = rf"Use the standard limit $\lim_{{x \to 0}} \frac{{\{fn_name}({arg_tex})}}{{{arg_tex}}} = 1$."
         steps = [
             SolutionStep(
                 title=BilingualText(
-                    ar=rf"استعمال النهاية المثلثية لـ $\{fn_name}$",
-                    fr=rf"Limite trigonométrique usuelle ($\{fn_name}$)",
+                    ar=rf"Standard Trigonometric Limit ($\{fn_name}$)",
+                    fr=rf"Standard Trigonometric Limit ($\{fn_name}$)",
                 ),
                 explanation=BilingualText(
-                    ar=rf"نكتب $\frac{{\{fn_name}({arg_tex})}}{{x}} = {a} \cdot \frac{{\{fn_name}({arg_tex})}}{{{arg_tex}}}$ عند $x \to 0$:",
-                    fr=rf"On écrit $\frac{{\{fn_name}({arg_tex})}}{{x}} = {a} \cdot \frac{{\{fn_name}({arg_tex})}}{{{arg_tex}}}$ au voisinage de $0$ :",
+                    ar=rf"Write $\frac{{\{fn_name}({arg_tex})}}{{x}} = {a} \cdot \frac{{\{fn_name}({arg_tex})}}{{{arg_tex}}}$ as $x \to 0$:",
+                    fr=rf"Write $\frac{{\{fn_name}({arg_tex})}}{{x}} = {a} \cdot \frac{{\{fn_name}({arg_tex})}}{{{arg_tex}}}$ as $x \to 0$:",
                 ),
                 latex=rf"\lim_{{x \to 0}} \frac{{{tex}}}{{x}} = {a}",
             )
         ]
     else:
         factored_arg = f"{a}({lin_tex})" if a != 1 else lin_tex
-        hint_ar = rf"عمّل بـ ${a}$ داخل $\{fn_name}$ وضع $t = {lin_tex} \to 0$ لاستعمال $\lim_{{t \to 0}} \frac{{\{fn_name}(at)}}{{t}} = a$."
-        hint_fr = rf"Factorisez par ${a}$ dans $\{fn_name}$ puis posez $t = {lin_tex} \to 0$ pour utiliser $\lim_{{t \to 0}} \frac{{\{fn_name}(at)}}{{t}} = a$."
+        hint_ar = rf"Factor out ${a}$ inside $\{fn_name}$, then set $t = {lin_tex} \to 0$ and use $\lim_{{t \to 0}} \frac{{\{fn_name}(at)}}{{t}} = a$."
+        hint_fr = rf"Factor out ${a}$ inside $\{fn_name}$, then set $t = {lin_tex} \to 0$ and use $\lim_{{t \to 0}} \frac{{\{fn_name}(at)}}{{t}} = a$."
         steps = [
             SolutionStep(
                 title=BilingualText(
-                    ar=rf"تغيير المتغير في $\{fn_name}$ عند ${x0}$",
-                    fr=f"Changement de variable trigonométrique en ${x0}$",
+                    ar=rf"Trigonometric Substitution at ${x0}$",
+                    fr=rf"Trigonometric Substitution at ${x0}$",
                 ),
                 explanation=BilingualText(
-                    ar=rf"نلاحظ أن $\{fn_name}({arg_tex}) = \{fn_name}({factored_arg})$. بوضع $t = {lin_tex} \to 0$ نحصل على:",
-                    fr=rf"On a $\{fn_name}({arg_tex}) = \{fn_name}({factored_arg})$. En posant $t = {lin_tex} \to 0$, il vient :",
+                    ar=rf"Note that $\{fn_name}({arg_tex}) = \{fn_name}({factored_arg})$. Setting $t = {lin_tex} \to 0$ gives:",
+                    fr=rf"Note that $\{fn_name}({arg_tex}) = \{fn_name}({factored_arg})$. Setting $t = {lin_tex} \to 0$ gives:",
                 ),
                 latex=rf"\lim_{{x \to {x0}}} \frac{{{tex}}}{{{lin_tex}}} = \lim_{{t \to 0}} \frac{{\{fn_name}({poly_latex(sp.Integer(a) * sp.Symbol('t'), sp.Symbol('t'))})}}{{t}} = {a}",
             )
@@ -706,12 +706,12 @@ def make_poly_order2_brick(
     steps = [
         SolutionStep(
             title=BilingualText(
-                ar="تعميل الجذر المزدوج من الرتبة 2",
-                fr="Factorisation de la racine double (ordre 2)",
+                ar="Factoring a Double Root (Order 2)",
+                fr="Factoring a Double Root (Order 2)",
             ),
             explanation=BilingualText(
-                ar=f"الحدودية ${p_tex}$ تقبل ${x0}$ كجذر مزدوج، لذا نُعمّل بـ ${lin_sq_tex}$:",
-                fr=f"Le polynôme ${p_tex}$ admet ${x0}$ comme racine double ; on factorise par ${lin_sq_tex}$ :",
+                ar=f"Since ${p_tex}$ has ${x0}$ as a double root, factor out ${lin_sq_tex}$:",
+                fr=f"Since ${p_tex}$ has ${x0}$ as a double root, factor out ${lin_sq_tex}$:",
             ),
             latex=rf"{p_tex} = {factored_tex}, \quad \lim_{{x \to {x0}}} \frac{{{p_tex}}}{{{lin_sq_tex}}} = {value_latex(q_at_x0)}",
         )
@@ -724,8 +724,8 @@ def make_poly_order2_brick(
         slope_limit=q_at_x0,
         family="poly_factor",
         sub_pattern="poly_order2",
-        hint_ar=f"عمّل الحدودية $({p_tex})$ بـ ${lin_sq_tex}$ (جذر مزدوج عند ${x0}$).",
-        hint_fr=f"Factorisez $({p_tex})$ par ${lin_sq_tex}$ (racine double en ${x0}$).",
+        hint_ar=f"Factor $({p_tex})$ by ${lin_sq_tex}$ (double root at ${x0}$).",
+        hint_fr=f"Factor $({p_tex})$ by ${lin_sq_tex}$ (double root at ${x0}$).",
         steps=steps,
         order=2,
         tags=["double_root", "order_2"],
@@ -748,17 +748,17 @@ def make_trig_order2_brick(
         expr = 1 - sp.cos(arg_expr)
         tex = rf"1 - \cos({arg_tex})"
         slope = sp.Rational(a * a, 2)
-        hint_ar = rf"استعمل النهاية المثلثية من الرتبة 2: $\lim_{{t \to 0}} \frac{{1 - \cos(at)}}{{t^2}} = \frac{{a^2}}{{2}}$."
-        hint_fr = rf"Utilisez la limite usuelle d'ordre 2 : $\lim_{{t \to 0}} \frac{{1 - \cos(at)}}{{t^2}} = \frac{{a^2}}{{2}}$."
+        hint_ar = rf"Use the order-2 trigonometric limit: $\lim_{{t \to 0}} \frac{{1 - \cos(at)}}{{t^2}} = \frac{{a^2}}{{2}}$."
+        hint_fr = rf"Use the order-2 trigonometric limit: $\lim_{{t \to 0}} \frac{{1 - \cos(at)}}{{t^2}} = \frac{{a^2}}{{2}}$."
         steps = [
             SolutionStep(
                 title=BilingualText(
-                    ar="النهاية المثلثية من الرتبة 2 لـ $1 - \\cos$",
-                    fr="Limite trigonométrique d'ordre 2 ($1 - \\cos$)",
+                    ar="Order-2 Trigonometric Limit ($1 - \\cos$)",
+                    fr="Order-2 Trigonometric Limit ($1 - \\cos$)",
                 ),
                 explanation=BilingualText(
-                    ar=rf"بوضع $t = {lin_tex} \to 0$ واستعمال $\lim_{{t \to 0}} \frac{{1 - \cos({a}t)}}{{t^2}} = \frac{{{a}^2}}{{2}}$:",
-                    fr=rf"En posant $t = {lin_tex} \to 0$ et en utilisant $\lim_{{t \to 0}} \frac{{1 - \cos({a}t)}}{{t^2}} = \frac{{{a}^2}}{{2}}$ :",
+                    ar=rf"Set $t = {lin_tex} \to 0$ and use $\lim_{{t \to 0}} \frac{{1 - \cos({a}t)}}{{t^2}} = \frac{{{a}^2}}{{2}}$:",
+                    fr=rf"Set $t = {lin_tex} \to 0$ and use $\lim_{{t \to 0}} \frac{{1 - \cos({a}t)}}{{t^2}} = \frac{{{a}^2}}{{2}}$:",
                 ),
                 latex=rf"\lim_{{x \to {x0}}} \frac{{{tex}}}{{{lin_sq_tex}}} = {value_latex(slope)}",
             )
@@ -767,17 +767,17 @@ def make_trig_order2_brick(
         expr = sp.sin(arg_expr) ** 2
         tex = rf"\sin^2({arg_tex})"
         slope = sp.Integer(a * a)
-        hint_ar = rf"استعمل $\lim_{{t \to 0}} \left(\frac{{\sin(at)}}{{t}}\right)^2 = a^2$."
-        hint_fr = rf"Utilisez $\lim_{{t \to 0}} \left(\frac{{\sin(at)}}{{t}}\right)^2 = a^2$."
+        hint_ar = rf"Use $\lim_{{t \to 0}} \left(\frac{{\sin(at)}}{{t}}\right)^2 = a^2$."
+        hint_fr = rf"Use $\lim_{{t \to 0}} \left(\frac{{\sin(at)}}{{t}}\right)^2 = a^2$."
         steps = [
             SolutionStep(
                 title=BilingualText(
-                    ar="النهاية المثلثية من الرتبة 2 لـ $\\sin^2$",
-                    fr="Limite trigonométrique d'ordre 2 ($\\sin^2$)",
+                    ar="Order-2 Trigonometric Limit ($\\sin^2$)",
+                    fr="Order-2 Trigonometric Limit ($\\sin^2$)",
                 ),
                 explanation=BilingualText(
-                    ar=rf"بوضع $t = {lin_tex} \to 0$ نكتب $\frac{{\sin^2({a}t)}}{{t^2}} = \left(\frac{{\sin({a}t)}}{{t}}\right)^2 \to {a}^2$:",
-                    fr=rf"En posant $t = {lin_tex} \to 0$, on a $\frac{{\sin^2({a}t)}}{{t^2}} = \left(\frac{{\sin({a}t)}}{{t}}\right)^2 \to {a}^2$ :",
+                    ar=rf"Set $t = {lin_tex} \to 0$ and write $\frac{{\sin^2({a}t)}}{{t^2}} = \left(\frac{{\sin({a}t)}}{{t}}\right)^2 \to {a}^2$:",
+                    fr=rf"Set $t = {lin_tex} \to 0$ and write $\frac{{\sin^2({a}t)}}{{t^2}} = \left(\frac{{\sin({a}t)}}{{t}}\right)^2 \to {a}^2$:",
                 ),
                 latex=rf"\lim_{{x \to {x0}}} \frac{{{tex}}}{{{lin_sq_tex}}} = {value_latex(slope)}",
             )
@@ -818,12 +818,12 @@ def make_ln_brick(
     steps = [
         SolutionStep(
             title=BilingualText(
-                ar=r"استعمال النهاية اللوغاريتمية $\lim_{u \to 0} \frac{\ln(1+u)}{u} = 1$",
-                fr=r"Limite usuelle logarithmique $\lim_{u \to 0} \frac{\ln(1+u)}{u} = 1$",
+                ar=r"Standard Logarithm Limit $\lim_{u \to 0} \frac{\ln(1+u)}{u} = 1$",
+                fr=r"Standard Logarithm Limit $\lim_{u \to 0} \frac{\ln(1+u)}{u} = 1$",
             ),
             explanation=BilingualText(
-                ar=rf"نكتب ${p_tex} = 1 + ({lin_tex})({r_tex})$. بوضع $u(x) = {u_tex} \to 0$ عند $x \to {x0}$:",
-                fr=rf"On écrit ${p_tex} = 1 + ({lin_tex})({r_tex})$. En posant $u(x) = {u_tex} \to 0$ lorsque $x \to {x0}$ :",
+                ar=rf"Write ${p_tex} = 1 + ({lin_tex})({r_tex})$. Setting $u(x) = {u_tex} \to 0$ as $x \to {x0}$:",
+                fr=rf"Write ${p_tex} = 1 + ({lin_tex})({r_tex})$. Setting $u(x) = {u_tex} \to 0$ as $x \to {x0}$:",
             ),
             latex=rf"\lim_{{x \to {x0}}} \frac{{{tex}}}{{{lin_tex}}} = \lim_{{x \to {x0}}} \frac{{\ln(1 + u(x))}}{{u(x)}} \cdot ({r_tex}) = {value_latex(slope)}",
         )
@@ -836,8 +836,8 @@ def make_ln_brick(
         slope_limit=slope,
         family="ln_limits",
         sub_pattern="ln_vanishing_brick",
-        hint_ar=rf"اكتب ${p_tex} = 1 + u(x)$ حيث $u({x0})=0$ ثم استعمل $\lim_{{u \to 0}} \frac{{\ln(1+u)}}{{u}} = 1$.",
-        hint_fr=rf"Écrivez ${p_tex} = 1 + u(x)$ avec $u({x0})=0$, puis utilisez $\lim_{{u \to 0}} \frac{{\ln(1+u)}}{{u}} = 1$.",
+        hint_ar=rf"Write ${p_tex} = 1 + u(x)$ with $u({x0})=0$, then use $\lim_{{u \to 0}} \frac{{\ln(1+u)}}{{u}} = 1$.",
+        hint_fr=rf"Write ${p_tex} = 1 + u(x)$ with $u({x0})=0$, then use $\lim_{{u \to 0}} \frac{{\ln(1+u)}}{{u}} = 1$.",
         steps=steps,
         tags=["ln", "taux_accroissement"],
     )
@@ -860,12 +860,12 @@ def make_exp_brick(
     steps = [
         SolutionStep(
             title=BilingualText(
-                ar=r"استعمال النهاية الأسية $\lim_{u \to 0} \frac{e^u - 1}{u} = 1$",
-                fr=r"Limite usuelle exponentielle $\lim_{u \to 0} \frac{e^u - 1}{u} = 1$",
+                ar=r"Standard Exponential Limit $\lim_{u \to 0} \frac{e^u - 1}{u} = 1$",
+                fr=r"Standard Exponential Limit $\lim_{u \to 0} \frac{e^u - 1}{u} = 1$",
             ),
             explanation=BilingualText(
-                ar=rf"نضع $u = {arg_tex} = {a}({lin_tex}) \to 0$ عند $x \to {x0}$:",
-                fr=rf"On pose $u = {arg_tex} = {a}({lin_tex}) \to 0$ lorsque $x \to {x0}$ :",
+                ar=rf"Set $u = {arg_tex} = {a}({lin_tex}) \to 0$ as $x \to {x0}$:",
+                fr=rf"Set $u = {arg_tex} = {a}({lin_tex}) \to 0$ as $x \to {x0}$:",
             ),
             latex=rf"\lim_{{x \to {x0}}} \frac{{{tex}}}{{{lin_tex}}} = {a} \cdot \lim_{{u \to 0}} \frac{{e^u - 1}}{{u}} = {a}",
         )
@@ -878,8 +878,8 @@ def make_exp_brick(
         slope_limit=slope,
         family="exp_limits",
         sub_pattern="exp_vanishing_brick",
-        hint_ar=rf"ضع $u = {arg_tex} \to 0$ واستعمل النهاية الاعتيادية $\lim_{{u \to 0}} \frac{{e^u - 1}}{{u}} = 1$.",
-        hint_fr=rf"Posez $u = {arg_tex} \to 0$ et utilisez $\lim_{{u \to 0}} \frac{{e^u - 1}}{{u}} = 1$.",
+        hint_ar=rf"Set $u = {arg_tex} \to 0$ and use $\lim_{{u \to 0}} \frac{{e^u - 1}}{{u}} = 1$.",
+        hint_fr=rf"Set $u = {arg_tex} \to 0$ and use $\lim_{{u \to 0}} \frac{{e^u - 1}}{{u}} = 1$.",
         steps=steps,
         tags=["exp", "taux_accroissement"],
     )

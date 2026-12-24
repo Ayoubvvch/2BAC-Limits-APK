@@ -96,8 +96,8 @@ def _build_inf_sqrt_linear(rng: random.Random, seed: str, difficulty: Difficulty
         conj_tex = signed_combo_latex(rad_tex, "+", lin_tex)
         diff_poly = sp.expand(p_expr - lin_expr**2)
         expected = sp.Rational(b - 2 * a * d, 2 * a)
-        abs_note_ar = rf"بما أن $x \to +\infty$ فإن $\sqrt{{x^2}} = |x| = x$."
-        abs_note_fr = rf"Comme $x \to +\infty$, on a $\sqrt{{x^2}} = |x| = x$."
+        abs_note_ar = rf"Since $x \to +\infty$, we have $\sqrt{{x^2}} = |x| = x$."
+        abs_note_fr = rf"Since $x \to +\infty$, we have $\sqrt{{x^2}} = |x| = x$."
     else:
         # At -oo, sqrt(a^2 x^2 + ...) ~ -ax, so cancel with +ax + d
         lin_expr = sp.Integer(a) * X + sp.Integer(d)
@@ -107,28 +107,28 @@ def _build_inf_sqrt_linear(rng: random.Random, seed: str, difficulty: Difficulty
         conj_tex = signed_combo_latex(rad_tex, "-", lin_tex)
         diff_poly = sp.expand(p_expr - (-lin_expr) ** 2)
         expected = sp.Rational(2 * a * d - b, 2 * a)
-        abs_note_ar = rf"انتبه للإشارة! بما أن $x \to -\infty$ فإن $\sqrt{{x^2}} = |x| = -x$."
-        abs_note_fr = rf"Attention au signe ! Comme $x \to -\infty$, on a $\sqrt{{x^2}} = |x| = -x$."
+        abs_note_ar = rf"Watch the sign! Since $x \to -\infty$, we have $\sqrt{{x^2}} = |x| = -x$."
+        abs_note_fr = rf"Watch the sign! Since $x \to -\infty$, we have $\sqrt{{x^2}} = |x| = -x$."
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="التحقق من الشكل غير المحدد", fr="Forme indéterminée"),
+            title=BilingualText(ar="Identify the Indeterminate Form", fr="Identify the Indeterminate Form"),
             explanation=BilingualText(
-                ar=f"عند ${point.point_latex()}$ نحصل على الشكل غير المحدد $\\infty - \\infty$.",
-                fr=f"En ${point.point_latex()}$, on obtient une forme indéterminée $\\infty - \\infty$.",
+                ar=f"As $x \\to {point.point_latex()}$, we get the Indeterminate Form $\\infty - \\infty$.",
+                fr=f"As $x \\to {point.point_latex()}$, we get the Indeterminate Form $\\infty - \\infty$.",
             ),
-            latex=rf"\lim_{{x \to {point.point_latex()}}} \left({full_tex}\right) \quad (\text{{FI }} \infty - \infty)",
+            latex=rf"\lim_{{x \to {point.point_latex()}}} \left({full_tex}\right) \quad (\text{{Indet. Form }} \infty - \infty)",
         ),
         SolutionStep(
-            title=BilingualText(ar="الضرب في المرافق", fr="Multiplication par le conjugué"),
+            title=BilingualText(ar="Multiply by the Conjugate", fr="Multiply by the Conjugate"),
             explanation=BilingualText(
-                ar=f"نضرب ونقسم على المرافق $({conj_tex})$:",
-                fr=f"On multiplie et on divise par l'expression conjuguée $({conj_tex})$ :",
+                ar=f"Multiply numerator and denominator by the Conjugate $({conj_tex})$:",
+                fr=f"Multiply numerator and denominator by the Conjugate $({conj_tex})$:",
             ),
             latex=rf"{full_tex} = \frac{{{poly_latex(diff_poly)}}}{{{conj_tex}}}",
         ),
         SolutionStep(
-            title=BilingualText(ar="التعميل بالحد الأكبر درجة والاختزال", fr="Factorisation par le terme dominant"),
+            title=BilingualText(ar="Factor Out the Dominant Term and Simplify", fr="Factor Out the Dominant Term and Simplify"),
             explanation=BilingualText(ar=abs_note_ar, fr=abs_note_fr),
             latex=rf"\lim_{{x \to {point.point_latex()}}} \frac{{{poly_latex(diff_poly)}}}{{{conj_tex}}} = {value_latex(expected)}",
         ),
@@ -147,8 +147,8 @@ def _build_inf_sqrt_linear(rng: random.Random, seed: str, difficulty: Difficulty
         indeterminate_form="oo - oo",
         hints=[
             BilingualText(
-                ar=f"شكل غير محدد $\\infty - \\infty$: اضرب في المرافق $({conj_tex})$ ثم عمّل بـ $x$ (تذكر $|x|$ عند ${point.point_latex()}$).",
-                fr=f"Forme indéterminée $\\infty - \\infty$ : multipliez par $({conj_tex})$ puis factorisez par $x$ (attention à $|x|$ en ${point.point_latex()}$).",
+                ar=f"Indeterminate Form $\\infty - \\infty$: multiply by the Conjugate $({conj_tex})$, then factor out $x$ (watch $|x|$ as $x \\to {point.point_latex()}$).",
+                fr=f"Indeterminate Form $\\infty - \\infty$: multiply by the Conjugate $({conj_tex})$, then factor out $x$ (watch $|x|$ as $x \\to {point.point_latex()}$).",
             )
         ],
         steps=steps,
@@ -178,18 +178,18 @@ def _build_inf_sqrt_sqrt(rng: random.Random, seed: str, difficulty: Difficulty) 
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="المرافق التربيعي عند اللانهاية", fr="Expression conjuguée à l'infini"),
+            title=BilingualText(ar="Quadratic Conjugate at Infinity", fr="Quadratic Conjugate at Infinity"),
             explanation=BilingualText(
-                ar=f"لدينا شكل غير محدد $\\infty - \\infty$ لأن الجذرين لهما نفس الحد المهيمن. نضرب في المرافق $({conj_tex})$:",
-                fr=f"Forme indéterminée $\\infty - \\infty$ ; on multiplie par l'expression conjuguée $({conj_tex})$ :",
+                ar=f"Indeterminate Form $\\infty - \\infty$ because both radicals share the same Dominant Term. Multiply by the Conjugate $({conj_tex})$:",
+                fr=f"Indeterminate Form $\\infty - \\infty$ because both radicals share the same Dominant Term. Multiply by the Conjugate $({conj_tex})$:",
             ),
             latex=rf"{full_tex} = \frac{{{poly_latex(diff_poly)}}}{{{conj_tex}}}",
         ),
         SolutionStep(
-            title=BilingualText(ar=r"التعميل بـ $|x|$ وحساب النهاية", fr=r"Factorisation par $|x|$"),
+            title=BilingualText(ar=r"Factor Out $|x|$ and Evaluate", fr=r"Factor Out $|x|$ and Evaluate"),
             explanation=BilingualText(
-                ar=f"بإخراج $|x| = {'x' if inf_kind == '+oo' else '-x'}$ من المقام ثم الاختزال بـ $x$:",
-                fr=f"En factorisant le dénominateur par $|x| = {'x' if inf_kind == '+oo' else '-x'}$ puis en simplifiant par $x$ :",
+                ar=f"Factor $|x| = {'x' if inf_kind == '+oo' else '-x'}$ from the denominator, then cancel $x$:",
+                fr=f"Factor $|x| = {'x' if inf_kind == '+oo' else '-x'}$ from the denominator, then cancel $x$:",
             ),
             latex=rf"\lim_{{x \to {point.point_latex()}}} \frac{{{poly_latex(diff_poly)}}}{{{conj_tex}}} = {value_latex(expected)}",
         ),
@@ -208,8 +208,8 @@ def _build_inf_sqrt_sqrt(rng: random.Random, seed: str, difficulty: Difficulty) 
         indeterminate_form="oo - oo",
         hints=[
             BilingualText(
-                ar=f"استعمل المرافق $({conj_tex})$ ثم عمّل بـ $x$ مع الانتباه لإشارة $|x|$ عند ${point.point_latex()}$.",
-                fr=f"Multipliez par $({conj_tex})$ puis factorisez par $x$ en prenant garde au signe de $|x|$ en ${point.point_latex()}$.",
+                ar=f"Multiply by the Conjugate $({conj_tex})$, then factor out $x$ (watch the sign of $|x|$ as $x \\to {point.point_latex()}$).",
+                fr=f"Multiply by the Conjugate $({conj_tex})$, then factor out $x$ (watch the sign of $|x|$ as $x \\to {point.point_latex()}$).",
             )
         ],
         steps=steps,
@@ -243,18 +243,18 @@ def _build_inf_nested_sqrt(rng: random.Random, seed: str, difficulty: Difficulty
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="المرافق مع جذر متداخل", fr="Expression conjuguée avec radical imbriqué"),
+            title=BilingualText(ar="Conjugate with Nested Radical", fr="Conjugate with Nested Radical"),
             explanation=BilingualText(
-                ar="عند $+\\infty$ نحصل على $\\infty - \\infty$. نضرب في المرافق:",
-                fr="En $+\\infty$, on a une forme indéterminée $\\infty - \\infty$. On multiplie par l'expression conjuguée :",
+                ar="As $x \\to +\\infty$, we get the Indeterminate Form $\\infty - \\infty$. Multiply by the Conjugate:",
+                fr="As $x \\to +\\infty$, we get the Indeterminate Form $\\infty - \\infty$. Multiply by the Conjugate:",
             ),
             latex=rf"{full_tex} = \frac{{{diff_tex}}}{{{conj_tex}}}",
         ),
         SolutionStep(
-            title=BilingualText(ar=r"التعميل بـ $\sqrt{x}$", fr=r"Factorisation par $\sqrt{x}$"),
+            title=BilingualText(ar=r"Factor Out $\sqrt{x}$", fr=r"Factor Out $\sqrt{x}$"),
             explanation=BilingualText(
-                ar=r"نُعمّل البسط والمقام بـ $\sqrt{x}$ ونختزل:",
-                fr=r"On factorise le numérateur et le dénominateur par $\sqrt{x}$ et on simplifie :",
+                ar=r"Factor numerator and denominator by $\sqrt{x}$ and simplify:",
+                fr=r"Factor numerator and denominator by $\sqrt{x}$ and simplify:",
             ),
             latex=rf"\lim_{{x \to +\infty}} \frac{{{diff_tex}}}{{{conj_tex}}} = \frac{{{b}}}{{2\sqrt{{{a}}}}} = {value_latex(expected)}",
         ),
@@ -273,8 +273,8 @@ def _build_inf_nested_sqrt(rng: random.Random, seed: str, difficulty: Difficulty
         indeterminate_form="oo - oo",
         hints=[
             BilingualText(
-                ar=r"اضرب في المرافق ثم عمّل البسط والمقام بـ $\sqrt{x}$.",
-                fr=r"Multipliez par l'expression conjuguée puis factorisez par $\sqrt{x}$.",
+                ar=r"Multiply by the Conjugate, then factor numerator and denominator by $\sqrt{x}$.",
+                fr=r"Multiply by the Conjugate, then factor numerator and denominator by $\sqrt{x}$.",
             )
         ],
         steps=steps,
@@ -318,15 +318,15 @@ def _build_inf_no_conj_trap(rng: random.Random, seed: str, difficulty: Difficult
 
     steps = [
         SolutionStep(
-            title=BilingualText(ar="فخّ المرافق: التعميل مباشرة دون مرافق", fr="Piège : factorisation directe sans conjugué"),
+            title=BilingualText(ar="Conjugate Trap: Factor Directly", fr="Conjugate Trap: Factor Directly"),
             explanation=BilingualText(
                 ar=(
-                    f"انتبه! الحدان المهيمنان لا يختزلان بعضهما ($\\sqrt{{{a*a}x^2}} = {a}|x|$ و ${k}x$). "
-                    f"لذا لا حاجة للمرافق؛ يكفي التعميل بـ $x$!"
+                    f"Careful! The Dominant Terms do not cancel ($\\sqrt{{{a*a}x^2}} = {a}|x|$ and ${k}x$). "
+                    f"No Conjugate is needed — just factor out $x$!"
                 ),
                 fr=(
-                    f"Attention ! Les termes dominants ne s'annulent pas ($\\sqrt{{{a*a}x^2}} = {a}|x|$ et ${k}x$). "
-                    f"Inutile d'utiliser le conjugué : il suffit de factoriser par $x$ !"
+                    f"Careful! The Dominant Terms do not cancel ($\\sqrt{{{a*a}x^2}} = {a}|x|$ and ${k}x$). "
+                    f"No Conjugate is needed — just factor out $x$!"
                 ),
             ),
             latex=rf"{full_tex} = x\left({sign_rad}{a_rad_tex}\sqrt{{1{b_str}{c_str}}}{k_str}{d_str}\right) \to {value_latex(expected)}",
@@ -346,8 +346,8 @@ def _build_inf_no_conj_trap(rng: random.Random, seed: str, difficulty: Difficult
         indeterminate_form="oo - oo" if ((inf_kind == "+oo" and k < 0) or (inf_kind == "-oo" and k > 0)) else "oo + oo",
         hints=[
             BilingualText(
-                ar="تحقق من المعاملين المهيمنين أولاً! هل يختزلان أم يكفي التعميل بـ $x$؟",
-                fr="Vérifiez d'abord les coefficients dominants ! S'annulent-ils ou suffit-il de factoriser par $x$ ?",
+                ar="Check the Dominant Term coefficients first! Do they cancel, or is Factoring by $x$ enough?",
+                fr="Check the Dominant Term coefficients first! Do they cancel, or is Factoring by $x$ enough?",
             )
         ],
         steps=steps,
