@@ -1138,17 +1138,59 @@ def apply_sandbox_action(
 
     scope_word = {"num": "numerator", "den": "denominator", "whole": "expression"}.get(scope, "expression")
 
-    # 1) FACTOR
+    # 1) FACTOR (supports custom typed factor as well as preset/auto options!)
     if action == "factor":
         f_srepr = str(payload.get("factor_srepr") or "")
-        if option_id == "full_factor" or not f_srepr:
-            new_expr, _ = _apply_to_scope(expr, scope, lambda e: sp.factor(e))
+        custom_raw = str(payload.get("custom_factor") or "").strip()
+        if option_id == "custom_factor" or custom_raw:
+            if not custom_raw:
+                return make_state_dict(
+                    expr, var_name, pt_kind, pt_sym, side,
+                    action_label="Custom Factor",
+                    note="Type a factor first (e.g. x - 2, x^2, 2x, e^x, sin(x), or 3^n).",
+                    note_kind="warn",
+                )
+            try:
+                norm_raw = custom_raw.replace("−", "-").replace("×", "*").replace("·", "*").replace(" ", "")
+                # Accept LaTeX or plain algebra like x^2, 2x, sqrt(x), e^x, ln(x), 3^n
+                if "\\" in norm_raw:
+                    fac = _eval_clean(parse_expr_latex(norm_raw, var_name=var_name))
+                else:
+                    py_fac = norm_raw.replace("^", "**")
+                    py_fac = re.sub(r"(\d)(?=[A-Za-z(])", r"\1*", py_fac)
+                    py_fac = re.sub(r"\)(?=[A-Za-z0-9(])", r")*", py_fac)
+                    py_fac = re.sub(r"(?<![A-Za-z])([xnt])(?=(?:sqrt|sin|cos|tan|ln|log|exp)\(|e(?:\*\*|(?![A-Za-z_]))|\()", r"\1*", py_fac)
+                    py_fac = re.sub(r"\bln\(", "log(", py_fac)
+                    py_fac = re.sub(r"(?<![A-Za-z_])e(?=\*\*)", "E", py_fac)
+                    py_fac = re.sub(r"(?<![A-Za-z_])e(?![A-Za-z_])", "E", py_fac)
+                    fac = _eval_clean(
+                        sp.sympify(
+                            py_fac,
+                            locals={
+                                "x": X, "n": N, "t": T,
+                                "E": sp.E, "pi": sp.pi,
+                                "sqrt": sp.sqrt, "sin": sp.sin, "cos": sp.cos,
+                                "tan": sp.tan, "log": sp.log, "exp": sp.exp, "Abs": sp.Abs,
+                            },
+                        )
+                    )
+                if fac == 0 or fac == sp.nan or fac.has(sp.oo, -sp.oo, sp.zoo):
+                    raise ValueError("Factor cannot be zero or infinite")
+            except Exception:
+                return make_state_dict(
+                    expr, var_name, pt_kind, pt_sym, side,
+                    action_label="Custom Factor",
+                    note=f"Could not parse '{custom_raw}'. Try formats like x-2, x^2, 2x, sqrt(x), e^x, sin(x), or 3^n.",
+                    note_kind="warn",
+                )
+        elif option_id == "full_factor" or not f_srepr:
+            new_expr, _ = _apply_to_scope(expr, scope, lambda e: sp.factor(_eval_clean(e)))
             label = f"Factor ({scope_word})"
             note = "Applied full algebraic factoring." if new_expr != expr else "Already factored — nothing changed here. Try another scope or tool."
             kind = "ok" if new_expr != expr else "warn"
             return make_state_dict(new_expr, var_name, pt_kind, pt_sym, side, action_label=label, note=note, note_kind=kind)
-
-        fac = sp.sympify(f_srepr, locals={"x": X, "n": N, "t": T})
+        else:
+            fac = _eval_clean(sp.sympify(f_srepr, locals={"x": X, "n": N, "t": T}))
 
         def _pull_out(sub: sp.Expr) -> sp.Expr:
             # Try clean polynomial division first, else explicit fac * (sub / fac)

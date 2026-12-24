@@ -56,9 +56,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import org.json.JSONObject
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -695,9 +698,10 @@ private fun FactorOptionSheet(
     onDismiss: () -> Unit
 ) {
     var selectedScope by remember(opts) { mutableStateOf(if (opts.hasFraction) "num" else "whole") }
+    var customFactor by remember { mutableStateOf("") }
     SimpleOptionSheet(
         title = "Factor: Choose Where & By What",
-        subtitle = "1. Pick numerator, denominator, or whole.  2. Pick exact factor to pull out.",
+        subtitle = "1. Pick numerator, denominator, or whole.  2. Tap a preset or type your own factor.",
         onDismiss = onDismiss
     ) {
         if (opts.hasFraction) {
@@ -713,6 +717,59 @@ private fun FactorOptionSheet(
                         Box(contentAlignment = Alignment.Center) {
                             Text(sc.label.substringBefore(" "), fontSize = 11.5.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, color = if (sel) Color(0xFF93C5FD) else OledColors.TextSecondary)
                         }
+                    }
+                }
+            }
+        }
+        // Custom Factor Input
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(13.dp),
+            color = OledColors.SurfaceElevated,
+            border = BorderStroke(1.dp, OledColors.Teal.copy(alpha = 0.5f))
+        ) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Or type your own factor:", style = MaterialTheme.typography.labelSmall, color = OledColors.Teal, fontWeight = FontWeight.Bold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = customFactor,
+                        onValueChange = { customFactor = it },
+                        placeholder = { Text("x-2, x^2, 2x, e^x, 3^n", fontSize = 12.sp) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = OledColors.Teal,
+                            unfocusedBorderColor = OledColors.BorderStrong,
+                            focusedTextColor = OledColors.TextPrimary,
+                            unfocusedTextColor = OledColors.TextPrimary
+                        )
+                    )
+                    Button(
+                        onClick = {
+                            val trimmed = customFactor.trim()
+                            if (trimmed.isNotEmpty()) {
+                                val payload = JSONObject().put("custom_factor", trimmed).toString()
+                                onApply(
+                                    selectedScope,
+                                    SandboxOption(
+                                        id = "custom_factor",
+                                        label = trimmed,
+                                        scope = selectedScope,
+                                        rawJson = payload
+                                    )
+                                )
+                            }
+                        },
+                        enabled = customFactor.trim().isNotEmpty(),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = OledColors.Teal, contentColor = Color.Black),
+                        modifier = Modifier.height(50.dp)
+                    ) {
+                        Text("Apply", fontWeight = FontWeight.ExtraBold)
                     }
                 }
             }

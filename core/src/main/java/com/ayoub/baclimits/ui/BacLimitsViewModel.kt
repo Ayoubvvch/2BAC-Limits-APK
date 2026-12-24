@@ -39,6 +39,7 @@ data class LabUiState(
     val seed: String = "",
     val expectedPlan: List<String> = emptyList(),
     val history: List<SandboxState> = emptyList(),
+    val optionsHistory: List<SandboxOptions> = emptyList(),
     val cursor: Int = -1,
     val options: SandboxOptions = SandboxOptions(false, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList()),
     val showExpectedPlan: Boolean = false,
@@ -94,6 +95,7 @@ data class BacLimitsUiState(
     val selectedTechnique: String = "adaptive",
     val selectedDifficulty: Int = 0,
     val instantSightMode: Boolean = true,
+    val snowfallEnabled: Boolean = false,
     val exercise: ExerciseData? = null,
     val selectedTools: List<String> = emptyList(),
     val hintsShown: List<LocalizedMessage> = emptyList(),
@@ -188,6 +190,7 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
         val (userKey, lang) = repo.ensureLocalSession()
         val initialChapter = repo.getInitialChapter()
         val instantSight = repo.isInstantSightMode()
+        val snowfall = repo.isSnowfallEnabled()
         val initialStats = db.getStats(userKey, null)
 
         _uiState.update {
@@ -197,6 +200,7 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                 displayName = initialStats.displayName.ifBlank { "Ayoub" },
                 selectedChapter = initialChapter,
                 instantSightMode = instantSight,
+                snowfallEnabled = snowfall,
                 stats = initialStats,
                 isInitializingEngine = true
             )
@@ -401,6 +405,7 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                                 seed = res.seed,
                                 expectedPlan = res.expectedPlan,
                                 history = listOf(res.state),
+                                optionsHistory = listOf(res.options),
                                 cursor = 0,
                                 options = res.options,
                                 showExpectedPlan = false,
@@ -437,10 +442,13 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                 mainHandler.post {
                     _uiState.update { st ->
                         val base = st.lab.history.take(st.lab.cursor + 1)
+                        val baseOpts = st.lab.optionsHistory.take(st.lab.cursor + 1)
                         val nextHist = base + step.state
+                        val nextOptsHist = baseOpts + step.options
                         st.copy(
                             lab = st.lab.copy(
                                 history = nextHist,
+                                optionsHistory = nextOptsHist,
                                 cursor = nextHist.lastIndex,
                                 options = step.options,
                                 isBusy = false,
@@ -460,19 +468,33 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun labUndo() = _uiState.update { st ->
-        if (st.lab.cursor > 0) st.copy(lab = st.lab.copy(cursor = st.lab.cursor - 1, error = null)) else st
+        if (st.lab.cursor > 0) {
+            val nextIdx = st.lab.cursor - 1
+            val restoredOpts = st.lab.optionsHistory.getOrNull(nextIdx) ?: st.lab.options
+            st.copy(lab = st.lab.copy(cursor = nextIdx, options = restoredOpts, error = null))
+        } else st
     }
 
     fun labRedo() = _uiState.update { st ->
-        if (st.lab.cursor < st.lab.history.lastIndex) st.copy(lab = st.lab.copy(cursor = st.lab.cursor + 1, error = null)) else st
+        if (st.lab.cursor < st.lab.history.lastIndex) {
+            val nextIdx = st.lab.cursor + 1
+            val restoredOpts = st.lab.optionsHistory.getOrNull(nextIdx) ?: st.lab.options
+            st.copy(lab = st.lab.copy(cursor = nextIdx, options = restoredOpts, error = null))
+        } else st
     }
 
     fun labReset() = _uiState.update { st ->
-        if (st.lab.history.isNotEmpty()) st.copy(lab = st.lab.copy(cursor = 0, error = null)) else st
+        if (st.lab.history.isNotEmpty()) {
+            val restoredOpts = st.lab.optionsHistory.getOrNull(0) ?: st.lab.options
+            st.copy(lab = st.lab.copy(cursor = 0, options = restoredOpts, error = null))
+        } else st
     }
 
     fun labJumpToStep(index: Int) = _uiState.update { st ->
-        if (index in st.lab.history.indices) st.copy(lab = st.lab.copy(cursor = index, error = null)) else st
+        if (index in st.lab.history.indices) {
+            val restoredOpts = st.lab.optionsHistory.getOrNull(index) ?: st.lab.options
+            st.copy(lab = st.lab.copy(cursor = index, options = restoredOpts, error = null))
+        } else st
     }
 
     fun toggleLabExpectedPlan() = _uiState.update { st ->
@@ -504,6 +526,11 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
     fun setInstantSightMode(enabled: Boolean) {
         repo.setInstantSightMode(enabled)
         _uiState.update { it.copy(instantSightMode = enabled) }
+    }
+
+    fun setSnowfallEnabled(enabled: Boolean) {
+        repo.setSnowfallEnabled(enabled)
+        _uiState.update { it.copy(snowfallEnabled = enabled) }
     }
 
     private fun checkFocusLockBlocked(targetSeed: String? = null): Boolean {

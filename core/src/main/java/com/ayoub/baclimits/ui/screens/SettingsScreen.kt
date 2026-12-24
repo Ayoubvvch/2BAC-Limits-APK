@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.HelpOutline
@@ -49,8 +50,10 @@ fun SettingsScreen(
     username: String,
     lang: String,
     instantSightMode: Boolean,
+    snowfallEnabled: Boolean = false,
     strings: AppStrings,
     onToggleInstantSight: (Boolean) -> Unit,
+    onToggleSnowfall: (Boolean) -> Unit = {},
     onSwitchLanguage: (String) -> Unit,
     onOpenToolGuide: () -> Unit,
     onOpenResetDialog: () -> Unit
@@ -123,6 +126,33 @@ fun SettingsScreen(
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color.White,
                         checkedTrackColor = OledColors.Primary
+                    )
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Rounded.AcUnit, contentDescription = null, tint = Color(0xFF93C5FD), modifier = Modifier.size(18.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Ambient Snowfall", style = MaterialTheme.typography.titleMedium)
+                        Text("Soft decorative snow drifting across the entire app (lightweight OLED effect).", style = MaterialTheme.typography.bodySmall, color = OledColors.TextSecondary)
+                    }
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Switch(
+                    checked = snowfallEnabled,
+                    onCheckedChange = onToggleSnowfall,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = OledColors.Teal
                     )
                 )
             }

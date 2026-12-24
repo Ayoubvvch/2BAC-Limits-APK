@@ -382,7 +382,8 @@ fun KaTeXProseView(
     fontPx: Float = 14f,
     colorHex: String = "#e2e8f0",
     fallbackColor: Color = OledColors.TextPrimary,
-    minHeightDp: Int = 22
+    minHeightDp: Int = 22,
+    dir: String = "ltr"
 ) {
     if (!text.contains("$")) {
         Text(
@@ -401,7 +402,7 @@ fun KaTeXProseView(
     var webViewRef by remember { mutableStateOf<MathCanvasWebView?>(null) }
 
     val latestText by rememberUpdatedState(text)
-    val latestDir by rememberUpdatedState("ltr")
+    val latestDir by rememberUpdatedState(if (dir == "rtl") "rtl" else "ltr")
     val latestFontPx by rememberUpdatedState(fontPx)
     val latestColor by rememberUpdatedState(colorHex)
 
@@ -439,7 +440,7 @@ fun KaTeXProseView(
         }
     }
 
-    LaunchedEffect(pageReady, text, lang, fontPx, colorHex) {
+    LaunchedEffect(pageReady, text, lang, dir, fontPx, colorHex) {
         if (pageReady && !isDisposed) {
             pushProse(webView)
         }

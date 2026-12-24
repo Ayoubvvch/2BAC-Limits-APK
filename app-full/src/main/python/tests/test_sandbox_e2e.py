@@ -140,6 +140,33 @@ def run_all() -> None:
     checks += 1
     print(f"[PASS] Regression 4 (odd root at -oo): {od_eval['note']}")
 
+    # ---------- 3c) CUSTOM FACTOR INPUT TESTS ----------
+    e_cf = parse_expr_latex(r"\frac{x^{2} - 4}{x - 2}", "x")
+    cf0 = make_state_dict(e_cf, "x", "finite", "2", "both")
+    cf_lim0 = _safe_limit(cf0)
+    for raw, sc in [("x - 2", "num"), ("x^2", "num"), ("2x", "num"), (r"\sqrt{x}", "num"), ("e^x", "num")]:
+        nxt = apply_sandbox_action(cf0, "factor", scope=sc, option_id="custom_factor", option_payload={"custom_factor": raw})
+        _check_latex_clean(nxt["expr_latex"], f"custom_factor:{raw}")
+        _assert_same_limit(cf_lim0, _safe_limit(nxt), f"custom_factor:{raw}")
+        if raw == "x - 2":
+            assert nxt["note_kind"] == "ok", f"Expected clean factorization for x-2, got {nxt['note_kind']}: {nxt['note']}"
+    # Sequence custom factor 3^n and xe^x
+    e_cf_seq = parse_expr_latex(r"\frac{3^{n} + 2^{n}}{3^{n} - 1}", "n")
+    cfs0 = make_state_dict(e_cf_seq, "n", "+oo", "+oo", "+oo")
+    cfs1 = apply_sandbox_action(cfs0, "factor", scope="num", option_id="custom_factor", option_payload={"custom_factor": "3^n"})
+    _check_latex_clean(cfs1["expr_latex"], "custom_factor:3^n")
+    _assert_same_limit(_safe_limit(cfs0), _safe_limit(cfs1), "custom_factor:3^n")
+    e_cf_exp = parse_expr_latex(r"x e^{x} + e^{x}", "x")
+    cfe0 = make_state_dict(e_cf_exp, "x", "+oo", "+oo", "+oo")
+    cfe1 = apply_sandbox_action(cfe0, "factor", scope="whole", option_id="custom_factor", option_payload={"custom_factor": "xe^x"})
+    _check_latex_clean(cfe1["expr_latex"], "custom_factor:xe^x")
+    # Invalid / zero / empty inputs must warn gracefully without crashing
+    for bad in ("", "0", "???", "1/0"):
+        nb = apply_sandbox_action(cf0, "factor", scope="num", option_id="custom_factor", option_payload={"custom_factor": bad})
+        assert nb["note_kind"] == "warn", f"Expected warn for bad custom_factor {bad!r}, got {nb['note_kind']}"
+    checks += 1
+    print("[PASS] Regression 5 (custom factor input: valid, 3^n, xe^x, invalid/zero/empty)")
+
     # ---------- 4) SWEEP ALL 9 DIRECT-LIMIT TECHNIQUES x 3 DIFFICULTIES x 2 SEEDS ----------
     techs = [
         "poly_factor",

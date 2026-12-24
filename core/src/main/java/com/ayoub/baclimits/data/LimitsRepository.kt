@@ -16,6 +16,7 @@ class LimitsRepository(
         private const val KEY_APP_LANG = "app_lang"
         private const val KEY_APP_CHAPTER = "app_chapter"
         private const val KEY_INSTANT_SIGHT = "instant_sight_mode"
+        private const val KEY_SNOWFALL_ENABLED = "snowfall_enabled"
         private const val DEFAULT_PROFILE = "Ayoub"
     }
 
@@ -52,6 +53,12 @@ class LimitsRepository(
 
     fun setInstantSightMode(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_INSTANT_SIGHT, enabled).apply()
+    }
+
+    fun isSnowfallEnabled(): Boolean = prefs.getBoolean(KEY_SNOWFALL_ENABLED, false)
+
+    fun setSnowfallEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SNOWFALL_ENABLED, enabled).apply()
     }
 
     fun getToolCatalog(): Map<String, List<StrategyTool>> {

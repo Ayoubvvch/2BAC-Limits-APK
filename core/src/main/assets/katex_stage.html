@@ -127,12 +127,18 @@
       display: none;
       width: 100%;
       font-size: 14px;
-      line-height: 1.65;
+      line-height: 1.85;
       color: #e2e8f0;
       word-wrap: break-word;
     }
     #prose-root .katex {
-      font-size: 1.05em;
+      font-size: 1.02em;
+      direction: ltr;
+      unicode-bidi: isolate;
+      display: inline-block;
+      margin: 0 2px;
+      padding: 0 1px;
+      vertical-align: baseline;
     }
   </style>
 </head>
@@ -350,7 +356,7 @@
 
       function relayoutProse() {
         var el = document.getElementById("prose-root");
-        notifyMetrics(el.scrollHeight + 2, false);
+        notifyMetrics(el.scrollHeight + 6, false);
       }
 
       window.renderProse = function (text, dir, fontPx, colorHex) {
@@ -359,13 +365,16 @@
         document.getElementById("doc-root").style.display = "none";
         var el = document.getElementById("prose-root");
         el.style.display = "block";
-        el.dir = (dir === "ltr") ? "ltr" : "rtl";
+        var isLtr = (dir === "ltr");
+        el.dir = isLtr ? "ltr" : "rtl";
+        el.style.textAlign = isLtr ? "left" : "right";
         el.style.fontSize = (fontPx || 14) + "px";
         if (colorHex) el.style.color = colorHex;
         renderMixedProse(el, text || "");
         requestAnimationFrame(function () {
           relayoutProse();
           setTimeout(relayoutProse, 60);
+          setTimeout(relayoutProse, 180);
         });
       };
 

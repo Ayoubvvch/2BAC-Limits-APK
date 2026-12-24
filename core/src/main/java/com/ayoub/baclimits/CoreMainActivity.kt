@@ -71,6 +71,7 @@ import com.ayoub.baclimits.ui.components.DifficultyPickerSheet
 import com.ayoub.baclimits.ui.components.FullscreenFormulaDialog
 import com.ayoub.baclimits.ui.components.LoadSeedDialog
 import com.ayoub.baclimits.ui.components.ResetProgressDialog
+import com.ayoub.baclimits.ui.components.SnowfallOverlay
 import com.ayoub.baclimits.ui.components.TechniquePickerSheet
 import com.ayoub.baclimits.ui.components.ToolGuideSheet
 import com.ayoub.baclimits.ui.i18n.AppStrings
@@ -132,6 +133,7 @@ private fun BacLimitsRootApp(viewModel: BacLimitsViewModel) {
             viewModel.selectTab(MainTab.Practice)
         }
 
+        Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = OledColors.Background,
             snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -242,8 +244,10 @@ private fun BacLimitsRootApp(viewModel: BacLimitsViewModel) {
                                     username = ui.username,
                                     lang = ui.lang,
                                     instantSightMode = ui.instantSightMode,
+                                    snowfallEnabled = ui.snowfallEnabled,
                                     strings = strings,
                                     onToggleInstantSight = { viewModel.setInstantSightMode(it) },
+                                    onToggleSnowfall = { viewModel.setSnowfallEnabled(it) },
                                     onSwitchLanguage = { target ->
                                         if (ui.lang != target) viewModel.toggleLanguage()
                                     },
@@ -320,6 +324,10 @@ private fun BacLimitsRootApp(viewModel: BacLimitsViewModel) {
                 onDismiss = { viewModel.closeFullscreenFormula() }
             )
         }
+        if (ui.snowfallEnabled) {
+            SnowfallOverlay(modifier = Modifier.fillMaxSize())
+        }
+        } // end root Box
     }
 }
 
