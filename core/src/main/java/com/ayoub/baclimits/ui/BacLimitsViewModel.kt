@@ -18,6 +18,7 @@ import com.ayoub.baclimits.data.MathAstOps
 import com.ayoub.baclimits.data.OfflineLimitsEngineHolder
 import com.ayoub.baclimits.data.OracleVerdict
 import com.ayoub.baclimits.data.SandboxOptions
+import com.ayoub.baclimits.data.toCleanKaTeX
 import org.json.JSONObject
 import com.ayoub.baclimits.data.SandboxState
 import com.ayoub.baclimits.data.SolutionData
@@ -595,7 +596,7 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
             equivStatus = "info",
             equivBadge = "checking…"
         )
-        val targetCursor: Int
+        var targetCursor = -1
         _uiState.update { st ->
             val base = st.lab.history.take(st.lab.cursor + 1)
             val baseOpts = st.lab.optionsHistory.take(st.lab.cursor + 1)
