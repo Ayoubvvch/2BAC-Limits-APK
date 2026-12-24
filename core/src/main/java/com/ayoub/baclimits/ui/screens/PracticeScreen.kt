@@ -5,8 +5,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -86,6 +88,9 @@ import com.ayoub.baclimits.data.StrategyBlueprint
 import com.ayoub.baclimits.data.StrategyTool
 import com.ayoub.baclimits.ui.BacLimitsUiState
 import com.ayoub.baclimits.ui.PracticeMode
+import com.ayoub.baclimits.ui.components.ArabicButtonHelp
+import com.ayoub.baclimits.ui.components.ArabicHelpCatalog
+import com.ayoub.baclimits.ui.components.ArabicHelpSheet
 import com.ayoub.baclimits.ui.components.KaTeXFormulaView
 import com.ayoub.baclimits.ui.components.KaTeXProseView
 import com.ayoub.baclimits.ui.components.KaTeXStepsView
@@ -108,6 +113,7 @@ internal fun parseAccentColor(hex: String, fallback: Color = OledColors.Primary)
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PracticeScreen(
     ui: BacLimitsUiState,
@@ -142,6 +148,14 @@ fun PracticeScreen(
     val clipboard = LocalClipboardManager.current
     val haptic = LocalHapticFeedback.current
     var formulaOverflows by remember(ui.exercise?.seed) { mutableStateOf(false) }
+    var helpEntry by remember { mutableStateOf<ArabicButtonHelp?>(null) }
+
+    fun showHelp(id: String) {
+        ArabicHelpCatalog.forId(id)?.let {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            helpEntry = it
+        }
+    }
 
     val ex = ui.exercise
     val isRtl = false
@@ -188,13 +202,13 @@ fun PracticeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                ModePill(strings.modeChainLabel, ui.practiceMode == PracticeMode.Chain, OledColors.Teal, Modifier.weight(1.15f)) {
+                ModePill(strings.modeChainLabel, ui.practiceMode == PracticeMode.Chain, OledColors.Teal, Modifier.weight(1.15f), onLongClick = { showHelp("mode_chain") }) {
                     onSelectPracticeMode(PracticeMode.Chain)
                 }
-                ModePill(strings.modePlanLabel, ui.practiceMode == PracticeMode.Plan, OledColors.Primary, Modifier.weight(0.95f)) {
+                ModePill(strings.modePlanLabel, ui.practiceMode == PracticeMode.Plan, OledColors.Primary, Modifier.weight(0.95f), onLongClick = { showHelp("mode_plan") }) {
                     onSelectPracticeMode(PracticeMode.Plan)
                 }
-                ModePill(strings.modeBlitzLabel, ui.practiceMode == PracticeMode.Blitz, OledColors.Amber, Modifier.weight(1f)) {
+                ModePill(strings.modeBlitzLabel, ui.practiceMode == PracticeMode.Blitz, OledColors.Amber, Modifier.weight(1f), onLongClick = { showHelp("mode_blitz") }) {
                     onSelectPracticeMode(PracticeMode.Blitz)
                 }
             }
@@ -221,7 +235,8 @@ fun PracticeScreen(
                 onStartBlitz = onStartBlitz,
                 onToggleTool = onToggleTool,
                 onClearBlitzTools = onClearBlitzTools,
-                onSubmitBlitz = onSubmitStrategy
+                onSubmitBlitz = onSubmitStrategy,
+                onLongPressHelp = { showHelp(it) }
             )
             Spacer(modifier = Modifier.height(6.dp))
         } else {
@@ -649,12 +664,24 @@ fun PracticeScreen(
                         // Final Sign / Value Bucket Check
                         val fc = ex.mentalChain.finalCheck
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "Tip: Long-press any button for an Arabic explanation.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = OledColors.TextMuted
+                            )
                             fc.options.chunked(3).forEach { rowOpts ->
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     rowOpts.forEach { opt ->
                                         val c = parseAccentColor(opt.colorHex)
                                         Surface(
-                                            modifier = Modifier.weight(1f).height(52.dp).clickable { onPickChainFinalBucket(opt.id) },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(52.dp)
+                                                .clip(RoundedCornerShape(13.dp))
+                                                .combinedClickable(
+                                                    onClick = { onPickChainFinalBucket(opt.id) },
+                                                    onLongClick = { showHelp(opt.id) }
+                                                ),
                                             shape = RoundedCornerShape(13.dp),
                                             color = c.copy(alpha = 0.16f),
                                             border = BorderStroke(1.2.dp, c.copy(alpha = 0.7f))
@@ -688,6 +715,11 @@ fun PracticeScreen(
                         val columns = if (ex.chapter == "sequences") 2 else 3
                         val activeList = if (ui.practiceMode == PracticeMode.Chain) ui.chainPickedInStage else ui.selectedTools
                         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text(
+                                text = "Tip: Long-press any tool for an Arabic guide (when to use it).",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = OledColors.TextMuted
+                            )
                             tools.chunked(columns).forEach { rowTools ->
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                     rowTools.forEach { tool ->
@@ -697,6 +729,7 @@ fun PracticeScreen(
                                             lang = ui.lang,
                                             orderNumber = if (orderIdx >= 0) orderIdx + 1 else null,
                                             modifier = Modifier.weight(1f),
+                                            onLongClick = { showHelp(tool.id) },
                                             onClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 onToggleTool(tool.id)
@@ -854,6 +887,10 @@ fun PracticeScreen(
         } // end else (Plan / Chain)
         Spacer(modifier = Modifier.height(6.dp))
     }
+
+    helpEntry?.let { entry ->
+        ArabicHelpSheet(help = entry, onDismiss = { helpEntry = null })
+    }
 }
 
 @Composable
@@ -864,7 +901,8 @@ private fun BlitzArenaView(
     onStartBlitz: () -> Unit,
     onToggleTool: (String) -> Unit,
     onClearBlitzTools: () -> Unit,
-    onSubmitBlitz: () -> Unit
+    onSubmitBlitz: () -> Unit,
+    onLongPressHelp: (String) -> Unit
 ) {
     val bz = ui.blitz
     val haptic = LocalHapticFeedback.current
@@ -997,6 +1035,7 @@ private fun BlitzArenaView(
                                     lang = ui.lang,
                                     orderNumber = if (idx >= 0) idx + 1 else null,
                                     modifier = Modifier.weight(1f),
+                                    onLongClick = { onLongPressHelp(tool.id) },
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         onToggleTool(tool.id)
@@ -1088,12 +1127,16 @@ private fun OrderedPlanBar(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun StrategyToolTile(tool: StrategyTool, lang: String, orderNumber: Int?, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun StrategyToolTile(tool: StrategyTool, lang: String, orderNumber: Int?, modifier: Modifier = Modifier, onLongClick: () -> Unit = {}, onClick: () -> Unit) {
     val accent = parseAccentColor(tool.colorHex)
     val selected = orderNumber != null
     Surface(
-        modifier = modifier.height(66.dp).clickable { onClick() },
+        modifier = modifier
+            .height(66.dp)
+            .clip(RoundedCornerShape(13.dp))
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         shape = RoundedCornerShape(13.dp),
         color = if (selected) accent.copy(alpha = 0.20f) else OledColors.Surface,
         border = BorderStroke(if (selected) 1.6.dp else 1.dp, if (selected) accent else OledColors.BorderStrong)
@@ -1163,10 +1206,14 @@ private fun StrategyBlueprintCard(blueprint: StrategyBlueprint, lang: String, st
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ModePill(label: String, selected: Boolean, accent: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun ModePill(label: String, selected: Boolean, accent: Color, modifier: Modifier = Modifier, onLongClick: () -> Unit = {}, onClick: () -> Unit) {
     Surface(
-        modifier = modifier.height(32.dp).clickable { onClick() },
+        modifier = modifier
+            .height(32.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         shape = RoundedCornerShape(10.dp),
         color = if (selected) accent.copy(alpha = 0.20f) else OledColors.Surface,
         border = BorderStroke(1.dp, if (selected) accent else OledColors.Border)

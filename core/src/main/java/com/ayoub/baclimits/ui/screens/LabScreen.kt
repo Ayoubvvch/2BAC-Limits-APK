@@ -2,8 +2,10 @@ package com.ayoub.baclimits.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,6 +69,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,6 +80,9 @@ import com.ayoub.baclimits.data.SandboxOption
 import com.ayoub.baclimits.data.SandboxOptions
 import com.ayoub.baclimits.data.SandboxState
 import com.ayoub.baclimits.ui.LabUiState
+import com.ayoub.baclimits.ui.components.ArabicButtonHelp
+import com.ayoub.baclimits.ui.components.ArabicHelpCatalog
+import com.ayoub.baclimits.ui.components.ArabicHelpSheet
 import com.ayoub.baclimits.ui.components.KaTeXFormulaView
 import com.ayoub.baclimits.ui.i18n.AppStrings
 import com.ayoub.baclimits.ui.theme.OledColors
@@ -106,7 +113,7 @@ private enum class LabSheetKind {
     Identity
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun LabScreen(
     lab: LabUiState,
@@ -124,8 +131,17 @@ fun LabScreen(
     onOpenFullscreen: (String) -> Unit
 ) {
     var activeSheet by remember { mutableStateOf(LabSheetKind.None) }
+    var helpEntry by remember { mutableStateOf<ArabicButtonHelp?>(null) }
+    val haptic = LocalHapticFeedback.current
     val curState = lab.currentState
     val opts = lab.options
+
+    fun showHelp(id: String) {
+        ArabicHelpCatalog.forId(id)?.let {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            helpEntry = it
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -336,59 +352,15 @@ fun LabScreen(
                 }
             }
 
-            // Time-Travel Bar: Undo | Redo | Reset | Peek Plan
+            // Time-Travel Bar: Undo | Redo | Reset | Peek Plan (long-press for Arabic help)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                OutlinedButton(
-                    onClick = onUndo,
-                    enabled = lab.cursor > 0 && !lab.isBusy,
-                    modifier = Modifier.weight(1f).height(38.dp),
-                    shape = RoundedCornerShape(11.dp),
-                    contentPadding = PaddingValues(horizontal = 6.dp),
-                    border = BorderStroke(1.dp, if (lab.cursor > 0) OledColors.Primary.copy(alpha = 0.6f) else OledColors.Border)
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Undo", fontSize = 12.sp, maxLines = 1)
-                }
-                OutlinedButton(
-                    onClick = onRedo,
-                    enabled = lab.cursor < lab.history.lastIndex && !lab.isBusy,
-                    modifier = Modifier.weight(1f).height(38.dp),
-                    shape = RoundedCornerShape(11.dp),
-                    contentPadding = PaddingValues(horizontal = 6.dp),
-                    border = BorderStroke(1.dp, if (lab.cursor < lab.history.lastIndex) OledColors.Primary.copy(alpha = 0.6f) else OledColors.Border)
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Redo", fontSize = 12.sp, maxLines = 1)
-                }
-                OutlinedButton(
-                    onClick = onReset,
-                    enabled = lab.cursor > 0 && !lab.isBusy,
-                    modifier = Modifier.weight(1f).height(38.dp),
-                    shape = RoundedCornerShape(11.dp),
-                    contentPadding = PaddingValues(horizontal = 6.dp),
-                    border = BorderStroke(1.dp, OledColors.BorderStrong)
-                ) {
-                    Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Reset", fontSize = 12.sp, maxLines = 1)
-                }
-                OutlinedButton(
-                    onClick = onToggleExpectedPlan,
-                    enabled = lab.expectedPlan.isNotEmpty(),
-                    modifier = Modifier.weight(1f).height(38.dp),
-                    shape = RoundedCornerShape(11.dp),
-                    contentPadding = PaddingValues(horizontal = 6.dp),
-                    border = BorderStroke(1.dp, OledColors.Amber.copy(alpha = 0.5f))
-                ) {
-                    Icon(Icons.Rounded.Lightbulb, contentDescription = null, tint = OledColors.Amber, modifier = Modifier.size(15.dp))
-                    Spacer(modifier = Modifier.width(3.dp))
-                    Text("Guide", fontSize = 12.sp, color = OledColors.Amber, maxLines = 1)
-                }
+                LabMiniToolBtn("Undo", Icons.AutoMirrored.Rounded.Undo, lab.cursor > 0 && !lab.isBusy, if (lab.cursor > 0) OledColors.Primary else OledColors.TextMuted, Modifier.weight(1f), onClick = onUndo, onLongClick = { showHelp("lab_undo") })
+                LabMiniToolBtn("Redo", Icons.AutoMirrored.Rounded.Redo, lab.cursor < lab.history.lastIndex && !lab.isBusy, if (lab.cursor < lab.history.lastIndex) OledColors.Primary else OledColors.TextMuted, Modifier.weight(1f), onClick = onRedo, onLongClick = { showHelp("lab_redo") })
+                LabMiniToolBtn("Reset", Icons.Rounded.RestartAlt, lab.cursor > 0 && !lab.isBusy, OledColors.TextPrimary, Modifier.weight(1f), onClick = onReset, onLongClick = { showHelp("lab_reset") })
+                LabMiniToolBtn("Guide", Icons.Rounded.Lightbulb, lab.expectedPlan.isNotEmpty(), OledColors.Amber, Modifier.weight(1f), onClick = onToggleExpectedPlan, onLongClick = { showHelp("lab_guide") })
             }
 
             // Optional collapsible strategy guide
@@ -418,7 +390,7 @@ fun LabScreen(
 
             // Interactive Sandbox Action Deck (every button clearly states what it does!)
             Text(
-                text = "Tap any move (zero typing — choose exact options in popup):",
+                text = "Tap to apply (zero typing) • Long-press any button for Arabic guide:",
                 style = MaterialTheme.typography.labelSmall,
                 color = OledColors.TextSecondary,
                 modifier = Modifier.padding(top = 2.dp)
@@ -427,18 +399,18 @@ fun LabScreen(
             val enabled = !lab.isBusy
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    LabActionTile("Factor", "Pull out factor (top/bottom)", Icons.Rounded.Functions, Color(0xFF3B82F6), enabled, Modifier.weight(1f)) {
+                    LabActionTile("Factor", "Pull out factor (top/bottom)", Icons.Rounded.Functions, Color(0xFF3B82F6), enabled, Modifier.weight(1f), onLongClick = { showHelp("lab_factor") }) {
                         activeSheet = LabSheetKind.Factor
                     }
-                    LabActionTile("Dominant Term", "Pull out max power/base", Icons.Rounded.Bolt, Color(0xFF38BDF8), enabled, Modifier.weight(1f)) {
+                    LabActionTile("Dominant Term", "Pull out max power/base", Icons.Rounded.Bolt, Color(0xFF38BDF8), enabled, Modifier.weight(1f), onLongClick = { showHelp("lab_dominant") }) {
                         onApplyAction("dominant", "whole", "", "{}")
                     }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    LabActionTile("Cancel", "Cross out matching factors", Icons.Rounded.ContentCut, Color(0xFF4ADE80), enabled, Modifier.weight(1f)) {
+                    LabActionTile("Cancel", "Cross out matching factors", Icons.Rounded.ContentCut, Color(0xFF4ADE80), enabled, Modifier.weight(1f), onLongClick = { showHelp("lab_cancel") }) {
                         onApplyAction("cancel", "whole", "", "{}")
                     }
-                    LabActionTile("Simplify", "Clean messy expression", Icons.Rounded.AutoFixHigh, Color(0xFF93C5FD), enabled, Modifier.weight(1f)) {
+                    LabActionTile("Simplify", "Clean messy expression", Icons.Rounded.AutoFixHigh, Color(0xFF93C5FD), enabled, Modifier.weight(1f), onLongClick = { showHelp("lab_simplify") }) {
                         onApplyAction("simplify", "whole", "", "{}")
                     }
                 }
@@ -450,7 +422,8 @@ fun LabScreen(
                         icon = Icons.Rounded.AutoFixHigh,
                         accent = Color(0xFF2DD4BF),
                         enabled = enabled && hasConj2,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        onLongClick = { showHelp("lab_conj_2") }
                     ) { activeSheet = LabSheetKind.Conj2 }
 
                     val hasConjN = opts.conjNOptions.isNotEmpty()
@@ -460,21 +433,22 @@ fun LabScreen(
                         icon = Icons.Rounded.AutoFixHigh,
                         accent = Color(0xFFA78BFA),
                         enabled = enabled && hasConjN,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        onLongClick = { showHelp("lab_conj_n") }
                     ) { activeSheet = LabSheetKind.ConjN }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    LabActionTile("Expand", "Distribute parentheses", Icons.Rounded.OpenInFull, Color(0xFF60A5FA), enabled, Modifier.weight(1f)) {
+                    LabActionTile("Expand", "Distribute parentheses", Icons.Rounded.OpenInFull, Color(0xFF60A5FA), enabled, Modifier.weight(1f), onLongClick = { showHelp("lab_expand") }) {
                         if (opts.hasFraction) activeSheet = LabSheetKind.Expand
                         else onApplyAction("expand", "whole", "", "{}")
                     }
-                    LabActionTile("Common Denom", "Combine into one fraction", Icons.Rounded.MergeType, Color(0xFFF472B6), enabled, Modifier.weight(1f)) {
+                    LabActionTile("Common Denom", "Combine into one fraction", Icons.Rounded.MergeType, Color(0xFFF472B6), enabled, Modifier.weight(1f), onLongClick = { showHelp("lab_common_denom") }) {
                         if (opts.hasFraction) activeSheet = LabSheetKind.CommonDenom
                         else onApplyAction("common_denom", "whole", "", "{}")
                     }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    LabActionTile("Add ± Pivot", "Insert +c − c to separate", Icons.Rounded.Exposure, Color(0xFFFBBF24), enabled, Modifier.weight(1f)) {
+                    LabActionTile("Add ± Pivot", "Insert +c − c to separate", Icons.Rounded.Exposure, Color(0xFFFBBF24), enabled, Modifier.weight(1f), onLongClick = { showHelp("lab_pivot") }) {
                         activeSheet = LabSheetKind.Pivot
                     }
                     val hasSubst = opts.substOptions.isNotEmpty()
@@ -484,24 +458,37 @@ fun LabScreen(
                         icon = Icons.Rounded.SwapHoriz,
                         accent = Color(0xFFFB923C),
                         enabled = enabled && hasSubst,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        onLongClick = { showHelp("lab_subst") }
                     ) { activeSheet = LabSheetKind.Subst }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    LabActionTile("Algebra Rule", "|x|=±x, tan, 1−cos, ln, exp, split fraction, powers", Icons.Rounded.UnfoldMore, Color(0xFF34D399), enabled, Modifier.weight(1f)) {
+                    LabActionTile("Algebra Rule", "|x|=±x, tan, 1−cos, ln, exp, split fraction, powers", Icons.Rounded.UnfoldMore, Color(0xFF34D399), enabled, Modifier.weight(1f), onLongClick = { showHelp("lab_identity") }) {
                         activeSheet = LabSheetKind.Identity
                     }
                 }
-                Button(
-                    onClick = { onApplyAction("evaluate", "whole", "", "{}") },
-                    enabled = enabled,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .combinedClickable(
+                            enabled = enabled,
+                            onClick = { onApplyAction("evaluate", "whole", "", "{}") },
+                            onLongClick = { showHelp("lab_evaluate") }
+                        ),
                     shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = OledColors.Green, contentColor = Color.Black)
+                    color = if (enabled) OledColors.Green else OledColors.SurfaceElevated
                 ) {
-                    Icon(Icons.Rounded.Calculate, contentDescription = null, modifier = Modifier.size(19.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Evaluate Limit Now (Check Result)", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.Calculate, contentDescription = null, tint = if (enabled) Color.Black else OledColors.TextMuted, modifier = Modifier.size(19.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Evaluate Limit Now (Check Result)", color = if (enabled) Color.Black else OledColors.TextMuted, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                    }
                 }
             }
 
@@ -695,6 +682,10 @@ fun LabScreen(
         }
         LabSheetKind.None -> {}
     }
+
+    helpEntry?.let { entry ->
+        ArabicHelpSheet(help = entry, onDismiss = { helpEntry = null })
+    }
 }
 
 @Composable
@@ -845,6 +836,7 @@ private fun SheetChoiceRow(label: String, selected: Boolean, accent: Color, onCl
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LabActionTile(
     title: String,
@@ -853,13 +845,18 @@ private fun LabActionTile(
     accent: Color,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    onLongClick: () -> Unit = {},
     onClick: () -> Unit
 ) {
     val alpha = if (enabled) 1f else 0.38f
     Surface(
         modifier = modifier
             .height(64.dp)
-            .clickable(enabled = enabled) { onClick() },
+            .clip(RoundedCornerShape(13.dp))
+            .combinedClickable(
+                onClick = { if (enabled) onClick() },
+                onLongClick = onLongClick
+            ),
         shape = RoundedCornerShape(13.dp),
         color = if (enabled) accent.copy(alpha = 0.12f) else OledColors.Surface,
         border = BorderStroke(1.dp, if (enabled) accent.copy(alpha = 0.55f) else OledColors.Border)
@@ -874,6 +871,42 @@ private fun LabActionTile(
                 Text(title, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = OledColors.TextPrimary.copy(alpha = alpha), maxLines = 1)
                 Text(caption, fontSize = 9.5.sp, color = OledColors.TextSecondary.copy(alpha = alpha), maxLines = 2, lineHeight = 11.sp, overflow = TextOverflow.Ellipsis)
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun LabMiniToolBtn(
+    label: String,
+    icon: ImageVector,
+    enabled: Boolean,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val activeTint = if (enabled) tint else OledColors.TextMuted
+    Surface(
+        modifier = modifier
+            .height(38.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .combinedClickable(
+                onClick = { if (enabled) onClick() },
+                onLongClick = onLongClick
+            ),
+        shape = RoundedCornerShape(11.dp),
+        color = OledColors.Surface,
+        border = BorderStroke(1.dp, if (enabled) tint.copy(alpha = 0.5f) else OledColors.Border)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, contentDescription = null, tint = activeTint, modifier = Modifier.size(15.dp))
+            Spacer(modifier = Modifier.width(3.dp))
+            Text(label, fontSize = 11.5.sp, color = activeTint, maxLines = 1)
         }
     }
 }
