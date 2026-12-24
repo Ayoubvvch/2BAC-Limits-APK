@@ -214,6 +214,11 @@ private fun BacLimitsRootApp(viewModel: BacLimitsViewModel) {
                                     onApplyAction = { action, scope, optionId, payload ->
                                         viewModel.applyLabAction(action, scope, optionId, payload)
                                     },
+                                    onAstLocalTransform = { nodeId, rule, arg ->
+                                        viewModel.applyAstLocalTransform(nodeId, rule, arg)
+                                    },
+                                    onGroupSelected = { ids -> viewModel.labGroupSelected(ids) },
+                                    onCancelPair = { a, b -> viewModel.labCancelPair(a, b) },
                                     onUndo = { viewModel.labUndo() },
                                     onRedo = { viewModel.labRedo() },
                                     onReset = { viewModel.labReset() },

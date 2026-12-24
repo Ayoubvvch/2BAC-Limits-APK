@@ -7,11 +7,18 @@ import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import com.ayoub.baclimits.data.CurriculumCatalog
 import com.ayoub.baclimits.data.ExerciseData
+import com.ayoub.baclimits.data.Expr
 import com.ayoub.baclimits.data.FluencyRating
+import com.ayoub.baclimits.data.LimitAstState
+import com.ayoub.baclimits.data.LimitDir
 import com.ayoub.baclimits.data.LimitsRepository
 import com.ayoub.baclimits.data.LocalizedMessage
+import com.ayoub.baclimits.data.MathAstJson
+import com.ayoub.baclimits.data.MathAstOps
 import com.ayoub.baclimits.data.OfflineLimitsEngineHolder
+import com.ayoub.baclimits.data.OracleVerdict
 import com.ayoub.baclimits.data.SandboxOptions
+import org.json.JSONObject
 import com.ayoub.baclimits.data.SandboxState
 import com.ayoub.baclimits.data.SolutionData
 import com.ayoub.baclimits.data.StrategyGradeResult
@@ -40,6 +47,9 @@ data class LabUiState(
     val expectedPlan: List<String> = emptyList(),
     val history: List<SandboxState> = emptyList(),
     val optionsHistory: List<SandboxOptions> = emptyList(),
+    val astHistory: List<LimitAstState?> = emptyList(),
+    val originAst: LimitAstState? = null,
+    val oracleHistory: List<OracleVerdict?> = emptyList(),
     val cursor: Int = -1,
     val options: SandboxOptions = SandboxOptions(false, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList()),
     val showExpectedPlan: Boolean = false,
@@ -48,6 +58,10 @@ data class LabUiState(
 ) {
     val currentState: SandboxState?
         get() = history.getOrNull(cursor)
+    val currentAst: LimitAstState?
+        get() = astHistory.getOrNull(cursor)
+    val currentOracle: OracleVerdict?
+        get() = oracleHistory.getOrNull(cursor)
 }
 
 enum class HistoryFilter {
@@ -397,6 +411,8 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                     explicitSeed = seed
                 )
                 mainHandler.post {
+                    val initAst = buildLimitAst(res.state)
+                    val initOracle = OracleVerdict("POINTWISE_EXACT", "≈ Exact ✓", "", "")
                     _uiState.update {
                         it.copy(
                             lab = it.lab.copy(
@@ -406,6 +422,9 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                                 expectedPlan = res.expectedPlan,
                                 history = listOf(res.state),
                                 optionsHistory = listOf(res.options),
+                                astHistory = listOf(initAst),
+                                originAst = initAst,
+                                oracleHistory = listOf(initOracle),
                                 cursor = 0,
                                 options = res.options,
                                 showExpectedPlan = false,
@@ -436,6 +455,8 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                     varName = varName
                 )
                 mainHandler.post {
+                    val initAst = buildLimitAst(res.state)
+                    val initOracle = OracleVerdict("POINTWISE_EXACT", "≈ Exact ✓", "", "")
                     _uiState.update {
                         it.copy(
                             lab = it.lab.copy(
@@ -445,6 +466,9 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                                 expectedPlan = emptyList(),
                                 history = listOf(res.state),
                                 optionsHistory = listOf(res.options),
+                                astHistory = listOf(initAst),
+                                originAst = initAst,
+                                oracleHistory = listOf(initOracle),
                                 cursor = 0,
                                 options = res.options,
                                 showExpectedPlan = false,
@@ -479,15 +503,30 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                     optionPayloadJson = optionPayloadJson
                 )
                 mainHandler.post {
+                    val nextAst = buildLimitAst(step.state)
+                    val isSubst = (action == "subst" || action == "custom_subst")
+                    val eqVerdict = when {
+                        isSubst -> OracleVerdict("COORD_SUB", "t-sub ✓", "", "Changed variable to t.")
+                        step.state.equivStatus == "bad" -> OracleVerdict("WRONG_MOVE", "≠ Wrong", step.state.equivNote, step.state.equivNote)
+                        step.state.equivBadge.contains("lim") -> OracleVerdict("LIMIT_ONLY_EQ", "lim ≈ ✓", "", "")
+                        else -> OracleVerdict("POINTWISE_EXACT", "≈ Exact ✓", "", "")
+                    }
                     _uiState.update { st ->
                         val base = st.lab.history.take(st.lab.cursor + 1)
                         val baseOpts = st.lab.optionsHistory.take(st.lab.cursor + 1)
+                        val baseAsts = st.lab.astHistory.take(st.lab.cursor + 1)
+                        val baseOracles = st.lab.oracleHistory.take(st.lab.cursor + 1)
                         val nextHist = base + step.state
                         val nextOptsHist = baseOpts + step.options
+                        val nextAstHist = baseAsts + nextAst
+                        val nextOracleHist = baseOracles + eqVerdict
                         st.copy(
                             lab = st.lab.copy(
                                 history = nextHist,
                                 optionsHistory = nextOptsHist,
+                                astHistory = nextAstHist,
+                                originAst = if (isSubst && nextAst != null) nextAst else st.lab.originAst,
+                                oracleHistory = nextOracleHist,
                                 cursor = nextHist.lastIndex,
                                 options = step.options,
                                 isBusy = false,
@@ -504,6 +543,254 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                 }
             }
         }
+    }
+
+    private fun buildLimitAst(st: SandboxState): LimitAstState? {
+        if (st.astJson.isBlank()) return null
+        return try {
+            val expr = MathAstJson.fromJson(JSONObject(st.astJson))
+            val dir = when (st.side) {
+                "right" -> LimitDir.PLUS
+                "left" -> LimitDir.MINUS
+                else -> LimitDir.BOTH
+            }
+            val tgt: Expr = when (st.pointKind) {
+                "+oo" -> Expr.Sym("tgt", "+oo")
+                "-oo" -> Expr.Sym("tgt", "-oo")
+                else -> {
+                    val ps = st.pointSympy.trim()
+                    if (ps.toDoubleOrNull() != null && !ps.contains("/")) Expr.Num("tgt", ps)
+                    else Expr.Sym("tgt", ps)
+                }
+            }
+            LimitAstState(variable = st.varName, target = tgt, dir = dir, body = expr)
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /** Push a pure-Kotlin structural AST step immediately (<1ms), then verify asynchronously with the 3-Tier Oracle! */
+    fun commitPureAstStep(
+        newBody: Expr,
+        actionLabel: String,
+        note: String,
+        noteKind: String = "ok",
+        guardToAdd: String? = null,
+        subABefore: Expr? = null,
+        subBAfter: Expr? = null
+    ) {
+        val lab = _uiState.value.lab
+        val curSnap = lab.currentState ?: return
+        val curAst = lab.currentAst ?: return
+        val nextGuards = if (!guardToAdd.isNullOrBlank() && guardToAdd !in curAst.domainGuards) curAst.domainGuards + guardToAdd else curAst.domainGuards
+        val nextAst = curAst.copy(body = newBody, domainGuards = nextGuards)
+        val nextSnap = curSnap.copy(
+            astJson = MathAstJson.toJson(newBody).toString(),
+            exprLatex = newBody.toCleanKaTeX(),
+            limitLatex = nextAst.toCleanLimitKaTeX(),
+            interactiveLatex = nextAst.toInteractiveLimitKaTeX(),
+            actionLabel = actionLabel,
+            note = note,
+            noteKind = noteKind,
+            equivStatus = "info",
+            equivBadge = "checking…"
+        )
+        val targetCursor: Int
+        _uiState.update { st ->
+            val base = st.lab.history.take(st.lab.cursor + 1)
+            val baseOpts = st.lab.optionsHistory.take(st.lab.cursor + 1)
+            val baseAsts = st.lab.astHistory.take(st.lab.cursor + 1)
+            val baseOracles = st.lab.oracleHistory.take(st.lab.cursor + 1)
+            val nextHist = base + nextSnap
+            val nextOpts = baseOpts + st.lab.options
+            val nextAsts = baseAsts + nextAst
+            val nextOracles = baseOracles + OracleVerdict("POINTWISE_EXACT", "≈ …")
+            targetCursor = nextHist.lastIndex
+            st.copy(
+                lab = st.lab.copy(
+                    history = nextHist,
+                    optionsHistory = nextOpts,
+                    astHistory = nextAsts,
+                    oracleHistory = nextOracles,
+                    cursor = targetCursor,
+                    error = null
+                )
+            )
+        }
+        val origAst = lab.originAst ?: nextAst
+        ioExecutor.execute {
+            try {
+                val engine = OfflineLimitsEngineHolder.get()
+                val verdict = engine.verifyAstStep(
+                    originAstJson = MathAstJson.toJson(origAst.body).toString(),
+                    curAstJson = MathAstJson.toJson(nextAst.body).toString(),
+                    varName = nextAst.variable,
+                    targetStr = nextAst.targetSympyString(),
+                    direction = nextAst.dir.name,
+                    subAJson = subABefore?.let { MathAstJson.toJson(it).toString() },
+                    subBJson = subBAfter?.let { MathAstJson.toJson(it).toString() }
+                )
+                val (badge, status, summary) = engine.diagnoseAstForm(
+                    astJson = MathAstJson.toJson(nextAst.body).toString(),
+                    varName = nextAst.variable,
+                    targetStr = nextAst.targetSympyString(),
+                    direction = nextAst.dir.name
+                )
+                mainHandler.post {
+                    _uiState.update { st ->
+                        if (targetCursor !in st.lab.history.indices) return@update st
+                        val h = st.lab.history.toMutableList()
+                        val o = st.lab.oracleHistory.toMutableList()
+                        val old = h[targetCursor]
+                        val mergedNote = if (verdict.status in setOf("WRONG_MOVE", "SIGN_TRAP", "ILLEGAL_PARTIAL_LIMIT") && verdict.note.isNotBlank()) verdict.note else old.note
+                        val mergedKind = when (verdict.status) {
+                            "WRONG_MOVE", "SIGN_TRAP", "ILLEGAL_PARTIAL_LIMIT" -> "trap"
+                            else -> old.noteKind
+                        }
+                        h[targetCursor] = old.copy(
+                            formBadge = badge,
+                            formStatus = status,
+                            formSummary = summary.ifBlank { old.formSummary },
+                            note = mergedNote,
+                            noteKind = mergedKind,
+                            equivStatus = if (verdict.status in setOf("WRONG_MOVE", "SIGN_TRAP", "ILLEGAL_PARTIAL_LIMIT")) "bad" else "ok",
+                            equivBadge = verdict.badge,
+                            equivNote = verdict.counterexample
+                        )
+                        if (targetCursor in o.indices) o[targetCursor] = verdict
+                        st.copy(lab = st.lab.copy(history = h, oracleHistory = o))
+                    }
+                }
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    /** Execute a localized SymPy CAS rewrite ONLY on targetNodeId, normalize via sympy_to_ast, and splice back into Kotlin AST! */
+    fun applyAstLocalTransform(targetNodeId: String, rule: String, argRaw: String = "") {
+        val lab = _uiState.value.lab
+        val curAst = lab.currentAst ?: return
+        if (lab.isBusy) return
+        val subExpr = MathAstOps.findById(curAst.body, targetNodeId) ?: curAst.body
+
+        when (rule) {
+            "commute_left" -> {
+                MathAstOps.commuteSibling(curAst.body, targetNodeId, -1)?.let {
+                    commitPureAstStep(it, "Move ←", "Moved term/factor left (sign carried cleanly!).", subABefore = curAst.body, subBAfter = it)
+                }
+                return
+            }
+            "commute_right" -> {
+                MathAstOps.commuteSibling(curAst.body, targetNodeId, +1)?.let {
+                    commitPureAstStep(it, "Move →", "Moved term/factor right (sign carried cleanly!).", subABefore = curAst.body, subBAfter = it)
+                }
+                return
+            }
+            "ungroup" -> {
+                MathAstOps.ungroup(curAst.body, targetNodeId)?.let {
+                    commitPureAstStep(it, "Ungroup", "Removed parentheses cleanly (signs propagated!).", subABefore = curAst.body, subBAfter = it)
+                }
+                return
+            }
+            "split_frac" -> {
+                MathAstOps.splitFraction(curAst.body, targetNodeId)?.let {
+                    commitPureAstStep(it, "Split Fraction", "Split numerator terms over denominator.", subABefore = curAst.body, subBAfter = it)
+                }
+                return
+            }
+        }
+
+        _uiState.update { it.copy(lab = it.lab.copy(isBusy = true, error = null)) }
+        ioExecutor.execute {
+            try {
+                val engine = OfflineLimitsEngineHolder.get()
+                if (rule == "mul_one" || rule == "add_zero") {
+                    val parsedRes = engine.transformAstLocal(
+                        fullAstJson = MathAstJson.toJson(curAst.body).toString(),
+                        subAstJson = MathAstJson.toJson(subExpr).toString(),
+                        rule = "parse_expr",
+                        varName = curAst.variable,
+                        targetStr = curAst.targetSympyString(),
+                        direction = curAst.dir.name,
+                        argRaw = argRaw
+                    )
+                    val eNode = MathAstJson.fromJson(JSONObject(parsedRes.newSubAstJson))
+                    val nextBody = if (rule == "mul_one") MathAstOps.mulOne(curAst.body, targetNodeId, eNode)
+                    else MathAstOps.addZero(curAst.body, targetNodeId, eNode)
+                    mainHandler.post {
+                        _uiState.update { it.copy(lab = it.lab.copy(isBusy = false)) }
+                        commitPureAstStep(
+                            newBody = nextBody,
+                            actionLabel = if (rule == "mul_one") "×/÷ $argRaw" else "±$argRaw",
+                            note = if (rule == "mul_one") "Inserted × ($argRaw / $argRaw) without auto-cancelling!" else "Inserted +($argRaw) − ($argRaw) without collapsing!",
+                            guardToAdd = if (rule == "mul_one") "$argRaw≠0" else null,
+                            subABefore = curAst.body,
+                            subBAfter = nextBody
+                        )
+                    }
+                    return@execute
+                }
+
+                val res = engine.transformAstLocal(
+                    fullAstJson = MathAstJson.toJson(curAst.body).toString(),
+                    subAstJson = MathAstJson.toJson(subExpr).toString(),
+                    rule = rule,
+                    varName = curAst.variable,
+                    targetStr = curAst.targetSympyString(),
+                    direction = curAst.dir.name,
+                    argRaw = argRaw
+                )
+                if (rule == "evaluate") {
+                    mainHandler.post {
+                        _uiState.update { st ->
+                            val h = st.lab.history.toMutableList()
+                            if (st.lab.cursor in h.indices) {
+                                h[st.lab.cursor] = h[st.lab.cursor].copy(note = res.note, noteKind = "ok")
+                            }
+                            st.copy(lab = st.lab.copy(history = h, isBusy = false, error = null))
+                        }
+                    }
+                    return@execute
+                }
+                val newSub = MathAstJson.fromJson(JSONObject(res.newSubAstJson))
+                val nextBody = MathAstOps.replaceById(curAst.body, subExpr.id, newSub)
+                mainHandler.post {
+                    _uiState.update { it.copy(lab = it.lab.copy(isBusy = false, error = null)) }
+                    commitPureAstStep(
+                        newBody = nextBody,
+                        actionLabel = res.label,
+                        note = res.note,
+                        noteKind = res.noteKind,
+                        subABefore = subExpr,
+                        subBAfter = newSub
+                    )
+                }
+            } catch (t: Throwable) {
+                mainHandler.post {
+                    _uiState.update { it.copy(lab = it.lab.copy(isBusy = false, error = t.message ?: "Could not apply rule")) }
+                }
+            }
+        }
+    }
+
+    fun labGroupSelected(selectedIds: List<String>) {
+        val curAst = _uiState.value.lab.currentAst ?: return
+        val nextBody = MathAstOps.groupSelectedTerms(curAst.body, selectedIds)
+        if (nextBody == null) {
+            showSnackbar("Select 2+ terms inside the same sum to group.")
+            return
+        }
+        commitPureAstStep(nextBody, "Group (…)", "Grouped selected terms (leading minus pulled outside cleanly!).", subABefore = curAst.body, subBAfter = nextBody)
+    }
+
+    fun labCancelPair(idA: String, idB: String) {
+        val curAst = _uiState.value.lab.currentAst ?: return
+        val res = MathAstOps.cancelAcrossFrac(curAst.body, idA, idB)
+        if (res == null) {
+            showSnackbar("Select matching factors (one in numerator, one in denominator) to cancel.")
+            return
+        }
+        commitPureAstStep(res.first, "Cancel Pair", "Cancelled matching factors (${res.second})!", guardToAdd = res.second, subABefore = curAst.body, subBAfter = res.first)
     }
 
     fun labUndo() = _uiState.update { st ->

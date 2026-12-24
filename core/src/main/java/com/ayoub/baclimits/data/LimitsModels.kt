@@ -354,7 +354,8 @@ data class SandboxState(
     val astNodes: List<SandboxAstNode> = emptyList(),
     val equivStatus: String = "ok", // "ok" | "bad" | "info"
     val equivBadge: String = "",
-    val equivNote: String = ""
+    val equivNote: String = "",
+    val astJson: String = ""
 )
 
 data class SandboxOption(
@@ -772,7 +773,8 @@ object LimitsJsonParser {
             astNodes = parseSandboxAstNodes(obj.optJSONArray("ast_nodes")),
             equivStatus = obj.optCleanString("equiv_status", "info"),
             equivBadge = obj.optCleanString("equiv_badge"),
-            equivNote = obj.optCleanString("equiv_note")
+            equivNote = obj.optCleanString("equiv_note"),
+            astJson = if (obj.has("ast") && !obj.isNull("ast")) obj.optJSONObject("ast")?.toString() ?: "" else ""
         )
     }
 

@@ -83,10 +83,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ayoub.baclimits.data.Expr
+import com.ayoub.baclimits.data.MathAstOps
 import com.ayoub.baclimits.data.SandboxAstNode
 import com.ayoub.baclimits.data.SandboxOption
 import com.ayoub.baclimits.data.SandboxOptions
 import com.ayoub.baclimits.data.SandboxState
+import com.ayoub.baclimits.data.toPlainText
 import org.json.JSONArray
 import com.ayoub.baclimits.ui.LabUiState
 import com.ayoub.baclimits.ui.components.ArabicButtonHelp
@@ -126,14 +129,17 @@ private enum class LabSheetKind {
 }
 
 private fun nodeActionLabel(action: String): Pair<String, Color> = when (action) {
-    "std_lim_node" -> "Std Lim → val" to Color(0xFF4ADE80)
+    "commute_left" -> "← Move" to Color(0xFF93C5FD)
+    "commute_right" -> "Move →" to Color(0xFF93C5FD)
+    "ungroup" -> "Ungroup" to Color(0xFFFBBF24)
+    "std_lim", "std_lim_node" -> "Std Lim → val" to Color(0xFF4ADE80)
     "tan_sin_cos" -> "tan → sin/cos" to Color(0xFF34D399)
     "expand_trig" -> "Expand Trig" to Color(0xFF2DD4BF)
     "one_minus_cos" -> "1−cos → 2sin²" to Color(0xFF2DD4BF)
     "one_plus_cos" -> "1+cos → 2cos²" to Color(0xFF2DD4BF)
     "pythag_sin2" -> "sin² → 1−cos²" to Color(0xFF34D399)
     "pythag_cos2" -> "cos² → 1−sin²" to Color(0xFF34D399)
-    "trig_simp_node" -> "Trig Simp" to Color(0xFF93C5FD)
+    "trig_simp", "trig_simp_node" -> "Trig Simp" to Color(0xFF93C5FD)
     "abs_neg" -> "|u| → −u" to Color(0xFF38BDF8)
     "abs_pos" -> "|u| → +u" to Color(0xFFFBBF24)
     "ln_expand" -> "Expand ln" to Color(0xFF34D399)
@@ -141,15 +147,15 @@ private fun nodeActionLabel(action: String): Pair<String, Color> = when (action)
     "exp_expand" -> "Split exp" to Color(0xFFFB923C)
     "exp_combine" -> "Combine exp" to Color(0xFFFB923C)
     "pow_simp" -> "Powers" to Color(0xFFC084FC)
-    "conj_2_node" -> "Conj²" to Color(0xFF2DD4BF)
-    "conj_n_node" -> "Conjⁿ" to Color(0xFFA78BFA)
-    "cancel_node" -> "Cancel" to Color(0xFF4ADE80)
+    "conj_2", "conj_2_node" -> "Conj²" to Color(0xFF2DD4BF)
+    "conj_n", "conj_n_node" -> "Conjⁿ" to Color(0xFFA78BFA)
+    "cancel", "cancel_node" -> "Cancel" to Color(0xFF4ADE80)
     "split_frac" -> "Split Frac" to Color(0xFFF472B6)
-    "factor_node" -> "Factor" to Color(0xFF3B82F6)
-    "expand_node" -> "Expand" to Color(0xFF60A5FA)
-    "common_denom_node" -> "Com. Denom" to Color(0xFFF472B6)
-    "mul_div" -> "× / ÷ E" to Color(0xFF2DD4BF)
-    "add_sub" -> "+E − E" to Color(0xFFFBBF24)
+    "factor", "factor_node" -> "Factor" to Color(0xFF3B82F6)
+    "expand", "expand_node" -> "Expand" to Color(0xFF60A5FA)
+    "common_denom", "common_denom_node" -> "Com. Denom" to Color(0xFFF472B6)
+    "mul_one", "mul_div" -> "× / ÷ E" to Color(0xFF2DD4BF)
+    "add_zero", "add_sub" -> "+E − E" to Color(0xFFFBBF24)
     "custom_factor" -> "Pull Factor" to Color(0xFF3B82F6)
     "replace" -> "Replace" to Color(0xFFF87171)
     else -> action to Color(0xFF93C5FD)
@@ -166,6 +172,9 @@ fun LabScreen(
     onOpenSeedDialog: () -> Unit,
     onLoadCustomLimit: (expr: String, point: String, side: String, varName: String) -> Unit,
     onApplyAction: (action: String, scope: String, optionId: String, optionPayloadJson: String) -> Unit,
+    onAstLocalTransform: (nodeId: String, rule: String, arg: String) -> Unit,
+    onGroupSelected: (ids: List<String>) -> Unit,
+    onCancelPair: (idA: String, idB: String) -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onReset: () -> Unit,
@@ -176,18 +185,50 @@ fun LabScreen(
     var activeSheet by remember { mutableStateOf(LabSheetKind.None) }
     var helpEntry by remember { mutableStateOf<ArabicButtonHelp?>(null) }
     var selectedNodeId by remember { mutableStateOf<String?>(null) }
+    var pairMode by remember { mutableStateOf(false) }
+    var pairNodeIds by remember { mutableStateOf<List<String>>(emptyList()) }
     var pendingNodeRule by remember { mutableStateOf("") }
     val haptic = LocalHapticFeedback.current
     val curState = lab.currentState
+    val curAst = lab.currentAst
+    val curOracle = lab.currentOracle
     val opts = lab.options
 
-    LaunchedEffect(lab.cursor, curState?.exprSrepr) {
+    LaunchedEffect(lab.cursor, curAst?.body?.id) {
         selectedNodeId = null
+        pairNodeIds = emptyList()
+        pairMode = false
     }
 
-    val selectedNode: SandboxAstNode? = remember(selectedNodeId, curState?.astNodes) {
+    val selectedAstExpr: Expr? = remember(selectedNodeId, curAst?.body) {
         val nid = selectedNodeId ?: return@remember null
-        curState?.astNodes?.firstOrNull { it.id == nid }
+        val body = curAst?.body ?: return@remember null
+        MathAstOps.findById(body, nid)
+    }
+    val breadcrumbs = remember(selectedNodeId, curAst?.body) {
+        val nid = selectedNodeId ?: return@remember emptyList()
+        val body = curAst?.body ?: return@remember emptyList()
+        MathAstOps.breadcrumbsTo(body, nid)
+    }
+
+    val selectedNode: SandboxAstNode? = remember(selectedNodeId, curAst?.body, curState?.astNodes) {
+        val nid = selectedNodeId ?: return@remember null
+        if (curAst != null && selectedAstExpr != null) {
+            val acts = MathAstOps.availableNodeActions(curAst.body, selectedAstExpr)
+            val parentId = MathAstOps.findParent(curAst.body, nid)?.id
+            SandboxAstNode(
+                id = selectedAstExpr.id,
+                parent = parentId,
+                path = null,
+                scope = "node",
+                label = selectedAstExpr.toPlainText(),
+                latex = "",
+                kind = "",
+                actions = acts
+            )
+        } else {
+            curState?.astNodes?.firstOrNull { it.id == nid }
+        }
     }
 
     fun showHelp(id: String) {
@@ -198,6 +239,10 @@ fun LabScreen(
     }
 
     fun sendNodeAction(node: SandboxAstNode, rule: String, arg: String = "") {
+        if (curAst != null && selectedAstExpr != null) {
+            onAstLocalTransform(selectedAstExpr.id, rule, arg)
+            return
+        }
         val obj = JSONObject()
         obj.put("rule", rule)
         if (node.path != null) {
@@ -383,33 +428,169 @@ fun LabScreen(
                         }
                     }
 
-                    // Live Touch-Interactive KaTeX expression (tap ANY node inside the limit!)
-                    val hasTouch = curState.astNodes.isNotEmpty()
+                    // Live Touch-Interactive KaTeX expression (Kotlin Immutable AST -> <1ms KaTeX!)
+                    val hasTouch = curAst != null || curState.astNodes.isNotEmpty()
+                    val renderedFormula = curAst?.toInteractiveLimitKaTeX(pairNodeIds.toSet())
+                        ?: curState.interactiveLatex.ifBlank { curState.limitLatex }
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
                         color = OledColors.Background,
-                        border = BorderStroke(1.dp, if (selectedNode != null) OledColors.Teal.copy(alpha = 0.7f) else OledColors.Border)
+                        border = BorderStroke(1.dp, if (pairNodeIds.isNotEmpty()) Color(0xFFA78BFA).copy(alpha = 0.8f) else if (selectedNode != null) OledColors.Teal.copy(alpha = 0.7f) else OledColors.Border)
                     ) {
                         KaTeXFormulaView(
-                            latex = curState.interactiveLatex.ifBlank { curState.limitLatex },
+                            latex = renderedFormula,
                             displayMode = true,
                             fontPx = 21f,
                             minScale = 0.65f,
                             centerWhenFits = true,
-                            minHeightDp = 82,
+                            minHeightDp = 96,
                             interactive = hasTouch,
                             selectedNodeId = selectedNodeId,
+                            pairNodeIds = pairNodeIds,
                             onNodeTap = { nodeId ->
                                 if (nodeId.isBlank()) {
-                                    selectedNodeId = null
+                                    if (!pairMode) selectedNodeId = null
+                                } else if (pairMode) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    pairNodeIds = if (nodeId in pairNodeIds) pairNodeIds - nodeId else pairNodeIds + nodeId
                                 } else {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    selectedNodeId = nodeId
+                                    // Re-tapping the already-selected node steps UP 1 AST level automatically!
+                                    if (nodeId == selectedNodeId && selectedNode?.parent != null) {
+                                        selectedNodeId = selectedNode.parent
+                                    } else {
+                                        selectedNodeId = nodeId
+                                    }
                                 }
                             },
-                            onTap = if (hasTouch) null else { { onOpenFullscreen(curState.limitLatex) } }
+                            onTap = if (hasTouch) null else { { onOpenFullscreen(curAst?.toCleanLimitKaTeX() ?: curState.limitLatex) } }
                         )
+                    }
+
+                    // Sticky Scope Breadcrumb Bar + "+ Pair" Multi-select Toggle
+                    if (curAst != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                if (breadcrumbs.isEmpty()) {
+                                    Icon(Icons.Rounded.TouchApp, contentDescription = null, tint = OledColors.Teal.copy(alpha = 0.8f), modifier = Modifier.size(13.dp))
+                                    Text(
+                                        text = if (pairMode) "Tap 2+ terms/factors to pair (${pairNodeIds.size} selected)" else "Tap any term/leaf inside the limit",
+                                        fontSize = 10.5.sp,
+                                        color = if (pairMode) Color(0xFFA78BFA) else OledColors.TextSecondary
+                                    )
+                                } else {
+                                    breadcrumbs.forEachIndexed { idx, bc ->
+                                        val isLast = idx == breadcrumbs.lastIndex
+                                        Surface(
+                                            modifier = Modifier.clickable { selectedNodeId = bc.id },
+                                            shape = RoundedCornerShape(7.dp),
+                                            color = if (isLast) OledColors.Teal.copy(alpha = 0.24f) else OledColors.SurfaceElevated,
+                                            border = BorderStroke(1.dp, if (isLast) OledColors.Teal else OledColors.Border)
+                                        ) {
+                                            Text(
+                                                text = bc.label,
+                                                fontSize = 10.5.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                fontWeight = if (isLast) FontWeight.Bold else FontWeight.Normal,
+                                                color = if (isLast) OledColors.Teal else OledColors.TextSecondary,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                        if (!isLast) Text("›", fontSize = 12.sp, color = OledColors.TextMuted)
+                                    }
+                                }
+                            }
+                            Surface(
+                                modifier = Modifier.clickable {
+                                    pairMode = !pairMode
+                                    if (!pairMode) {
+                                        pairNodeIds = emptyList()
+                                    } else if (selectedNodeId != null) {
+                                        pairNodeIds = listOf(selectedNodeId!!)
+                                        selectedNodeId = null
+                                    }
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (pairMode) Color(0xFFA78BFA).copy(alpha = 0.25f) else OledColors.SurfaceElevated,
+                                border = BorderStroke(1.dp, if (pairMode) Color(0xFFA78BFA) else OledColors.BorderStrong)
+                            ) {
+                                Text(
+                                    text = if (pairMode) "Done (${pairNodeIds.size})" else "+ Pair",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (pairMode) Color(0xFFC4B5FD) else OledColors.TextPrimary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Multi-select Actions Bar (Group selected terms OR Cancel matching pair!)
+                    AnimatedVisibility(visible = pairNodeIds.size >= 2) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Surface(
+                                modifier = Modifier.clickable {
+                                    val chosen = pairNodeIds
+                                    pairMode = false
+                                    pairNodeIds = emptyList()
+                                    onGroupSelected(chosen)
+                                },
+                                shape = RoundedCornerShape(9.dp),
+                                color = Color(0xFFA78BFA).copy(alpha = 0.2f),
+                                border = BorderStroke(1.dp, Color(0xFFA78BFA))
+                            ) {
+                                Text("Group (…)", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC4B5FD), modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                            }
+                            if (pairNodeIds.size == 2) {
+                                Surface(
+                                    modifier = Modifier.clickable {
+                                        val (a, b) = pairNodeIds[0] to pairNodeIds[1]
+                                        pairMode = false
+                                        pairNodeIds = emptyList()
+                                        onCancelPair(a, b)
+                                    },
+                                    shape = RoundedCornerShape(9.dp),
+                                    color = OledColors.GreenSoft,
+                                    border = BorderStroke(1.dp, OledColors.Green)
+                                ) {
+                                    Text("Cancel Pair", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = OledColors.Green, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                                }
+                            }
+                            Surface(
+                                modifier = Modifier.clickable { pairNodeIds = emptyList(); pairMode = false },
+                                shape = RoundedCornerShape(9.dp),
+                                color = OledColors.SurfaceElevated,
+                                border = BorderStroke(1.dp, OledColors.BorderStrong)
+                            ) {
+                                Text("Clear", fontSize = 11.5.sp, color = OledColors.TextSecondary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                            }
+                        }
+                    }
+
+                    // Domain guards chip row (e.g. x ≠ 0 after cancelling x/x!)
+                    if (curAst != null && curAst.domainGuards.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            curAst.domainGuards.forEach { g ->
+                                Surface(color = OledColors.AmberSoft, shape = RoundedCornerShape(6.dp)) {
+                                    Text("guard: $g", fontSize = 9.5.sp, fontFamily = FontFamily.Monospace, color = OledColors.Amber, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                }
+                            }
+                        }
                     }
 
                     // Surgical Node Action Bar (appears when user taps a piece INSIDE the formula!)
@@ -475,7 +656,7 @@ fun LabScreen(
                                     ) {
                                         node.actions.forEach { act ->
                                             val (lbl, col) = nodeActionLabel(act)
-                                            val needsInput = act in setOf("mul_div", "add_sub", "custom_factor", "replace")
+                                            val needsInput = act in setOf("mul_one", "mul_div", "add_zero", "add_sub", "custom_factor", "replace")
                                             Surface(
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(9.dp))
@@ -509,7 +690,7 @@ fun LabScreen(
                             }
                         }
                     }
-                    if (hasTouch && selectedNode == null) {
+                    if (hasTouch && selectedNode == null && curAst == null) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -905,14 +1086,14 @@ fun LabScreen(
             } else {
                 val (rLabel, rColor) = nodeActionLabel(pendingNodeRule)
                 val hint = when (pendingNodeRule) {
-                    "mul_div" -> "3x, x^2, cos(x), sqrt(x)+1"
-                    "add_sub" -> "1, x, sin(x), e^x"
+                    "mul_one", "mul_div" -> "3x, x^2, cos(x), sqrt(x)+1"
+                    "add_zero", "add_sub" -> "1, x, sin(x), e^x"
                     "custom_factor" -> "x-2, x^2, 3^n, sin(x)"
                     else -> "Replacement expression..."
                 }
                 val desc = when (pendingNodeRule) {
-                    "mul_div" -> "Multiplies & divides ONLY '${node.label}' by E without collapsing."
-                    "add_sub" -> "Adds & subtracts E ONLY inside '${node.label}'."
+                    "mul_one", "mul_div" -> "Multiplies & divides ONLY '${node.label}' by E without collapsing."
+                    "add_zero", "add_sub" -> "Adds & subtracts E ONLY inside '${node.label}'."
                     "custom_factor" -> "Pulls factor E out of '${node.label}'."
                     else -> "Replaces ONLY '${node.label}' — live oracle checks equivalence!"
                 }

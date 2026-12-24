@@ -28,6 +28,11 @@ from engine import (
 )
 from engine.mental_chain import build_highlighted_latex, build_mental_chain
 from engine.readiness import evaluate_readiness
+from engine.ast_cas import (
+    diagnose_form_ast,
+    transform_ast_local,
+    verify_step_oracle,
+)
 from engine.sandbox import (
     apply_sandbox_action,
     create_custom_sandbox_session,
@@ -474,6 +479,61 @@ def create_custom_sandbox_json(
             "error": str(exc),
             "traceback": traceback.format_exc(),
         })
+
+
+def verify_ast_step_json(
+    origin_ast_json: str,
+    cur_ast_json: str,
+    var_name: str,
+    target_str: str,
+    direction: str = "BOTH",
+    sub_a_json: str | None = None,
+    sub_b_json: str | None = None,
+    is_coord_sub: bool = False,
+) -> str:
+    """3-Tier Cascading Equivalence & Limit Oracle (<10ms typical)."""
+    try:
+        orig = _safe_loads(origin_ast_json, {})
+        cur = _safe_loads(cur_ast_json, {})
+        sub_a = _safe_loads(sub_a_json, None) if sub_a_json else None
+        sub_b = _safe_loads(sub_b_json, None) if sub_b_json else None
+        verdict = verify_step_oracle(
+            orig, cur, var_name, target_str, direction, sub_a, sub_b, bool(is_coord_sub)
+        )
+        return json.dumps({"status": "ok", "verdict": verdict})
+    except Exception as exc:
+        return json.dumps({"status": "error", "error": str(exc)})
+
+
+def transform_ast_local_json(
+    full_ast_json: str,
+    sub_ast_json: str,
+    rule: str,
+    var_name: str,
+    target_str: str,
+    direction: str = "BOTH",
+    arg_raw: str = "",
+) -> str:
+    """Execute localized SymPy rewrite and return normalized invariant-compliant AST."""
+    try:
+        full_ast = _safe_loads(full_ast_json, {})
+        sub_ast = _safe_loads(sub_ast_json, {})
+        res = transform_ast_local(
+            full_ast, sub_ast, rule, var_name, target_str, direction, arg_raw or ""
+        )
+        return json.dumps(res)
+    except Exception as exc:
+        return json.dumps({"status": "error", "error": str(exc), "traceback": traceback.format_exc()})
+
+
+def diagnose_ast_json(ast_json: str, var_name: str, target_str: str, direction: str = "BOTH") -> str:
+    """Return live Form X-Ray diagnosis for a Kotlin-owned Expr AST."""
+    try:
+        ast_node = _safe_loads(ast_json, {})
+        xray = diagnose_form_ast(ast_node, var_name, target_str, direction)
+        return json.dumps({"status": "ok", "xray": xray})
+    except Exception as exc:
+        return json.dumps({"status": "error", "error": str(exc)})
 
 
 def get_sandbox_options_json(state_json: str) -> str:

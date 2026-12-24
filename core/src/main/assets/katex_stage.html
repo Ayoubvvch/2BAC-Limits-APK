@@ -27,6 +27,8 @@
       direction: ltr;
       text-align: left;
       -webkit-overflow-scrolling: touch;
+      touch-action: pan-x;
+      contain: layout style;
       scrollbar-width: none;
     }
     #scroller::-webkit-scrollbar {
@@ -62,6 +64,12 @@
     .tap-node.selected {
       background: rgba(45, 212, 191, 0.24);
       box-shadow: 0 0 0 1.5px #2dd4bf, 0 0 10px rgba(45, 212, 191, 0.35);
+      border-radius: 5px;
+    }
+    .tap-node.pair-selected {
+      background: rgba(167, 139, 250, 0.26);
+      box-shadow: 0 0 0 1.5px #a78bfa, 0 0 10px rgba(167, 139, 250, 0.42);
+      border-radius: 5px;
     }
     #doc-root {
       display: none;
@@ -233,48 +241,159 @@
       }
 
       var currentSelectedNode = "";
+      var currentPairNodes = [];
       var interactiveMode = false;
+      var cachedHitIndex = [];
 
-      window.setSelectedNode = function (nodeId) {
+      function rebuildHitIndex() {
+        var scroller = document.getElementById("scroller");
+        if (!scroller || !interactiveMode) {
+          cachedHitIndex = [];
+          return;
+        }
+        var cRect = scroller.getBoundingClientRect();
+        var sx = scroller.scrollLeft || 0;
+        var sy = scroller.scrollTop || 0;
+        var index = [];
+
+        // 1. Index every AST node span (skip op_* pseudo-elements)
+        var els = scroller.querySelectorAll("[id]");
+        for (var i = 0; i < els.length; i++) {
+          var el = els[i];
+          if (!/^(?:n|k|t|s|r|u|c|p|m|d|fr|grp|add|e|ed)[0-9]+$/.test(el.id)) continue;
+          var r = el.getBoundingClientRect();
+          if (r.width === 0 || r.height === 0) continue;
+          var dataEl = el.querySelector("[data-kind]") || el;
+          var kind = (dataEl.getAttribute && dataEl.getAttribute("data-kind")) || el.getAttribute("data-kind") || "node";
+          var depth = Number((dataEl.getAttribute && dataEl.getAttribute("data-depth")) || el.getAttribute("data-depth") || "0");
+          var leafAttr = (dataEl.getAttribute && dataEl.getAttribute("data-leaf")) || el.getAttribute("data-leaf") || "0";
+          index.push({
+            id: el.id,
+            kind: kind,
+            depth: isNaN(depth) ? 0 : depth,
+            isLeaf: leafAttr === "1",
+            l: r.left - cRect.left + sx,
+            t: r.top - cRect.top + sy,
+            r: r.right - cRect.left + sx,
+            b: r.bottom - cRect.top + sy,
+            area: r.width * r.height
+          });
+        }
+
+        // 2. Virtual hit-zones for every fraction bar (.frac-line) with ±10px vertical padding
+        var mfracs = scroller.querySelectorAll(".mfrac");
+        for (var j = 0; j < mfracs.length; j++) {
+          var mf = mfracs[j];
+          var host = mf.parentNode;
+          while (host && host !== scroller) {
+            if (host.id && /^[a-z]+[0-9]+$/.test(host.id)) break;
+            host = host.parentNode;
+          }
+          var line = mf.querySelector(".frac-line");
+          if (!host || !host.id || !line) continue;
+          var lr = line.getBoundingClientRect();
+          if (lr.width === 0) continue;
+          var hDepth = Number((host.querySelector("[data-depth]") || host).getAttribute("data-depth") || "0");
+          index.push({
+            id: host.id,
+            kind: "frac-bar",
+            depth: hDepth + 100,
+            isLeaf: true,
+            l: lr.left - cRect.left + sx,
+            t: lr.top - cRect.top + sy - 10,
+            r: lr.right - cRect.left + sx,
+            b: lr.bottom - cRect.top + sy + 10,
+            area: lr.width * 20
+          });
+        }
+        cachedHitIndex = index;
+      }
+
+      function distToRect(b, px, py) {
+        var dx = Math.max(b.l - px, 0, px - b.r);
+        var dy = Math.max(b.t - py, 0, py - b.b);
+        return Math.sqrt(dx * dx + dy * dy);
+      }
+
+      function hitTest(px, py) {
+        var idx = cachedHitIndex;
+        if (!idx || idx.length === 0) return "";
+        var MAGNET = 22;
+
+        // Tier 1: Direct hit on fraction bar
+        for (var i = 0; i < idx.length; i++) {
+          if (idx[i].kind === "frac-bar" && distToRect(idx[i], px, py) === 0) {
+            return idx[i].id;
+          }
+        }
+        // Tier 2: Nearest leaf within 22px thumb magnet (beats container padding!)
+        var bestLeaf = null;
+        var bestDist = MAGNET;
+        for (var j = 0; j < idx.length; j++) {
+          var b = idx[j];
+          if (!b.isLeaf) continue;
+          var d = distToRect(b, px, py);
+          if (d < bestDist || (d === bestDist && bestLeaf && b.area < bestLeaf.area)) {
+            bestDist = d;
+            bestLeaf = b;
+          }
+        }
+        if (bestLeaf) return bestLeaf.id;
+
+        // Tier 3: Deepest containing scope (smallest area tiebreak)
+        var containing = [];
+        for (var k = 0; k < idx.length; k++) {
+          if (distToRect(idx[k], px, py) === 0) containing.push(idx[k]);
+        }
+        containing.sort(function (a, b) {
+          if (b.depth !== a.depth) return b.depth - a.depth;
+          return a.area - b.area;
+        });
+        return containing.length > 0 ? containing[0].id : "";
+      }
+
+      window.setSelectedNode = function (nodeId, pairCsv) {
         currentSelectedNode = nodeId || "";
+        if (typeof pairCsv === "string") {
+          currentPairNodes = pairCsv ? pairCsv.split(",").filter(Boolean) : [];
+        }
         var inner = document.getElementById("stage-inner");
-        var prev = inner.querySelectorAll(".tap-node.selected");
+        var prev = inner.querySelectorAll(".tap-node.selected, .tap-node.pair-selected");
         for (var i = 0; i < prev.length; i++) {
           prev[i].classList.remove("selected");
+          prev[i].classList.remove("pair-selected");
+        }
+        for (var p = 0; p < currentPairNodes.length; p++) {
+          var pel = document.getElementById(currentPairNodes[p]);
+          if (pel) pel.classList.add("pair-selected");
         }
         if (currentSelectedNode) {
           var el = document.getElementById(currentSelectedNode);
-          if (el) {
-            el.classList.add("selected");
-          }
+          if (el) el.classList.add("selected");
         }
       };
 
-      document.getElementById("stage-inner").addEventListener("click", function (ev) {
+      document.getElementById("scroller").addEventListener("click", function (ev) {
         if (!interactiveMode) return;
-        var cur = ev.target;
-        var found = "";
-        while (cur && cur.id !== "stage-inner") {
-          if (cur.id && /^n\d+$/.test(cur.id)) {
-            found = cur.id;
-            break;
-          }
-          cur = cur.parentNode;
-        }
+        var scroller = document.getElementById("scroller");
+        var cRect = scroller.getBoundingClientRect();
+        var px = ev.clientX - cRect.left + (scroller.scrollLeft || 0);
+        var py = ev.clientY - cRect.top + (scroller.scrollTop || 0);
+        if (cachedHitIndex.length === 0) rebuildHitIndex();
+        var found = hitTest(px, py);
         if (found) {
           ev.stopPropagation();
-          window.setSelectedNode(found);
           notifyNodeTap(found);
         } else {
-          window.setSelectedNode("");
           notifyNodeTap("");
         }
       });
 
-      window.renderFormula = function (latex, displayMode, fontPx, minScale, centerWhenFits, interactive, selectedId) {
+      window.renderFormula = function (latex, displayMode, fontPx, minScale, centerWhenFits, interactive, selectedId, pairCsv) {
         mode = "formula";
         interactiveMode = !!interactive;
         currentSelectedNode = selectedId || "";
+        currentPairNodes = (typeof pairCsv === "string" && pairCsv) ? pairCsv.split(",").filter(Boolean) : [];
         document.getElementById("doc-root").style.display = "none";
         document.getElementById("prose-root").style.display = "none";
         document.getElementById("scroller").style.display = "block";
@@ -296,14 +415,14 @@
               throwOnError: false
             };
             if (interactiveMode) {
-              opts.strict = false;
+              opts.strict = "ignore";
               opts.trust = function (ctx) {
-                return ctx && (ctx.command === "\\htmlId" || ctx.command === "\\htmlClass");
+                return ctx && (ctx.command === "\\htmlId" || ctx.command === "\\htmlClass" || ctx.command === "\\htmlData");
               };
             }
             window.katex.render(lastFormula.latex, inner, opts);
-            if (interactiveMode && currentSelectedNode) {
-              window.setSelectedNode(currentSelectedNode);
+            if (interactiveMode) {
+              window.setSelectedNode(currentSelectedNode, currentPairNodes.join(","));
             }
           } catch (_) {
             inner.textContent = lastFormula.latex;
@@ -314,7 +433,9 @@
 
         requestAnimationFrame(function () {
           relayoutFormula(true);
-          setTimeout(function () { relayoutFormula(false); }, 60);
+          rebuildHitIndex();
+          setTimeout(function () { relayoutFormula(false); rebuildHitIndex(); }, 60);
+          setTimeout(function () { rebuildHitIndex(); }, 180);
         });
       };
 

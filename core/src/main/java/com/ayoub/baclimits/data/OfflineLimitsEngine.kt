@@ -90,7 +90,43 @@ interface OfflineLimitsEngine {
         optionId: String = "",
         optionPayloadJson: String = "{}"
     ): SandboxStepResult
+
+    fun verifyAstStep(
+        originAstJson: String,
+        curAstJson: String,
+        varName: String,
+        targetStr: String,
+        direction: String = "BOTH",
+        subAJson: String? = null,
+        subBJson: String? = null,
+        isCoordSub: Boolean = false
+    ): OracleVerdict
+
+    fun transformAstLocal(
+        fullAstJson: String,
+        subAstJson: String,
+        rule: String,
+        varName: String,
+        targetStr: String,
+        direction: String = "BOTH",
+        argRaw: String = ""
+    ): AstTransformResult
+
+    fun diagnoseAstForm(
+        astJson: String,
+        varName: String,
+        targetStr: String,
+        direction: String = "BOTH"
+    ): Triple<String, String, String>
 }
+
+data class AstTransformResult(
+    val newSubAstJson: String,
+    val label: String,
+    val note: String,
+    val noteKind: String,
+    val evalResult: String = ""
+)
 
 object OfflineLimitsEngineHolder {
     @Volatile

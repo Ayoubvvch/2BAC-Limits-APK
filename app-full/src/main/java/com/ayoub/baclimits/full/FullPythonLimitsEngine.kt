@@ -2,7 +2,9 @@ package com.ayoub.baclimits.full
 
 import android.content.Context
 import android.util.Log
+import com.ayoub.baclimits.data.AstTransformResult
 import com.ayoub.baclimits.data.CoachInsight
+import com.ayoub.baclimits.data.OracleVerdict
 import com.ayoub.baclimits.data.CurriculumCatalog
 import com.ayoub.baclimits.data.CurriculumEntry
 import com.ayoub.baclimits.data.ExerciseData
@@ -365,6 +367,89 @@ class FullPythonLimitsEngine(private val context: Context) : OfflineLimitsEngine
         val state = LimitsJsonParser.parseSandboxState(resJson.getJSONObject("state"))
         val opts = LimitsJsonParser.parseSandboxOptions(resJson.optJSONObject("options"))
         return SandboxStepResult(state = state, options = opts)
+    }
+
+    override fun verifyAstStep(
+        originAstJson: String,
+        curAstJson: String,
+        varName: String,
+        targetStr: String,
+        direction: String,
+        subAJson: String?,
+        subBJson: String?,
+        isCoordSub: Boolean
+    ): OracleVerdict {
+        val resStr = requireBridge().callAttr(
+            "verify_ast_step_json",
+            originAstJson,
+            curAstJson,
+            varName,
+            targetStr,
+            direction,
+            subAJson,
+            subBJson,
+            isCoordSub
+        ).toString()
+        val resJson = JSONObject(resStr)
+        if (resJson.optString("status") != "ok") {
+            return OracleVerdict("POINTWISE_EXACT", "≈ ?", "", resJson.optString("error"))
+        }
+        val v = resJson.getJSONObject("verdict")
+        return OracleVerdict(
+            status = v.optString("status", "POINTWISE_EXACT"),
+            badge = v.optString("badge", "≈ ?"),
+            counterexample = v.optString("counterexample", ""),
+            note = v.optString("note", "")
+        )
+    }
+
+    override fun transformAstLocal(
+        fullAstJson: String,
+        subAstJson: String,
+        rule: String,
+        varName: String,
+        targetStr: String,
+        direction: String,
+        argRaw: String
+    ): AstTransformResult {
+        val resStr = requireBridge().callAttr(
+            "transform_ast_local_json",
+            fullAstJson,
+            subAstJson,
+            rule,
+            varName,
+            targetStr,
+            direction,
+            argRaw
+        ).toString()
+        val resJson = JSONObject(resStr)
+        if (resJson.optString("status") != "ok") {
+            throw IllegalStateException(resJson.optString("error", "CAS transform failed"))
+        }
+        return AstTransformResult(
+            newSubAstJson = resJson.getJSONObject("new_sub_ast").toString(),
+            label = resJson.optString("label", rule),
+            note = resJson.optString("note", ""),
+            noteKind = resJson.optString("note_kind", "ok"),
+            evalResult = resJson.optString("eval_result", "")
+        )
+    }
+
+    override fun diagnoseAstForm(
+        astJson: String,
+        varName: String,
+        targetStr: String,
+        direction: String
+    ): Triple<String, String, String> {
+        return try {
+            val resStr = requireBridge().callAttr("diagnose_ast_json", astJson, varName, targetStr, direction).toString()
+            val resJson = JSONObject(resStr)
+            if (resJson.optString("status") != "ok") return Triple("Active", "info", "")
+            val x = resJson.getJSONObject("xray")
+            Triple(x.optString("form_badge", "Active"), x.optString("form_status", "info"), x.optString("form_summary", ""))
+        } catch (_: Throwable) {
+            Triple("Active", "info", "")
+        }
     }
 
     override fun getSolution(seed: String): SolutionData {

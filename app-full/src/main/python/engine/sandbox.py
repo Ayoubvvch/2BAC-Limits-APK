@@ -1175,8 +1175,14 @@ def make_state_dict(
         inter_tex, ast_nodes = _build_interactive_latex(reloaded_expr, var, var_name, point_kind, point_sympy, side)
     except Exception:
         inter_tex, ast_nodes = lim_tex, []
+    try:
+        from .ast_cas import sympy_to_ast as _sympy_to_ast
+        ast_tree = _sympy_to_ast(expr, id_prefix="n")
+    except Exception:
+        ast_tree = None
     return {
         "expr_srepr": expr_srepr_str,
+        "ast": ast_tree,
         "origin_srepr": orig_str,
         "var_name": var_name,
         "point_kind": point_kind,
@@ -1401,8 +1407,12 @@ def _extract_radicals(expr: sp.Expr, order: int) -> list[dict[str, Any]]:
 
 
 def _plain_tex_short(e: sp.Expr) -> str:
-    s = str(e).replace("**", "^").replace("sqrt(", "√(").replace("*", "")
-    s = s.replace("log(", "ln(").replace("E^", "e^")
+    s = str(e)
+    s = re.sub(r"-1\*(\d)", r"-\1", s)
+    s = re.sub(r"(?<!\d)(\d)\*(?=[A-Za-z(])", r"\1", s)
+    s = re.sub(r"(?<![A-Za-z])([xnt])\*(?=[A-Za-z(])", r"\1", s)
+    s = s.replace("**", "^").replace("sqrt(", "√(").replace("log(", "ln(").replace("E^", "e^")
+    s = s.replace(" + -", " - ")
     return s if len(s) <= 34 else s[:31] + "..."
 
 

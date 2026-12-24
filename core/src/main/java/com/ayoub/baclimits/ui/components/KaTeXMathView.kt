@@ -215,6 +215,7 @@ fun KaTeXFormulaView(
     onTap: (() -> Unit)? = null,
     interactive: Boolean = false,
     selectedNodeId: String? = null,
+    pairNodeIds: List<String> = emptyList(),
     onNodeTap: ((String) -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -231,6 +232,7 @@ fun KaTeXFormulaView(
     val latestCenter by rememberUpdatedState(centerWhenFits)
     val latestInteractive by rememberUpdatedState(interactive)
     val latestSelectedNode by rememberUpdatedState(selectedNodeId ?: "")
+    val latestPairCsv by rememberUpdatedState(pairNodeIds.joinToString(","))
     val latestOnOverflow by rememberUpdatedState(onOverflowChanged)
     val latestOnTap by rememberUpdatedState(onTap)
     val latestOnNodeTap by rememberUpdatedState(onNodeTap)
@@ -240,7 +242,8 @@ fun KaTeXFormulaView(
         try {
             val quoted = JSONObject.quote(latestLatex)
             val qSel = JSONObject.quote(latestSelectedNode)
-            val js = "window.renderFormula($quoted, $latestDisplay, $latestFontPx, $latestMinScale, $latestCenter, $latestInteractive, $qSel);"
+            val qPair = JSONObject.quote(latestPairCsv)
+            val js = "window.renderFormula($quoted, $latestDisplay, $latestFontPx, $latestMinScale, $latestCenter, $latestInteractive, $qSel, $qPair);"
             wv.evaluateJavascript(js, null)
         } catch (_: Throwable) {
         }
@@ -288,11 +291,12 @@ fun KaTeXFormulaView(
         }
     }
 
-    LaunchedEffect(pageReady, selectedNodeId, interactive) {
+    LaunchedEffect(pageReady, selectedNodeId, pairNodeIds, interactive) {
         if (pageReady && !isDisposed && interactive) {
             val qSel = JSONObject.quote(selectedNodeId ?: "")
+            val qPair = JSONObject.quote(pairNodeIds.joinToString(","))
             try {
-                webView.evaluateJavascript("window.setSelectedNode($qSel);", null)
+                webView.evaluateJavascript("window.setSelectedNode($qSel, $qPair);", null)
             } catch (_: Throwable) {
             }
         }
