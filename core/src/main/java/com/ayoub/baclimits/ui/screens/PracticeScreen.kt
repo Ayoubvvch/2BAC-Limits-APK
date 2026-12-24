@@ -767,7 +767,14 @@ fun PracticeScreen(
                                             ) {
                                                 Column(modifier = Modifier.padding(10.dp)) {
                                                     Text(strings.finalAnswerLabel, style = MaterialTheme.typography.labelSmall, color = OledColors.Green)
-                                                    KaTeXFormulaView(sol.answerLatex, true, 20f, 0.72f, true, 42)
+                                                    KaTeXFormulaView(
+                                                        latex = sol.answerLatex,
+                                                        displayMode = true,
+                                                        fontPx = 20f,
+                                                        minScale = 0.72f,
+                                                        centerWhenFits = true,
+                                                        minHeightDp = 42
+                                                    )
                                                 }
                                             }
                                         }
@@ -928,7 +935,14 @@ private fun BlitzArenaView(
             color = OledColors.Background,
             border = BorderStroke(1.dp, OledColors.BorderStrong)
         ) {
-            KaTeXFormulaView(card.fullLimitLatex, true, 21f, 0.68f, true, 80)
+            KaTeXFormulaView(
+                latex = card.fullLimitLatex,
+                displayMode = true,
+                fontPx = 21f,
+                minScale = 0.68f,
+                centerWhenFits = true,
+                minHeightDp = 80
+            )
         }
         OrderedPlanBar(
             selectedTools = bz.selectedTools,
