@@ -1,4 +1,4 @@
-name: Build & Release Dual Signed APKs (Lite & Full)
+name: Build & Release Offline Full APK
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version tag (e.g. 1.1.0)'
+        description: 'Release version tag (e.g. 2.0.0)'
         required: false
         default: ''
 
@@ -22,16 +22,38 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.11 (for Chaquopy)
+      - name: Set up Python 3.11 (for Chaquopy & Engine Tests)
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
+      - name: Verify Python Mental Strategy & SymPy Engine
+        run: |
+          python3 -m pip install --quiet "sympy>=1.13"
+          PYTHONPATH=app-full/src/main/python python3 - <<'EOF'
+          import json
+          import engine
+          import engine_bridge as bridge
+          from engine.models import Technique, Difficulty
+          from engine.strategy import grade_strategy_answer
+
+          for tech in Technique:
+              for diff in Difficulty:
+                  seed = engine.encode_seed(tech, diff, "CI0001ABCD")
+                  ex = engine.generate_exercise(seed=seed)
+                  assert ex.strategy and ex.strategy["canonical_order"], f"Missing strategy for {tech}/{diff}"
+                  g = grade_strategy_answer(ex.strategy["canonical_order"], ex.strategy)
+                  assert g["is_correct"] and g["status"] == "exact", f"Strategy failed for {seed}: {g}"
+          cat = json.loads(bridge.get_tool_catalog_json())
+          assert cat["status"] == "ok" and len(cat["catalog"]["limits"]) == 12
+          print("CI Python strategy & SymPy smoke checks PASSED!")
+          EOF
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
-            distribution: 'temurin'
-            java-version: '17'
+          distribution: 'temurin'
+          java-version: '17'
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
@@ -47,12 +69,11 @@ jobs:
             if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
               VERSION="${GITHUB_REF_NAME#v}"
             else
-              PATCH_NUM=$(( ${{ github.run_number }} - 13 ))
-              if [ "$PATCH_NUM" -lt 0 ]; then PATCH_NUM=0; fi
-              VERSION="1.2.${PATCH_NUM}"
+              PATCH_NUM=$(( ${{ github.run_number }} ))
+              VERSION="2.0.${PATCH_NUM}"
             fi
           fi
-          VERSION_CODE=$(( ${{ github.run_number }} + 4 ))
+          VERSION_CODE=$(( ${{ github.run_number }} + 20 ))
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "tag_name=v${VERSION}" >> "$GITHUB_OUTPUT"
@@ -60,24 +81,15 @@ jobs:
       - name: Run Core Unit Tests
         run: ./gradlew :core:testReleaseUnitTest --no-daemon --stacktrace
 
-      - name: Build Dual Signed Release APKs (Lite & Full)
+      - name: Build Signed Offline Full Release APK
         run: |
           PYTHON_BIN="$(which python3)"
           echo "Using Chaquopy buildPython: $PYTHON_BIN ($($PYTHON_BIN --version))"
-          ./gradlew :app:assembleRelease :app-full:assembleRelease -PversionName="${{ steps.version.outputs.version }}" -PversionCode="${{ steps.version.outputs.version_code }}" -PbuildPython="$PYTHON_BIN" --no-daemon --stacktrace
+          ./gradlew :app-full:assembleRelease -PversionName="${{ steps.version.outputs.version }}" -PversionCode="${{ steps.version.outputs.version_code }}" -PbuildPython="$PYTHON_BIN" --no-daemon --stacktrace
 
-      - name: Verify Both APK Signatures (V1+V2+V3+V4)
+      - name: Verify APK Signature (V1+V2+V3+V4)
         run: |
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
-
-          LITE_APK=$(find "app/build/outputs/apk/release" -type f -name "*.apk" | head -n 1)
-          if [ -z "$LITE_APK" ]; then
-            echo "Error: Lite Release APK not found!"
-            exit 1
-          fi
-          echo "=== Verifying Lite APK ($LITE_APK) ==="
-          "$APKSIGNER" verify --verbose --print-certs "$LITE_APK"
-
           FULL_APK=$(find "app-full/build/outputs/apk/release" -type f -name "*.apk" | head -n 1)
           if [ -z "$FULL_APK" ]; then
             echo "Error: Full Release APK not found!"
@@ -86,64 +98,35 @@ jobs:
           echo "=== Verifying Full APK ($FULL_APK) ==="
           "$APKSIGNER" verify --verbose --print-certs "$FULL_APK"
 
-      - name: Prepare APK Assets
+      - name: Prepare APK Asset
         id: prepare_apk
         run: |
           VERSION="${{ steps.version.outputs.version }}"
-
-          LITE_APK=$(find "app/build/outputs/apk/release" -type f -name "*.apk" | head -n 1)
           FULL_APK=$(find "app-full/build/outputs/apk/release" -type f -name "*.apk" | head -n 1)
-
-          LITE_TARGET="2BAC-Limits-Lite-v${VERSION}.apk"
           FULL_TARGET="2BAC-Limits-Full-v${VERSION}.apk"
-
-          cp "$LITE_APK" "$LITE_TARGET"
           cp "$FULL_APK" "$FULL_TARGET"
-
-          ls -lh "$LITE_TARGET" "$FULL_TARGET"
-
-          echo "lite_path=$LITE_TARGET" >> "$GITHUB_OUTPUT"
+          ls -lh "$FULL_TARGET"
           echo "full_path=$FULL_TARGET" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag_name=${{ steps.version.outputs.tag_name }}" >> "$GITHUB_OUTPUT"
 
-      - name: Create GitHub Release and Upload Dual Signed APKs
+      - name: Create GitHub Release and Upload Signed Full APK
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.prepare_apk.outputs.tag_name }}
-          name: "2BAC Limits v${{ steps.prepare_apk.outputs.version }} (Lite & Full Dual Release)"
+          name: "2BAC Limits Full v${{ steps.prepare_apk.outputs.version }} (100% Offline Mental Strategy)"
           body: |
-            ### 2BAC Limits — Release v${{ steps.prepare_apk.outputs.version }}
+            ### 2BAC Limits Full — v${{ steps.prepare_apk.outputs.version }} (100% Offline)
 
-            نقدم لكم الإصدار الثنائي الجديد لتطبيق **2BAC Limits** (مختبر النهايات اللانهائي) لطلاب السنة الثانية بكالوريا علوم تجريبية ورياضية بالمغرب، بنسختين رسميتين تلبيان كافة الاحتياجات:
-
-            ---
-
-            ### 🚀 1. النسخة الخفيفة — Lite Edition (`2BAC-Limits-Lite-v${{ steps.prepare_apk.outputs.version }}.apk`)
-            * **الحجم**: خفيف جداً (~2.4 MB فقط).
-            * **الإقلاع**: فوري ولحظي بدون أي تأخير عند التشغيل.
-            * **المحرك أوفلاين**: محرك Kotlin CAS الداخلي المستقل للتوليد والتصحيح.
-            * **المزامنة السحابية**: مزامنة كاملة وتلقائية مع سيرفر المنصة (`51.170.138.59`).
-            * **الاستخدام المثالي**: الأجهزة ذات السعة التخزينية المحدودة، أو المراجعة السريعة أثناء الاتصال بالإنترنت.
-
-            ---
-
-            ### ⚡ 2. النسخة الكاملة — Full Edition (`2BAC-Limits-Full-v${{ steps.prepare_apk.outputs.version }}.apk`)
-            * **الترسانة الكاملة**: محرك Python 3.11 مدمج أصلياً (عبر Chaquopy) مع مكتبة **SymPy 1.13+** ومكتبة **mpmath**.
-            * **دقة رياضية 100% أوفلاين**: يحمل نفس محرك السيرفر بالكامل عبر **محورَي النهايات والمتتاليات (12 تقنية)**:
-              - محور النهايات (8 تقنيات): `poly_factor`, `sqrt_conjugate`, `nth_root`, `add_sub_zero`, `trig`, **`ln_limits`**, **`exp_limits`**, `hybrid`.
-              - محور المتتاليات العددية (4 تقنيات): **`seq_limits`**, **`seq_arith_geo`**, **`seq_fixed_point`**, **`seq_homographic`**.
-            * **تصحيح رمزي مكافئ 100%**: يدعم القيم الثابتة والصيغ العامة بدلالة `n` (`expression_n`) بالبرهان الجبري الصارم.
-
-            ---
-
-            ### ✨ أبرز مستجدات الإصدار v${{ steps.prepare_apk.outputs.version }}:
-            * **مؤقت تربوي حقيقي وبوابة انطلاق (Start Gate + Chrono + Pause-First)**: إخفاء التمرين قبل البدء، إيقاف المؤقت لفتح لوحة الإجابة، ووسام الطلاقة (`fast` / `good` / `slow`).
-            * **قفل التركيز (Focus Lock)** وخارطة إتقان متدرجة بمراحل مفتوحة ومقفلة + مراجعات متباعدة وشارات المدرب التكيفي (Adaptive Coach).
-            * **لوحة مفاتيح رياضية ذكية** تتكيّف مع المتتاليات (`n`, `^n`, `ln()`, `e^()`, `abs()`) ومعاينة KaTeX فورية.
-            * **عرض رياضي متكامل** للنصوص المختلطة بصيغ `$ ... $` (Inline KaTeX Prose) مع **توقيع دائم موحد V1+V2+V3+V4** ومحدث OTA.
+            نسخة **Full فقط** مستقلة تماماً عن أي سيرفر وبدون أي صلاحية إنترنت:
+            * **تشخيص خطة الحل بالنظر (Mental Strategy Pipeline)**: لا حاجة لكتابة الناتج أو استعمال الورق! تظهر النهاية، فتختار الأدوات المطلوبة **بالترتيب الصحيح** (`① ← ② ← ③`).
+            * **تصحيح ذكي بالترتيب الجزئي (DAG Validator)**:
+              - يميّز بين `مرافق فقط` و`تعميل فقط` و`كلاهما` و**الترتيب الإلزامي** (مثلاً: `توحيد المقام` قبل `مرافق تربيعي`، أو `إضافة وطرح` قبل `مرافق`).
+              - يعاقب على الترتيب الخاطئ برسالة واضحة (`wrong_order`) ويقبل الترتيب المرن إذا كان البسط والمقام مستقلين (`exact_alt`).
+              - يكشف فخاخ الإشارة (`|x| = −x` عند `−∞`، فخّ `eˣ → 0` عند `−∞`، وفخّ عدم الحاجة للمرافق).
+            * **الحفاظ الكامل على الخوارزمية الأصلية**: Python 3.11 + **SymPy 1.13+** مدمج + توليد إجرائي باللبنات (`VanishingBricks`) + **SM-2 Spaced Repetition** + منحنى النسيان + مؤقت التعرّف الذهني السريع + Focus Lock.
+            * **برهان SymPy اختياري**: يبقى الحل الجبري والناتج النهائي مخفياً افتراضياً داخل زر قابل للتوسيع بعد إكمال التمرين.
           files: |
-            ${{ steps.prepare_apk.outputs.lite_path }}
             ${{ steps.prepare_apk.outputs.full_path }}
           draft: false
           prerelease: false

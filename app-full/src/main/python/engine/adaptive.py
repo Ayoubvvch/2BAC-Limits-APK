@@ -37,11 +37,11 @@ CURRICULUM_ORDER: tuple[Technique, ...] = (
 # Starting mastery for brand-new accounts (gentle entry at Level 1)
 INITIAL_MASTERY = 0.28
 
-# Pen-and-paper target solving times (seconds, excluding typing time thanks to Pause)
+# Mental sight-diagnosis target times (seconds — no paper, no typing!)
 TIME_BENCHMARKS: dict[Difficulty, dict[str, float]] = {
-    Difficulty.BASIC: {"fast": 45.0, "normal": 120.0, "slow": 210.0},
-    Difficulty.INTERMEDIATE: {"fast": 90.0, "normal": 220.0, "slow": 360.0},
-    Difficulty.CHALLENGE: {"fast": 150.0, "normal": 340.0, "slow": 540.0},
+    Difficulty.BASIC: {"fast": 8.0, "normal": 18.0, "slow": 35.0},
+    Difficulty.INTERMEDIATE: {"fast": 14.0, "normal": 30.0, "slow": 55.0},
+    Difficulty.CHALLENGE: {"fast": 22.0, "normal": 45.0, "slow": 80.0},
 }
 
 # Natural mastery ceiling achievable at each difficulty tier

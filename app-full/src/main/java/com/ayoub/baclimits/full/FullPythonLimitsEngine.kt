@@ -2,21 +2,28 @@ package com.ayoub.baclimits.full
 
 import android.content.Context
 import android.util.Log
-import com.ayoub.baclimits.data.EvaluationResult
+import com.ayoub.baclimits.data.CoachInsight
+import com.ayoub.baclimits.data.CurriculumCatalog
+import com.ayoub.baclimits.data.CurriculumEntry
+import com.ayoub.baclimits.data.ExerciseData
+import com.ayoub.baclimits.data.FluencyRating
+import com.ayoub.baclimits.data.LimitsJsonParser
+import com.ayoub.baclimits.data.LocalizedMessage
 import com.ayoub.baclimits.data.OfflineLimitsEngine
-import com.ayoub.baclimits.math.ExpectedAnswer
-import com.ayoub.baclimits.math.GeneratedExercise
-import com.ayoub.baclimits.math.LocalizedText
-import com.ayoub.baclimits.math.SolutionStep
+import com.ayoub.baclimits.data.OutcomeEvaluationData
+import com.ayoub.baclimits.data.SolutionData
+import com.ayoub.baclimits.data.StrategyGradeResult
+import com.ayoub.baclimits.data.StrategyTool
+import com.ayoub.baclimits.data.TimerState
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * 2BAC Limits — Full Edition Engine.
- * 100% powered by embedded Python 3.11 + SymPy procedural CAS.
- * Strictly relies on the procedural Python CAS library with zero Kotlin CAS dependencies.
+ * 100% Offline Full Edition Engine.
+ * Embedded Python 3.11 + SymPy CAS + Complete adaptive.py + Mental Strategy DAG Validator.
  */
 class FullPythonLimitsEngine(private val context: Context) : OfflineLimitsEngine {
 
@@ -24,21 +31,20 @@ class FullPythonLimitsEngine(private val context: Context) : OfflineLimitsEngine
         private const val TAG = "FullPythonLimitsEngine"
     }
 
-    override val edition: String = "full"
-    override val engineName: String = "Python 3.11 + SymPy CAS (Full)"
-    override val isPythonPowered: Boolean = true
+    override val engineName: String = "Python 3.11 + SymPy CAS (100% Offline)"
 
     private val isInitialized = AtomicBoolean(false)
     private var initError: String? = null
-
-    private val sympyStrCache = mutableMapOf<String, String>()
-    private val coachCache = mutableMapOf<String, Pair<String, LocalizedText>>()
+    @Volatile
+    private var cachedCatalog: Map<String, List<StrategyTool>>? = null
 
     init {
         Thread {
             ensurePythonInitialized()
         }.start()
     }
+
+    override fun isReady(): Boolean = ensurePythonInitialized()
 
     private fun ensurePythonInitialized(): Boolean {
         if (isInitialized.get()) return true
@@ -49,7 +55,7 @@ class FullPythonLimitsEngine(private val context: Context) : OfflineLimitsEngine
                     Python.start(AndroidPlatform(context.applicationContext))
                 }
                 isInitialized.set(true)
-                Log.i(TAG, "Chaquopy Python 3.11 engine initialized successfully.")
+                Log.i(TAG, "Chaquopy Python 3.11 + SymPy engine ready (100% offline).")
                 return true
             } catch (e: Throwable) {
                 initError = e.message
@@ -59,9 +65,29 @@ class FullPythonLimitsEngine(private val context: Context) : OfflineLimitsEngine
         }
     }
 
-    fun getCachedCoach(seed: String): Pair<String, LocalizedText>? {
-        synchronized(coachCache) {
-            return coachCache[seed]
+    private fun requireBridge() = run {
+        if (!ensurePythonInitialized()) {
+            throw IllegalStateException("Python + SymPy engine failed to initialize: $initError")
+        }
+        Python.getInstance().getModule("engine_bridge")
+    }
+
+    override fun getToolCatalog(): Map<String, List<StrategyTool>> {
+        cachedCatalog?.let { return it }
+        return try {
+            val resStr = requireBridge().callAttr("get_tool_catalog_json").toString()
+            val resJson = JSONObject(resStr)
+            if (resJson.optString("status") == "ok") {
+                val parsed = LimitsJsonParser.parseToolCatalog(resJson.getJSONObject("catalog"))
+                if (parsed.isNotEmpty()) {
+                    cachedCatalog = parsed
+                    return parsed
+                }
+            }
+            CurriculumCatalog.defaultToolCatalog()
+        } catch (e: Exception) {
+            Log.e(TAG, "getToolCatalog error: ${e.message}", e)
+            CurriculumCatalog.defaultToolCatalog()
         }
     }
 
@@ -69,227 +95,223 @@ class FullPythonLimitsEngine(private val context: Context) : OfflineLimitsEngine
         requestedTechnique: String,
         requestedDifficulty: Int,
         explicitSeed: String?,
-        weakestTechnique: String?,
-        suggestedDifficulty: Int,
+        chapter: String,
         masteryJson: String?,
-        chapter: String
-    ): GeneratedExercise {
-        if (!ensurePythonInitialized()) {
-            throw IllegalStateException("Chaquopy Python engine failed to initialize: $initError")
-        }
-
-        val py = Python.getInstance()
-        val bridge = py.getModule("engine_bridge")
+        totalSolved: Int,
+        solvedByChapterJson: String?,
+        recentHistoryJson: String?,
+        subPatternJson: String?,
+        excludeSeedsJson: String?,
+        avoidExprsJson: String?
+    ): ExerciseData {
+        val bridge = requireBridge()
         val resStr = bridge.callAttr(
             "generate_exercise_json",
             requestedTechnique,
             requestedDifficulty,
             explicitSeed,
             masteryJson,
-            chapter
+            chapter,
+            totalSolved,
+            solvedByChapterJson,
+            recentHistoryJson,
+            subPatternJson,
+            excludeSeedsJson,
+            avoidExprsJson
         ).toString()
 
         val resJson = JSONObject(resStr)
-        if (resJson.optString("status") == "ok") {
-            val exJson = resJson.getJSONObject("exercise")
-            val seed = exJson.getString("seed")
-            val sympyStr = exJson.optString("answer_sympy_str", "")
-            if (sympyStr.isNotBlank()) {
-                synchronized(sympyStrCache) {
-                    sympyStrCache[seed] = sympyStr
-                }
-            }
-            val coachObj = exJson.optJSONObject("coach")
-            if (coachObj != null) {
-                val reasonObj = coachObj.optJSONObject("reason")
-                if (reasonObj != null) {
-                    synchronized(coachCache) {
-                        coachCache[seed] = coachObj.optString("mode", "balanced") to LocalizedText(
-                            ar = reasonObj.optString("ar", ""),
-                            fr = reasonObj.optString("fr", "")
-                        )
-                    }
-                }
-            }
-
-            return parseExerciseFromJson(exJson)
-        } else {
+        if (resJson.optString("status") != "ok") {
             val err = resJson.optString("error", "Unknown Python engine error")
-            val tb = resJson.optString("traceback", "")
-            Log.e(TAG, "Python CAS engine error: $err\n$tb")
-            throw IllegalStateException("Python CAS engine error: $err")
+            Log.e(TAG, "generate error: $err\n${resJson.optString("traceback")}")
+            throw IllegalStateException("Python CAS error: $err")
         }
+        return parseExercise(resJson.getJSONObject("exercise"))
     }
 
     override fun isValidSeed(seed: String): Boolean {
         if (!ensurePythonInitialized()) return false
         return try {
-            val py = Python.getInstance()
-            val bridge = py.getModule("engine_bridge")
-            bridge.callAttr("is_valid_seed", seed).toBoolean()
+            requireBridge().callAttr("is_valid_seed", seed).toBoolean()
         } catch (e: Exception) {
             Log.e(TAG, "isValidSeed error: ${e.message}", e)
             false
         }
     }
 
-    override fun evaluateAnswer(
-        expectedAnswer: ExpectedAnswer,
-        studentAnswer: String,
-        expectedLatex: String?,
-        expectedSympyStr: String?,
-        answerKind: String
-    ): EvaluationResult {
-        if (!ensurePythonInitialized()) {
-            return EvaluationResult(
-                isCorrect = false,
-                messageAr = "محرك بايثون غير مهيأ بعد: $initError",
-                messageFr = "Le moteur Python n'est pas encore initialisé : $initError",
-                validSyntax = false
-            )
+    override fun gradeStrategy(seed: String, submittedTools: List<String>): StrategyGradeResult {
+        val bridge = requireBridge()
+        val resStr = bridge.callAttr(
+            "grade_strategy_json",
+            seed,
+            JSONArray(submittedTools).toString()
+        ).toString()
+        val resJson = JSONObject(resStr)
+        if (resJson.optString("status") != "ok") {
+            val err = resJson.optString("error", "Strategy grading error")
+            throw IllegalStateException("Python strategy grader error: $err")
         }
-
-        val targetSympy = expectedSympyStr?.takeIf { it.isNotBlank() } ?: run {
-            when (expectedAnswer) {
-                is ExpectedAnswer.PosInf -> "oo"
-                is ExpectedAnswer.NegInf -> "-oo"
-                is ExpectedAnswer.Finite -> expectedLatex ?: expectedAnswer.value.toString()
-            }
-        }
-
-        return try {
-            val py = Python.getInstance()
-            val bridge = py.getModule("engine_bridge")
-            val resStr = bridge.callAttr(
-                "grade_answer_json",
-                studentAnswer,
-                targetSympy,
-                answerKind
-            ).toString()
-            val resJson = JSONObject(resStr)
-            if (resJson.optString("status") == "ok") {
-                val grade = resJson.getJSONObject("grade")
-                val isCorrect = grade.optBoolean("is_correct", false)
-                val msgObj = grade.optJSONObject("message")
-                val msgAr = msgObj?.optString("ar") ?: if (isCorrect) "أحسنت! إجابة صحيحة تماماً." else "إجابة غير صحيحة."
-                val msgFr = msgObj?.optString("fr") ?: if (isCorrect) "Bravo ! Votre réponse est exacte." else "Réponse incorrecte."
-                val validSyntax = grade.optBoolean("valid_syntax", true)
-
-                EvaluationResult(
-                    isCorrect = isCorrect,
-                    messageAr = msgAr,
-                    messageFr = msgFr,
-                    validSyntax = validSyntax,
-                    studentLatex = grade.optString("student_latex", ""),
-                    expectedLatex = grade.optString("expected_latex", "")
-                )
-            } else {
-                val err = resJson.optString("error", "Erreur d'évaluation")
-                EvaluationResult(
-                    isCorrect = false,
-                    messageAr = "خطأ في تقييم الإجابة عبر بايثون: $err",
-                    messageFr = "Erreur lors de l'évaluation Python : $err",
-                    validSyntax = false
-                )
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Exception during Python grading: ${e.message}", e)
-            EvaluationResult(
-                isCorrect = false,
-                messageAr = "تعذر تقييم الإجابة عبر بايثون: ${e.message}",
-                messageFr = "Impossible d'évaluer la réponse via Python : ${e.message}",
-                validSyntax = false
-            )
-        }
+        return LimitsJsonParser.parseStrategyGrade(resJson.getJSONObject("grade"))
+            ?: throw IllegalStateException("Empty grade payload")
     }
 
-    private fun parseExerciseFromJson(json: JSONObject): GeneratedExercise {
+    override fun evaluateOutcome(
+        baseMastery: Double,
+        attemptsInTech: Int,
+        difficulty: Int,
+        isCorrect: Boolean,
+        solutionViewed: Boolean,
+        hintsUsed: Int,
+        wrongAttemptsBefore: Int,
+        solveTimeSec: Double,
+        currentStreak: Int,
+        prevConsecutiveOk: Int
+    ): OutcomeEvaluationData {
+        val bridge = requireBridge()
+        val resStr = bridge.callAttr(
+            "evaluate_outcome_json",
+            baseMastery,
+            attemptsInTech,
+            difficulty,
+            isCorrect,
+            solutionViewed,
+            hintsUsed,
+            wrongAttemptsBefore,
+            solveTimeSec,
+            currentStreak,
+            prevConsecutiveOk
+        ).toString()
+        val resJson = JSONObject(resStr)
+        if (resJson.optString("status") != "ok") {
+            throw IllegalStateException(resJson.optString("error", "evaluate_outcome error"))
+        }
+        return LimitsJsonParser.parseOutcome(resJson.getJSONObject("outcome"))
+    }
+
+    override fun classifyFluency(
+        difficulty: Int,
+        isCorrect: Boolean,
+        solutionViewed: Boolean,
+        hintsUsed: Int,
+        wrongAttempts: Int,
+        solveTimeSec: Double
+    ): FluencyRating {
+        val bridge = requireBridge()
+        val resStr = bridge.callAttr(
+            "classify_fluency_json",
+            difficulty,
+            isCorrect,
+            solutionViewed,
+            hintsUsed,
+            wrongAttempts,
+            solveTimeSec
+        ).toString()
+        val resJson = JSONObject(resStr)
+        if (resJson.optString("status") != "ok") {
+            return FluencyRating(
+                code = if (solutionViewed) "revealed" else if (isCorrect) "good" else "incorrect",
+                label = LocalizedMessage("", "")
+            )
+        }
+        return LimitsJsonParser.parseFluency(resJson.getJSONObject("fluency")) ?: FluencyRating()
+    }
+
+    override fun getCurriculumStatus(
+        masteryJson: String,
+        totalSolved: Int,
+        solvedByChapterJson: String
+    ): Map<String, CurriculumEntry> {
+        val bridge = requireBridge()
+        val resStr = bridge.callAttr(
+            "get_curriculum_status_json",
+            masteryJson,
+            totalSolved,
+            solvedByChapterJson
+        ).toString()
+        val resJson = JSONObject(resStr)
+        if (resJson.optString("status") != "ok") {
+            return emptyMap()
+        }
+        return LimitsJsonParser.parseCurriculumStatus(resJson.getJSONObject("curriculum"))
+    }
+
+    override fun getHint(seed: String, hintIndex: Int): LocalizedMessage {
+        val bridge = requireBridge()
+        val resStr = bridge.callAttr("get_hint_json", seed, hintIndex).toString()
+        val resJson = JSONObject(resStr)
+        if (resJson.optString("status") != "ok") {
+            throw IllegalStateException(resJson.optString("error", "Hint error"))
+        }
+        return LimitsJsonParser.parseLocalizedMessage(resJson.getJSONObject("hint"))
+    }
+
+    override fun getSolution(seed: String): SolutionData {
+        val bridge = requireBridge()
+        val resStr = bridge.callAttr("get_solution_json", seed).toString()
+        val resJson = JSONObject(resStr)
+        if (resJson.optString("status") != "ok") {
+            throw IllegalStateException(resJson.optString("error", "Solution error"))
+        }
+        return LimitsJsonParser.parseSolution(resJson.getJSONObject("solution"))
+            ?: throw IllegalStateException("Empty solution payload")
+    }
+
+    private fun parseExercise(json: JSONObject): ExerciseData {
         val seed = json.getString("seed")
-        val technique = json.optString("technique", "adaptive")
-        val chapter = json.optString("chapter", if (technique.startsWith("seq_")) "sequences" else "limits")
+        val technique = json.optString("technique", "poly_factor")
+        val subPattern = json.optString("sub_pattern", "")
+        val chapter = json.optString("chapter", CurriculumCatalog.chapterOfTechnique(technique))
         val answerKind = json.optString("answer_kind", "constant")
         val difficulty = json.optInt("difficulty", 1)
         val fullLimitLatex = json.optString("full_limit_latex", "")
-        val answerLatex = json.optString("answer_latex", "")
-        val answerSympyStr = json.optString("answer_sympy_str", "")
+        val targetFast = json.optInt("target_fast_sec", when (difficulty) { 1 -> 8; 2 -> 14; else -> 22 })
+        val targetNormal = json.optInt("target_normal_sec", when (difficulty) { 1 -> 18; 2 -> 30; else -> 45 })
 
-        val promptObj = json.optJSONObject("prompt")
-        val prompt = if (promptObj != null) {
-            LocalizedText(
-                ar = promptObj.optString("ar", "احسب النهاية التالية:"),
-                fr = promptObj.optString("fr", "Calculer la limite suivante :")
-            )
-        } else {
-            LocalizedText(
-                ar = "احسب النهاية التالية:",
-                fr = "Calculer la limite suivante :"
-            )
-        }
+        val promptObj = if (json.isNull("prompt")) null else json.optJSONObject("prompt")
+        val prompt = promptObj?.let { LimitsJsonParser.parseLocalizedMessage(it) }
 
-        val hints = mutableListOf<LocalizedText>()
-        val hintsArr = json.optJSONArray("hints")
+        val coachObj = if (json.isNull("coach")) null else json.optJSONObject("coach")
+        val coach: CoachInsight? = LimitsJsonParser.parseCoach(coachObj)
+
+        val strategyObj = if (json.isNull("strategy")) null else json.optJSONObject("strategy")
+        val strategy = LimitsJsonParser.parseStrategyBlueprint(strategyObj)
+
+        val hintsArr = json.optJSONArray("strategy_hints")
+        val strategyHints = mutableListOf<LocalizedMessage>()
         if (hintsArr != null) {
             for (i in 0 until hintsArr.length()) {
                 val h = hintsArr.optJSONObject(i) ?: continue
-                hints.add(LocalizedText(ar = h.optString("ar", ""), fr = h.optString("fr", "")))
+                strategyHints.add(LimitsJsonParser.parseLocalizedMessage(h))
             }
+        } else if (strategy != null) {
+            strategyHints.addAll(strategy.strategyHints)
         }
 
-        val steps = mutableListOf<SolutionStep>()
-        val stepsArr = json.optJSONArray("steps")
-        if (stepsArr != null) {
-            for (i in 0 until stepsArr.length()) {
-                val s = stepsArr.optJSONObject(i) ?: continue
-                val titleObj = s.optJSONObject("title")
-                val expObj = s.optJSONObject("explanation")
-                val latex = if (s.isNull("latex")) null else s.optString("latex", "").takeIf { it.isNotBlank() }
-                steps.add(
-                    SolutionStep(
-                        title = LocalizedText(titleObj?.optString("ar", "").orEmpty(), titleObj?.optString("fr", "").orEmpty()),
-                        explanation = LocalizedText(expObj?.optString("ar", "").orEmpty(), expObj?.optString("fr", "").orEmpty()),
-                        latex = latex
-                    )
-                )
-            }
-        }
-
-        val expectedAnswer: ExpectedAnswer = when (answerSympyStr.trim()) {
-            "oo", "+oo" -> ExpectedAnswer.PosInf
-            "-oo" -> ExpectedAnswer.NegInf
-            else -> {
-                val doubleVal = answerSympyStr.toDoubleOrNull()
-                if (doubleVal != null) {
-                    ExpectedAnswer.Finite(doubleVal)
-                } else {
-                    val parts = answerSympyStr.split("/")
-                    if (parts.size == 2) {
-                        val num = parts[0].trim().toDoubleOrNull()
-                        val den = parts[1].trim().toDoubleOrNull()
-                        if (num != null && den != null && den != 0.0) {
-                            ExpectedAnswer.Finite(num / den)
-                        } else {
-                            ExpectedAnswer.Finite(0.0)
-                        }
-                    } else {
-                        ExpectedAnswer.Finite(0.0)
-                    }
-                }
-            }
-        }
-
-        return GeneratedExercise(
+        return ExerciseData(
             seed = seed,
             technique = technique,
+            subPattern = subPattern,
             difficulty = difficulty,
             fullLimitLatex = fullLimitLatex,
-            hints = hints,
-            answerLatex = answerLatex,
-            expectedAnswer = expectedAnswer,
-            steps = steps,
-            answerSympyStr = answerSympyStr,
+            totalHints = strategyHints.size,
             chapter = chapter,
             answerKind = answerKind,
-            prompt = prompt
+            prompt = prompt,
+            isRevealed = true,
+            isCompleted = false,
+            verifiedByCas = json.optBoolean("verified_by_cas", true),
+            timer = TimerState(
+                state = "running",
+                elapsedSec = 0.0,
+                liveElapsedSec = 0.0,
+                targetFastSec = targetFast,
+                targetNormalSec = targetNormal
+            ),
+            coach = coach,
+            strategy = strategy,
+            strategyHints = strategyHints,
+            targetFastSec = targetFast,
+            targetNormalSec = targetNormal
         )
     }
 }

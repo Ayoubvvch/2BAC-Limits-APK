@@ -1,17 +1,10 @@
 package com.ayoub.baclimits
 
-import android.content.Intent
 import android.graphics.Color as AndroidColor
-import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.ComponentActivity
-import com.ayoub.baclimits.core.BuildConfig
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.BorderStroke
@@ -24,7 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -35,10 +28,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Functions
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.OfflinePin
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Translate
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -62,23 +58,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.ayoub.baclimits.core.BuildConfig
 import com.ayoub.baclimits.ui.BacLimitsViewModel
 import com.ayoub.baclimits.ui.MainTab
 import com.ayoub.baclimits.ui.components.DifficultyPickerSheet
 import com.ayoub.baclimits.ui.components.FullscreenFormulaDialog
 import com.ayoub.baclimits.ui.components.LoadSeedDialog
-import com.ayoub.baclimits.ui.components.SolutionSheet
-import com.ayoub.baclimits.ui.components.SyncStatusSheet
+import com.ayoub.baclimits.ui.components.ResetProgressDialog
 import com.ayoub.baclimits.ui.components.TechniquePickerSheet
-import com.ayoub.baclimits.ui.components.UpdaterSheet
+import com.ayoub.baclimits.ui.components.ToolGuideSheet
 import com.ayoub.baclimits.ui.i18n.AppStrings
 import com.ayoub.baclimits.ui.screens.HistoryScreen
-import com.ayoub.baclimits.ui.screens.LoginScreen
 import com.ayoub.baclimits.ui.screens.PracticeScreen
 import com.ayoub.baclimits.ui.screens.ProgressScreen
 import com.ayoub.baclimits.ui.screens.SettingsScreen
@@ -89,43 +85,19 @@ open class CoreMainActivity : ComponentActivity() {
 
     private val viewModel: BacLimitsViewModel by viewModels()
 
-    private val installPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && packageManager.canRequestPackageInstalls()) {
-            viewModel.onInstallPermissionGranted()
-        } else {
-            Toast.makeText(this, "Install permission denied", Toast.LENGTH_SHORT).show()
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setupOledSystemBars()
-
         setContent {
             BacLimitsTheme {
-                val pendingInstall by viewModel.pendingInstallFile.collectAsState()
-                LaunchedEffect(pendingInstall) {
-                    if (pendingInstall != null) {
-                        viewModel.consumePendingInstallRequest()
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            Toast.makeText(
-                                this@CoreMainActivity,
-                                "Allow 2BAC Limits to install app updates",
-                                Toast.LENGTH_LONG
-                            ).show()
-                            val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
-                                data = Uri.parse("package:$packageName")
-                            }
-                            installPermissionLauncher.launch(intent)
-                        }
-                    }
-                }
-
                 BacLimitsRootApp(viewModel = viewModel)
             }
         }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        viewModel.onAppPaused()
     }
 
     @Suppress("DEPRECATION")
@@ -137,19 +109,11 @@ open class CoreMainActivity : ComponentActivity() {
         controller.isAppearanceLightStatusBars = false
         controller.isAppearanceLightNavigationBars = false
     }
-
-    override fun onResume() {
-        super.onResume()
-        viewModel.onAppResumed()
-    }
 }
 
 @Composable
 private fun BacLimitsRootApp(viewModel: BacLimitsViewModel) {
     val ui by viewModel.uiState.collectAsState()
-    val syncState by viewModel.syncState.collectAsState()
-    val updateState by viewModel.updateState.collectAsState()
-
     val strings = remember(ui.lang) { AppStrings.forLang(ui.lang) }
     val layoutDirection = if (ui.lang == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr
     val snackbarHostState = remember { SnackbarHostState() }
@@ -163,131 +127,112 @@ private fun BacLimitsRootApp(viewModel: BacLimitsViewModel) {
     }
 
     CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
-        if (ui.username == null) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                LoginScreen(
+        BackHandler(enabled = ui.selectedTab != MainTab.Practice) {
+            viewModel.selectTab(MainTab.Practice)
+        }
+
+        Scaffold(
+            containerColor = OledColors.Background,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            topBar = {
+                OfflineTopBar(
                     strings = strings,
-                    syncState = syncState,
-                    recentUsers = ui.recentUsers,
-                    isLoggingIn = ui.isLoggingIn,
-                    loginError = ui.loginError,
-                    onLogin = { name -> viewModel.login(name) },
-                    onToggleLanguage = { viewModel.toggleLanguage() },
-                    onOpenSyncSheet = { viewModel.setShowSyncSheet(true) }
+                    onToggleLanguage = { viewModel.toggleLanguage() }
                 )
-                SnackbarHost(
-                    hostState = snackbarHostState,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .padding(12.dp)
+            },
+            bottomBar = {
+                NativeBottomNav(
+                    selectedTab = ui.selectedTab,
+                    strings = strings,
+                    onSelectTab = { viewModel.selectTab(it) }
                 )
             }
-        } else {
-            BackHandler(enabled = ui.selectedTab != MainTab.Practice) {
-                viewModel.selectTab(MainTab.Practice)
-            }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                when {
+                    ui.isInitializingEngine -> {
+                        EngineBootScreen(strings = strings)
+                    }
+                    ui.engineError != null && ui.exercise == null -> {
+                        EngineErrorScreen(
+                            error = ui.engineError.orEmpty(),
+                            strings = strings,
+                            onRetry = { viewModel.retryBootstrap() }
+                        )
+                    }
+                    else -> {
+                        Crossfade(
+                            targetState = ui.selectedTab,
+                            label = "main_tab_crossfade"
+                        ) { tab ->
+                            when (tab) {
+                                MainTab.Practice -> PracticeScreen(
+                                    ui = ui,
+                                    strings = strings,
+                                    onSelectChapter = { viewModel.selectChapter(it) },
+                                    onOpenTechniqueSheet = { viewModel.setShowTechniqueSheet(true) },
+                                    onOpenDifficultySheet = { viewModel.setShowDifficultySheet(true) },
+                                    onNewExercise = { viewModel.loadNextExercise(seed = null) },
+                                    onOpenSeedDialog = { viewModel.setShowSeedDialog(true) },
+                                    onStartExercise = { viewModel.startExercise() },
+                                    onPauseOrResumeChrono = { viewModel.pauseOrResumeChrono() },
+                                    onOpenFullscreenFormula = { viewModel.openFullscreenFormula(it) },
+                                    onToggleTool = { viewModel.toggleToolSelection(it) },
+                                    onMoveToolEarlier = { viewModel.moveToolEarlier(it) },
+                                    onMoveToolLater = { viewModel.moveToolLater(it) },
+                                    onRemoveTool = { viewModel.removeSelectedTool(it) },
+                                    onClearPlan = { viewModel.clearSelectedTools() },
+                                    onSubmitStrategy = { viewModel.submitStrategy() },
+                                    onRequestHint = { viewModel.requestNextHint() },
+                                    onRevealSolution = { viewModel.revealSolution() },
+                                    onToggleProof = { viewModel.toggleProofExpanded() },
+                                    onOpenToolGuide = { viewModel.setShowToolGuideSheet(true) },
+                                    onSeedCopied = { msg -> viewModel.showSnackbar(msg) }
+                                )
 
-            Scaffold(
-                containerColor = OledColors.Background,
-                snackbarHost = { SnackbarHost(snackbarHostState) },
-                topBar = {
-                    NativeTopBar(
-                        strings = strings,
-                        syncState = syncState,
-                        hasUpdate = updateState.hasUpdate,
-                        onOpenUpdater = { viewModel.setShowUpdaterSheet(true) },
-                        onOpenSyncSheet = {
-                            viewModel.syncManager.triggerSyncNow(forceHealth = true)
-                            viewModel.setShowSyncSheet(true)
-                        },
-                        onToggleLanguage = { viewModel.toggleLanguage() }
-                    )
-                },
-                bottomBar = {
-                    NativeBottomNav(
-                        selectedTab = ui.selectedTab,
-                        strings = strings,
-                        hasUpdate = updateState.hasUpdate,
-                        onSelectTab = { viewModel.selectTab(it) }
-                    )
-                }
-            ) { innerPadding ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                ) {
-                    Crossfade(
-                        targetState = ui.selectedTab,
-                        label = "main_tab_crossfade"
-                    ) { tab ->
-                        when (tab) {
-                            MainTab.Practice -> PracticeScreen(
-                                ui = ui,
-                                strings = strings,
-                                onSelectChapter = { viewModel.selectChapter(it) },
-                                onOpenTechniqueSheet = { viewModel.setShowTechniqueSheet(true) },
-                                onOpenDifficultySheet = { viewModel.setShowDifficultySheet(true) },
-                                onNewExercise = { viewModel.loadNextExercise(seed = null) },
-                                onOpenSeedDialog = { viewModel.setShowSeedDialog(true) },
-                                onStartExercise = { viewModel.startExercise() },
-                                onPauseOrResumeChrono = { viewModel.pauseOrResumeChrono() },
-                                onOpenFullscreenFormula = { viewModel.openFullscreenFormula(it) },
-                                onRequestHint = { viewModel.requestNextHint() },
-                                onOpenSolution = { viewModel.openSolutionSheet() },
-                                onAnswerChange = { viewModel.updateAnswerField(it) },
-                                onInsertToken = { tok, back -> viewModel.insertMathToken(tok, back) },
-                                onBackspace = { viewModel.backspaceMathInput() },
-                                onClear = { viewModel.clearMathInput() },
-                                onSubmitAnswer = { viewModel.submitAnswer() },
-                                onToggleSystemKeyboard = { viewModel.toggleSystemKeyboard() },
-                                onSeedCopied = { msg -> viewModel.showSnackbar(msg) }
-                            )
+                                MainTab.Progress -> ProgressScreen(
+                                    displayName = ui.displayName,
+                                    username = ui.username,
+                                    stats = ui.stats,
+                                    strings = strings,
+                                    isFocusLocked = ui.isFocusLocked,
+                                    onRefresh = { viewModel.refreshStatsSilently() },
+                                    onPracticeTechnique = { tech -> viewModel.selectTechniqueAndLoad(tech) }
+                                )
 
-                            MainTab.Progress -> ProgressScreen(
-                                displayName = ui.displayName,
-                                username = ui.username ?: "",
-                                stats = ui.stats,
-                                strings = strings,
-                                isFocusLocked = ui.isFocusLocked,
-                                onRefresh = { viewModel.refreshStatsSilently() },
-                                onPracticeTechnique = { tech -> viewModel.selectTechniqueAndLoad(tech) }
-                            )
+                                MainTab.History -> HistoryScreen(
+                                    history = ui.stats?.recentHistory.orEmpty(),
+                                    filter = ui.historyFilter,
+                                    toolCatalog = ui.toolCatalog,
+                                    strings = strings,
+                                    onSelectFilter = { viewModel.setHistoryFilter(it) },
+                                    onOpenSeed = { seed -> viewModel.loadNextExercise(seed = seed) }
+                                )
 
-                            MainTab.History -> HistoryScreen(
-                                history = ui.stats?.recentHistory.orEmpty(),
-                                filter = ui.historyFilter,
-                                strings = strings,
-                                onSelectFilter = { viewModel.setHistoryFilter(it) },
-                                onOpenSeed = { seed -> viewModel.loadNextExercise(seed = seed) }
-                            )
-
-                            MainTab.Settings -> SettingsScreen(
-                                displayName = ui.displayName,
-                                username = ui.username ?: "",
-                                lang = ui.lang,
-                                syncState = syncState,
-                                currentServerToken = viewModel.syncManager.getSyncToken(),
-                                isSyncingAccount = ui.isSyncingAccount,
-                                updateState = updateState,
-                                strings = strings,
-                                onSwitchLanguage = { target ->
-                                    if (ui.lang != target) viewModel.toggleLanguage()
-                                },
-                                onLogout = { viewModel.logout() },
-                                onSaveServerConfig = { u, t -> viewModel.saveServerConfig(u, t) },
-                                onResetDefaultServer = { viewModel.resetDefaultServer() },
-                                onSyncAndReload = { viewModel.syncAndReloadAccount() },
-                                onOpenUpdaterSheet = { viewModel.setShowUpdaterSheet(true) }
-                            )
+                                MainTab.Settings -> SettingsScreen(
+                                    displayName = ui.displayName,
+                                    username = ui.username,
+                                    lang = ui.lang,
+                                    instantSightMode = ui.instantSightMode,
+                                    strings = strings,
+                                    onToggleInstantSight = { viewModel.setInstantSightMode(it) },
+                                    onSwitchLanguage = { target ->
+                                        if (ui.lang != target) viewModel.toggleLanguage()
+                                    },
+                                    onOpenToolGuide = { viewModel.setShowToolGuideSheet(true) },
+                                    onOpenResetDialog = { viewModel.setShowResetDialog(true) }
+                                )
+                            }
                         }
                     }
                 }
             }
         }
 
-        // Modal Sheets & Dialogs
         if (ui.showTechniqueSheet) {
             TechniquePickerSheet(
                 selectedChapter = ui.selectedChapter,
@@ -316,40 +261,21 @@ private fun BacLimitsRootApp(viewModel: BacLimitsViewModel) {
             )
         }
 
-        if (ui.showSolutionSheet) {
-            SolutionSheet(
+        if (ui.showToolGuideSheet) {
+            ToolGuideSheet(
+                chapter = ui.selectedChapter,
+                tools = ui.toolsForActiveChapter,
                 lang = ui.lang,
                 strings = strings,
-                hints = ui.hintsShown,
-                solution = ui.solution,
-                isLoading = ui.isLoadingSolution,
-                onDismiss = { viewModel.setShowSolutionSheet(false) }
+                onDismiss = { viewModel.setShowToolGuideSheet(false) }
             )
         }
 
-        if (ui.showSyncSheet) {
-            SyncStatusSheet(
-                syncState = syncState,
-                currentToken = viewModel.syncManager.getSyncToken(),
+        if (ui.showResetDialog) {
+            ResetProgressDialog(
                 strings = strings,
-                onSaveAndTest = { u, t -> viewModel.saveServerConfig(u, t) },
-                onResetDefault = { viewModel.resetDefaultServer() },
-                onDismiss = { viewModel.setShowSyncSheet(false) }
-            )
-        }
-
-        if (ui.showUpdaterSheet) {
-            UpdaterSheet(
-                updateState = updateState,
-                currentPat = viewModel.updaterManager.getGitHubPat(),
-                strings = strings,
-                onCheckUpdates = { viewModel.updaterManager.checkLatestRelease(silent = false) },
-                onDownloadAndInstall = { viewModel.updaterManager.downloadAndInstall() },
-                onSavePat = { pat ->
-                    viewModel.updaterManager.saveGitHubPat(pat)
-                    viewModel.updaterManager.checkLatestRelease(silent = false)
-                },
-                onDismiss = { viewModel.setShowUpdaterSheet(false) }
+                onConfirm = { viewModel.resetProgress() },
+                onDismiss = { viewModel.setShowResetDialog(false) }
             )
         }
 
@@ -366,22 +292,80 @@ private fun BacLimitsRootApp(viewModel: BacLimitsViewModel) {
 }
 
 @Composable
-private fun NativeTopBar(
-    strings: AppStrings,
-    syncState: com.ayoub.baclimits.data.SyncStatusSnapshot,
-    hasUpdate: Boolean,
-    onOpenUpdater: () -> Unit,
-    onOpenSyncSheet: () -> Unit,
-    onToggleLanguage: () -> Unit
-) {
-    val dotColor = remember(syncState.colorHex) {
-        try {
-            Color(AndroidColor.parseColor(syncState.colorHex))
-        } catch (_: Exception) {
-            OledColors.Primary
+private fun EngineBootScreen(strings: AppStrings) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(OledColors.Background)
+            .padding(28.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            CircularProgressIndicator(
+                color = OledColors.Primary,
+                strokeWidth = 3.dp,
+                modifier = Modifier.size(44.dp)
+            )
+            Text(
+                text = strings.engineBootingTitle,
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = strings.engineBootingDesc,
+                style = MaterialTheme.typography.bodySmall,
+                color = OledColors.TextSecondary,
+                textAlign = TextAlign.Center
+            )
         }
     }
+}
 
+@Composable
+private fun EngineErrorScreen(
+    error: String,
+    strings: AppStrings,
+    onRetry: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(OledColors.Background)
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = OledColors.Surface,
+            border = BorderStroke(1.dp, OledColors.Red.copy(alpha = 0.5f))
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(text = error, color = OledColors.Red, style = MaterialTheme.typography.bodyMedium)
+                Button(
+                    onClick = onRetry,
+                    colors = ButtonDefaults.buttonColors(containerColor = OledColors.Primary)
+                ) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(strings.refreshStats, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OfflineTopBar(
+    strings: AppStrings,
+    onToggleLanguage: () -> Unit
+) {
     Surface(
         color = OledColors.Background,
         modifier = Modifier.fillMaxWidth()
@@ -396,9 +380,7 @@ private fun NativeTopBar(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { onOpenUpdater() },
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -409,35 +391,16 @@ private fun NativeTopBar(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Surface(
-                        color = if (hasUpdate) OledColors.PrimarySoft else OledColors.SurfaceElevated,
+                        color = OledColors.SurfaceElevated,
                         shape = RoundedCornerShape(99.dp),
-                        border = BorderStroke(
-                            1.dp,
-                            if (hasUpdate) OledColors.Primary else OledColors.Border
-                        )
+                        border = BorderStroke(1.dp, OledColors.Border)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            val edition = remember {
-                                com.ayoub.baclimits.data.OfflineLimitsEngineHolder.get().edition.uppercase()
-                            }
-                            Text(
-                                text = "v${BuildConfig.VERSION_NAME} • $edition",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (hasUpdate) Color(0xFF93C5FD) else OledColors.TextSecondary
-                            )
-                            if (hasUpdate) {
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(OledColors.Primary)
-                                )
-                            }
-                        }
+                        Text(
+                            text = "v${BuildConfig.VERSION_NAME} • FULL",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = OledColors.TextSecondary,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
                     }
                 }
 
@@ -447,31 +410,25 @@ private fun NativeTopBar(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(99.dp),
-                        color = OledColors.Surface,
-                        border = BorderStroke(1.dp, OledColors.Border),
-                        modifier = Modifier.clickable { onOpenSyncSheet() }
+                        color = OledColors.GreenSoft,
+                        border = BorderStroke(1.dp, OledColors.Green.copy(alpha = 0.4f))
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(dotColor)
+                            Icon(
+                                imageVector = Icons.Rounded.OfflinePin,
+                                contentDescription = null,
+                                tint = OledColors.Green,
+                                modifier = Modifier.size(13.dp)
                             )
-                            Spacer(modifier = Modifier.width(5.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = syncState.label
-                                    .replace("●", "")
-                                    .replace("⚠", "")
-                                    .replace("↻", "")
-                                    .trim(),
+                                text = strings.offlineBadge,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = dotColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = OledColors.Green,
+                                maxLines = 1
                             )
                         }
                     }
@@ -483,7 +440,7 @@ private fun NativeTopBar(
                         modifier = Modifier.clickable { onToggleLanguage() }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
@@ -511,7 +468,6 @@ private fun NativeTopBar(
 private fun NativeBottomNav(
     selectedTab: MainTab,
     strings: AppStrings,
-    hasUpdate: Boolean,
     onSelectTab: (MainTab) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -553,15 +509,7 @@ private fun NativeBottomNav(
             NavigationBarItem(
                 selected = selectedTab == MainTab.Settings,
                 onClick = { onSelectTab(MainTab.Settings) },
-                icon = {
-                    if (hasUpdate) {
-                        BadgedBox(badge = { Badge(containerColor = OledColors.Primary) }) {
-                            Icon(Icons.Rounded.Settings, contentDescription = strings.tabSettings)
-                        }
-                    } else {
-                        Icon(Icons.Rounded.Settings, contentDescription = strings.tabSettings)
-                    }
-                },
+                icon = { Icon(Icons.Rounded.Settings, contentDescription = strings.tabSettings) },
                 label = { Text(strings.tabSettings, maxLines = 1, fontWeight = FontWeight.SemiBold) },
                 colors = itemColors
             )

@@ -1,41 +1,47 @@
 package com.ayoub.baclimits.data
 
 import android.content.Context
-import org.json.JSONObject
-import java.net.URLEncoder
 
+/**
+ * 100% offline standalone repository — ZERO HTTP calls, ZERO server dependencies,
+ * automatic local profile so opening the app anywhere jumps straight into training.
+ */
 class LimitsRepository(
     context: Context,
-    val db: StudentDatabase,
-    val syncManager: ProgressSyncManager
+    val db: StudentDatabase
 ) {
     companion object {
-        private const val PREFS_SESSION = "bac_limits_native_session"
+        private const val PREFS_SESSION = "bac_limits_offline_prefs"
         private const val KEY_ACTIVE_USER = "active_username"
         private const val KEY_APP_LANG = "app_lang"
         private const val KEY_APP_CHAPTER = "app_chapter"
-        private const val KEY_SHOW_IME = "show_system_keyboard"
+        private const val KEY_INSTANT_SIGHT = "instant_sight_mode"
+        private const val DEFAULT_PROFILE = "Ayoub"
     }
 
     private val prefs = context.getSharedPreferences(PREFS_SESSION, Context.MODE_PRIVATE)
-    private val localApi = LocalLimitsApi(db, syncManager)
 
-    fun getInitialSession(): Pair<String?, String> {
+    fun ensureLocalSession(): Pair<String, String> {
         val savedUser = prefs.getString(KEY_ACTIVE_USER, null)?.trim()?.takeIf { it.isNotEmpty() }
         val savedLang = prefs.getString(KEY_APP_LANG, null)?.takeIf { it == "ar" || it == "fr" }
 
-        if (savedUser != null) {
-            return savedUser to (savedLang ?: "ar")
+        val (user, lang) = if (savedUser != null) {
+            savedUser to (savedLang ?: "ar")
+        } else {
+            val existing = db.getLastActiveStudent()
+            if (existing != null) {
+                existing.first to (savedLang ?: existing.second)
+            } else {
+                DEFAULT_PROFILE to (savedLang ?: "ar")
+            }
         }
 
-        val migrated = db.getLastActiveStudent()
-        if (migrated != null) {
-            val lang = savedLang ?: migrated.second
-            saveSession(migrated.first, lang)
-            return migrated.first to lang
-        }
-
-        return null to (savedLang ?: "ar")
+        val key = db.ensureStudent(user, lang)
+        prefs.edit()
+            .putString(KEY_ACTIVE_USER, user)
+            .putString(KEY_APP_LANG, lang)
+            .apply()
+        return key to lang
     }
 
     fun getInitialChapter(): String {
@@ -44,215 +50,198 @@ class LimitsRepository(
     }
 
     fun saveChapter(chapter: String) {
-        val clean = if (chapter == "sequences") "sequences" else "limits"
-        prefs.edit().putString(KEY_APP_CHAPTER, clean).apply()
+        prefs.edit().putString(KEY_APP_CHAPTER, if (chapter == "sequences") "sequences" else "limits").apply()
     }
 
-    fun saveSession(username: String, lang: String) {
-        val cleanLang = if (lang == "fr") "fr" else "ar"
-        prefs.edit()
-            .putString(KEY_ACTIVE_USER, username.trim())
-            .putString(KEY_APP_LANG, cleanLang)
-            .apply()
-    }
-
-    fun saveLang(lang: String) {
+    fun saveLang(username: String, lang: String) {
         val cleanLang = if (lang == "fr") "fr" else "ar"
         prefs.edit().putString(KEY_APP_LANG, cleanLang).apply()
+        db.updateLang(username, cleanLang)
     }
 
-    fun clearSession() {
-        prefs.edit().remove(KEY_ACTIVE_USER).apply()
+    fun isInstantSightMode(): Boolean = prefs.getBoolean(KEY_INSTANT_SIGHT, true)
+
+    fun setInstantSightMode(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_INSTANT_SIGHT, enabled).apply()
     }
 
-    fun getShowSystemKeyboard(): Boolean = prefs.getBoolean(KEY_SHOW_IME, false)
-
-    fun setShowSystemKeyboard(show: Boolean) {
-        prefs.edit().putBoolean(KEY_SHOW_IME, show).apply()
-    }
-
-    fun getRecentUsernames(): List<String> = db.getRecentUsernames(limit = 6)
-
-    fun login(username: String, lang: String): Result<StudentStats> {
-        val payload = JSONObject()
-            .put("username", username.trim())
-            .put("lang", if (lang == "fr") "fr" else "ar")
-        val res = localApi.handle("POST", "/api/login", payload.toString())
-        return if (res.status in 200..299) {
-            try {
-                Result.success(LimitsJsonParser.parseStats(JSONObject(res.bodyJson)))
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
+    fun getToolCatalog(): Map<String, List<StrategyTool>> {
+        val engine = OfflineLimitsEngineHolder.getOrNull()
+        return if (engine != null && engine.isReady()) {
+            try { engine.getToolCatalog() } catch (_: Exception) { CurriculumCatalog.defaultToolCatalog() }
         } else {
-            Result.failure(IllegalStateException(LimitsJsonParser.parseApiError(res.bodyJson, res.status, lang)))
+            CurriculumCatalog.defaultToolCatalog()
         }
     }
 
-    fun stats(username: String, existingFallback: StudentStats? = null, lang: String = "ar"): Result<StudentStats> {
-        val res = localApi.handle("GET", "/api/student/${encodeSegment(username)}/stats", null)
-        return if (res.status in 200..299) {
-            try {
-                Result.success(LimitsJsonParser.parseStats(JSONObject(res.bodyJson), existingFallback))
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-        } else {
-            Result.failure(IllegalStateException(LimitsJsonParser.parseApiError(res.bodyJson, res.status, lang)))
-        }
+    fun stats(username: String): StudentStats {
+        return db.getStats(username, OfflineLimitsEngineHolder.getOrNull())
     }
 
-    fun resume(username: String, lang: String = "ar"): Result<ResumeState> {
-        val res = localApi.handle("GET", "/api/student/${encodeSegment(username)}/resume", null)
-        return if (res.status in 200..299) {
-            try {
-                Result.success(LimitsJsonParser.parseResume(JSONObject(res.bodyJson)))
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-        } else {
-            Result.failure(IllegalStateException(LimitsJsonParser.parseApiError(res.bodyJson, res.status, lang)))
-        }
-    }
-
-    fun updateLang(username: String, lang: String): Result<Unit> {
-        val cleanLang = if (lang == "fr") "fr" else "ar"
-        val payload = JSONObject().put("lang", cleanLang)
-        val res = localApi.handle("POST", "/api/student/${encodeSegment(username)}/lang", payload.toString())
-        return if (res.status in 200..299) {
-            Result.success(Unit)
-        } else {
-            Result.failure(IllegalStateException(LimitsJsonParser.parseApiError(res.bodyJson, res.status, cleanLang)))
-        }
+    fun resume(username: String): ResumeState {
+        return db.getResumeState(username, OfflineLimitsEngineHolder.get())
     }
 
     fun nextExercise(
         username: String,
-        chapter: String = "limits",
+        chapter: String,
         technique: String,
         difficulty: Int,
         seed: String? = null,
         lang: String = "ar"
     ): Result<ExerciseData> {
-        val payload = JSONObject()
-            .put("username", username.trim())
-            .put("chapter", if (chapter == "sequences") "sequences" else "limits")
-            .put("technique", technique)
-            .put("difficulty", difficulty)
-            .put("seed", seed?.trim()?.takeIf { it.isNotEmpty() } ?: JSONObject.NULL)
-        val res = localApi.handle("POST", "/api/exercises/next", payload.toString())
-        return if (res.status in 200..299) {
-            try {
-                Result.success(LimitsJsonParser.parseExercise(JSONObject(res.bodyJson)))
-            } catch (e: Exception) {
-                Result.failure(e)
+        return try {
+            val engine = OfflineLimitsEngineHolder.get()
+            val cleanSeed = seed?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
+
+            val activeIncomplete = db.getActiveIncompleteSeed(username)
+            if (activeIncomplete != null && cleanSeed != activeIncomplete.uppercase()) {
+                val msg = if (lang == "fr") {
+                    "Terminez d'abord l'exercice en cours (vérifiez votre plan ou affichez la stratégie)."
+                } else {
+                    "أكمل التمرين الحالي أولاً (تحقق من خطتك أو اعرض الخطة الكاملة)."
+                }
+                return Result.failure(IllegalStateException(msg))
             }
-        } else {
-            Result.failure(IllegalStateException(LimitsJsonParser.parseApiError(res.bodyJson, res.status, lang)))
+
+            if (cleanSeed != null && !engine.isValidSeed(cleanSeed)) {
+                val msg = if (lang == "fr") {
+                    "Code d'exercice (Seed) invalide."
+                } else {
+                    "كود التمرين (Seed) غير صالح."
+                }
+                return Result.failure(IllegalArgumentException(msg))
+            }
+
+            val ctx = db.getAdaptiveContext(username)
+            val generated = engine.generate(
+                requestedTechnique = technique,
+                requestedDifficulty = difficulty,
+                explicitSeed = cleanSeed,
+                chapter = chapter,
+                masteryJson = ctx.masteryJson,
+                totalSolved = ctx.totalSolved,
+                solvedByChapterJson = ctx.solvedByChapterJson,
+                recentHistoryJson = ctx.recentHistoryJson,
+                subPatternJson = ctx.subPatternJson,
+                excludeSeedsJson = ctx.excludeSeedsJson,
+                avoidExprsJson = ctx.avoidExprsJson
+            )
+
+            val instantSight = isInstantSightMode()
+            db.setActiveExercise(username, generated, revealImmediately = instantSight)
+
+            val finalEx = generated.copy(
+                isRevealed = instantSight,
+                isCompleted = false,
+                timer = TimerState(
+                    state = if (instantSight) "running" else "ready",
+                    elapsedSec = 0.0,
+                    liveElapsedSec = 0.0,
+                    targetFastSec = generated.targetFastSec,
+                    targetNormalSec = generated.targetNormalSec
+                )
+            )
+            Result.success(finalEx)
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
-    fun startExercise(username: String, seed: String, lang: String = "ar"): Result<ExerciseData> {
-        val payload = JSONObject()
-            .put("username", username.trim())
-            .put("seed", seed.trim())
-        val res = localApi.handle("POST", "/api/exercises/start", payload.toString())
-        return if (res.status in 200..299) {
-            try {
-                Result.success(LimitsJsonParser.parseExercise(JSONObject(res.bodyJson)))
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-        } else {
-            Result.failure(IllegalStateException(LimitsJsonParser.parseApiError(res.bodyJson, res.status, lang)))
+    fun startExercise(username: String, ex: ExerciseData): Result<ExerciseData> {
+        return try {
+            Result.success(db.startOrResumeTimer(username, ex.seed, ex))
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
-    fun pauseExercise(username: String, seed: String, lang: String = "ar"): Result<PauseResult> {
-        val payload = JSONObject()
-            .put("username", username.trim())
-            .put("seed", seed.trim())
-        val res = localApi.handle("POST", "/api/exercises/pause", payload.toString())
-        return if (res.status in 200..299) {
-            try {
-                Result.success(LimitsJsonParser.parsePause(JSONObject(res.bodyJson)))
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-        } else {
-            Result.failure(IllegalStateException(LimitsJsonParser.parseApiError(res.bodyJson, res.status, lang)))
+    fun pauseExercise(username: String, seed: String): Result<PauseResult> {
+        return try {
+            Result.success(db.pauseTimer(username, seed))
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
-    fun requestHint(username: String, seed: String, hintIndex: Int, lang: String = "ar"): Result<LocalizedMessage> {
-        val payload = JSONObject()
-            .put("username", username.trim())
-            .put("seed", seed.trim())
-            .put("hint_index", hintIndex)
-        val res = localApi.handle("POST", "/api/exercises/hint", payload.toString())
-        return if (res.status in 200..299) {
-            try {
-                val obj = JSONObject(res.bodyJson)
-                val hintObj = obj.optJSONObject("hint") ?: obj
-                Result.success(LimitsJsonParser.parseLocalizedMessage(hintObj))
-            } catch (e: Exception) {
-                Result.failure(e)
+    fun requestHint(username: String, seed: String, hintIndex: Int): Result<LocalizedMessage> {
+        return try {
+            if (!db.isActiveRevealed(username, seed)) {
+                return Result.failure(IllegalStateException("Start exercise first"))
             }
-        } else {
-            Result.failure(IllegalStateException(LimitsJsonParser.parseApiError(res.bodyJson, res.status, lang)))
+            val hint = OfflineLimitsEngineHolder.get().getHint(seed, hintIndex)
+            db.recordHintShown(username, seed, hintIndex)
+            Result.success(hint)
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
-    fun submitAnswer(
+    fun submitStrategy(
         username: String,
-        seed: String,
-        answer: String,
-        solveTimeSec: Double? = null,
-        existingStats: StudentStats?,
-        lang: String = "ar"
-    ): Result<SubmitResult> {
-        val payload = JSONObject()
-            .put("username", username.trim())
-            .put("seed", seed.trim())
-            .put("answer", answer.trim())
-        if (solveTimeSec != null && solveTimeSec > 0.0) {
-            payload.put("solve_time_sec", solveTimeSec)
-        }
-        val res = localApi.handle("POST", "/api/exercises/submit", payload.toString())
-        return if (res.status in 200..299) {
-            try {
-                Result.success(LimitsJsonParser.parseSubmit(JSONObject(res.bodyJson), existingStats))
-            } catch (e: Exception) {
-                Result.failure(e)
+        ex: ExerciseData,
+        submittedTools: List<String>,
+        solveTimeSec: Double
+    ): Result<SubmitStrategyResult> {
+        return try {
+            val engine = OfflineLimitsEngineHolder.get()
+            val grade = engine.gradeStrategy(ex.seed, submittedTools)
+            if (!grade.validSyntax) {
+                return Result.success(
+                    SubmitStrategyResult(
+                        grade = grade,
+                        stats = db.getStats(username, engine),
+                        solution = null,
+                        isCompleted = false
+                    )
+                )
             }
-        } else {
-            Result.failure(IllegalStateException(LimitsJsonParser.parseApiError(res.bodyJson, res.status, lang)))
+            val (fluency, timer, stats) = db.recordStrategySubmission(
+                usernameKey = username,
+                ex = ex,
+                submittedTools = submittedTools,
+                grade = grade,
+                solveTimeSecOverride = solveTimeSec,
+                engine = engine
+            )
+            val solution = if (grade.isCorrect) engine.getSolution(ex.seed) else null
+            Result.success(
+                SubmitStrategyResult(
+                    grade = grade,
+                    stats = stats,
+                    solution = solution,
+                    fluency = fluency,
+                    timer = timer,
+                    isCompleted = grade.isCorrect
+                )
+            )
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
-    fun requestSolution(
-        username: String,
-        seed: String,
-        existingStats: StudentStats? = null,
-        lang: String = "ar"
-    ): Result<SolutionResult> {
-        val payload = JSONObject()
-            .put("username", username.trim())
-            .put("seed", seed.trim())
-        val res = localApi.handle("POST", "/api/exercises/solution", payload.toString())
-        return if (res.status in 200..299) {
-            try {
-                val sol = LimitsJsonParser.parseSolutionResult(JSONObject(res.bodyJson), existingStats)
-                    ?: return Result.failure(IllegalStateException("Empty solution payload"))
-                Result.success(sol)
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-        } else {
-            Result.failure(IllegalStateException(LimitsJsonParser.parseApiError(res.bodyJson, res.status, lang)))
+    fun requestSolution(username: String, ex: ExerciseData): Result<SolutionResult> {
+        return try {
+            val engine = OfflineLimitsEngineHolder.get()
+            val solution = engine.getSolution(ex.seed)
+            val (fluency, timer, stats) = db.recordSolutionRevealed(username, ex.seed, ex, engine)
+            Result.success(
+                SolutionResult(
+                    solution = solution,
+                    fluency = fluency,
+                    timer = timer,
+                    isCompleted = true,
+                    stats = stats,
+                    fullLimitLatex = ex.fullLimitLatex
+                )
+            )
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
-    private fun encodeSegment(raw: String): String =
-        URLEncoder.encode(raw.trim(), "UTF-8").replace("+", "%20")
+    fun resetProgress(username: String): StudentStats {
+        db.resetStudentProgress(username)
+        return stats(username)
+    }
 }

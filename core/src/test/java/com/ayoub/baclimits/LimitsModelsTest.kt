@@ -1,11 +1,14 @@
 package com.ayoub.baclimits
 
+import com.ayoub.baclimits.data.CurriculumCatalog
 import com.ayoub.baclimits.data.HistoryEntry
 import com.ayoub.baclimits.data.LimitsJsonParser
+import com.ayoub.baclimits.data.StudentDatabase
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,116 +16,20 @@ import org.junit.Test
 class LimitsModelsTest {
 
     @Test
-    fun `parseApiError handles string object detail and FastAPI validation detail arrays`() {
-        val strErr = JSONObject().put("detail", "Username invalid").toString()
-        assertEquals("Username invalid", LimitsJsonParser.parseApiError(strErr, 422))
+    fun `curriculum catalog covers all 12 techniques across 2 chapters`() {
+        assertEquals(8, CurriculumCatalog.LIMITS_TECHNIQUES.size)
+        assertEquals(4, CurriculumCatalog.SEQUENCES_TECHNIQUES.size)
+        assertEquals(12, CurriculumCatalog.CORE_TECHNIQUES.size)
+        assertEquals("limits", CurriculumCatalog.chapterOfTechnique("ln_limits"))
+        assertEquals("sequences", CurriculumCatalog.chapterOfTechnique("seq_homographic"))
 
-        val objErr = JSONObject().put(
-            "detail",
-            JSONObject()
-                .put("code", "ACTIVE_EXERCISE_LOCKED")
-                .put("ar", "أكمل التمرين الحالي أولاً")
-                .put("fr", "Terminez d'abord l'exercice actif")
-        ).toString()
-        assertEquals("أكمل التمرين الحالي أولاً", LimitsJsonParser.parseApiError(objErr, 409, "ar"))
-        assertEquals("Terminez d'abord l'exercice actif", LimitsJsonParser.parseApiError(objErr, 409, "fr"))
-
-        val arrErr = JSONObject().put(
-            "detail",
-            JSONArray().put(JSONObject().put("msg", "ensure this value has at least 2 characters"))
-        ).toString()
-        assertEquals("ensure this value has at least 2 characters", LimitsJsonParser.parseApiError(arrErr, 422))
-
-        assertEquals("HTTP 500", LimitsJsonParser.parseApiError("not-json", 500))
+        val tools = CurriculumCatalog.defaultToolCatalog()
+        assertEquals(12, tools["limits"]?.size)
+        assertEquals(8, tools["sequences"]?.size)
     }
 
     @Test
-    fun `parseStats extracts mastery history and disambiguates accuracy`() {
-        val json = JSONObject().apply {
-            put("username", "ayoub")
-            put("display_name", "Ayoub")
-            put("total_solved", 5)
-            put("accuracy", 0.85)
-            put("current_streak", 3)
-            put(
-                "mastery_by_technique",
-                JSONArray().put(
-                    JSONObject()
-                        .put("technique", "trig")
-                        .put("mastery", 0.75)
-                        .put("correct", 3)
-                        .put("attempts", 4)
-                )
-            )
-            put(
-                "recent_history",
-                JSONArray()
-                    .put(
-                        JSONObject()
-                            .put("seed", "2BAC-TRIG-L2-ABCDEF12")
-                            .put("is_correct", true)
-                            .put("full_limit_latex", "\\lim_{x\\to 0}\\frac{\\sin x}{x}")
-                    )
-                    .put(
-                        JSONObject()
-                            .put("seed", "2BAC-SQRT-L3-12345678")
-                            .put("is_correct", JSONObject.NULL)
-                            .put("full_limit_latex", "\\lim_{x\\to +\\infty}x")
-                    )
-            )
-        }
-
-        val stats = LimitsJsonParser.parseStats(json)
-        assertEquals("ayoub", stats.username)
-        assertEquals("Ayoub", stats.displayName)
-        assertEquals(5, stats.totalSolved)
-        assertEquals(85, stats.accuracy)
-        assertEquals(3, stats.currentStreak)
-        assertEquals(1, stats.masteryByTechnique.size)
-        assertEquals(75, stats.masteryByTechnique[0].percent)
-        assertEquals(2, stats.recentHistory.size)
-        assertEquals("trig", stats.recentHistory[0].technique)
-        assertEquals(2, stats.recentHistory[0].difficulty)
-        assertTrue(stats.recentHistory[0].isCorrect == true)
-        assertEquals("sqrt_conjugate", stats.recentHistory[1].technique)
-        assertEquals(3, stats.recentHistory[1].difficulty)
-        assertNull(stats.recentHistory[1].isCorrect)
-    }
-
-    @Test
-    fun `parseResume handles missing and populated states safely`() {
-        val empty = LimitsJsonParser.parseResume(JSONObject().put("has_exercise", false))
-        assertFalse(empty.hasExercise)
-        assertNull(empty.exercise)
-
-        val populatedJson = JSONObject().apply {
-            put("has_exercise", true)
-            put(
-                "exercise",
-                JSONObject()
-                    .put("seed", "2BAC-ADD0-L2-99887766")
-                    .put("technique", "add_sub_zero")
-                    .put("difficulty", 2)
-                    .put("full_limit_latex", "\\lim_{x\\to 1}f(x)")
-                    .put("total_hints", 2)
-            )
-            put(
-                "hints",
-                JSONArray().put(JSONObject().put("ar", "تلميح").put("fr", "Indice"))
-            )
-            put("student_answer", "1/2")
-        }
-
-        val resume = LimitsJsonParser.parseResume(populatedJson)
-        assertTrue(resume.hasExercise)
-        assertEquals("2BAC-ADD0-L2-99887766", resume.exercise?.seed)
-        assertEquals(1, resume.hints.size)
-        assertEquals("تلميح", resume.hints[0].get("ar"))
-        assertEquals("1/2", resume.studentAnswer)
-    }
-
-    @Test
-    fun `historyEntry infers technique chapter and difficulty from seed codes safely`() {
+    fun `history entry infers technique chapter and difficulty from seed codes`() {
         val h = HistoryEntry(seed = "2BAC-HYBR-L3-ABCDEF1234", isCorrect = false, fullLimitLatex = "")
         assertEquals("hybrid", h.technique)
         assertEquals("limits", h.resolvedChapter)
@@ -143,35 +50,69 @@ class LimitsModelsTest {
     }
 
     @Test
-    fun `parseExercise parses unrevealed Start Gate timer coach and avoids null strings`() {
-        val raw = JSONObject().apply {
-            put("seed", "2BAC-SQAG-L2-11223344AA")
-            put("chapter", "sequences")
-            put("technique", "seq_arith_geo")
-            put("difficulty", 2)
-            put("answer_kind", "expression_n")
-            put("is_revealed", false)
-            put("is_completed", false)
-            put("full_limit_latex", JSONObject.NULL)
-            put("prompt", JSONObject.NULL)
-            put("total_hints", 2)
-            put("timer", JSONObject().put("state", "ready").put("elapsed_sec", 0.0).put("target_fast_sec", 55))
-            put(
-                "coach",
-                JSONObject().put("mode", "unlock_next").put(
-                    "reason",
-                    JSONObject().put("ar", "مرحلة جديدة").put("fr", "Nouvelle étape")
+    fun `parseStrategyBlueprint and parseStrategyGrade decode DAG payloads cleanly`() {
+        val bpJson = JSONObject()
+            .put("canonical_order", JSONArray().put("common_denom").put("conj_2").put("factor"))
+            .put(
+                "stages",
+                JSONArray()
+                    .put(JSONArray().put("common_denom"))
+                    .put(JSONArray().put("conj_2").put("factor"))
+            )
+            .put("strict_order", true)
+            .put("indeterminate_form", "0/0")
+            .put("trap_note", JSONObject().put("ar", "فخ").put("fr", "Piège"))
+            .put(
+                "step_cards",
+                JSONArray().put(
+                    JSONObject()
+                        .put("tool_id", "common_denom")
+                        .put("label_ar", "توحيد المقام")
+                        .put("label_fr", "Même dénominateur")
+                        .put("short_ar", "توحيد المقام")
+                        .put("short_fr", "Dén. commun")
+                        .put("color_hex", "#F472B6")
+                        .put("reason_ar", "ابدأ بتوحيد المقام")
+                        .put("reason_fr", "Réduire d'abord")
                 )
             )
-        }
-        val ex = LimitsJsonParser.parseExercise(raw)
-        assertEquals("sequences", ex.chapter)
-        assertEquals("expression_n", ex.answerKind)
-        assertFalse(ex.isRevealed)
-        assertEquals("", ex.fullLimitLatex)
-        assertNull(ex.prompt)
-        assertEquals("ready", ex.timer.state)
-        assertEquals(55, ex.timer.targetFastSec)
-        assertEquals("unlock_next", ex.coach?.mode)
+            .put(
+                "strategy_hints",
+                JSONArray().put(JSONObject().put("ar", "تلميح غير كاشف").put("fr", "Indice"))
+            )
+
+        val bp = LimitsJsonParser.parseStrategyBlueprint(bpJson)
+        assertNotNull(bp)
+        assertEquals(listOf("common_denom", "conj_2", "factor"), bp!!.canonicalOrder)
+        assertTrue(bp.strictOrder)
+        assertEquals(2, bp.stages.size)
+        assertEquals("فخ", bp.trapNote?.get("ar"))
+        assertEquals(1, bp.stepCards.size)
+        assertEquals(1, bp.strategyHints.size)
+
+        val gradeJson = JSONObject()
+            .put("valid_syntax", true)
+            .put("is_correct", false)
+            .put("status", "wrong_order")
+            .put("submitted", JSONArray().put("conj_2").put("common_denom"))
+            .put("canonical_order", JSONArray().put("common_denom").put("conj_2"))
+            .put("message", JSONObject().put("ar", "الترتيب خاطئ").put("fr", "Ordre incorrect"))
+
+        val gr = LimitsJsonParser.parseStrategyGrade(gradeJson)
+        assertNotNull(gr)
+        assertFalse(gr!!.isCorrect)
+        assertEquals("wrong_order", gr.status)
+        assertEquals("الترتيب خاطئ", gr.message.get("ar"))
+    }
+
+    @Test
+    fun `parseIsoMillis handles UTC fractional and offset timestamps`() {
+        val t1 = StudentDatabase.parseIsoMillis("2026-12-24T14:35:00+00:00")
+        val t2 = StudentDatabase.parseIsoMillis("2026-12-24T14:35:00.123456+00:00")
+        val t3 = StudentDatabase.parseIsoMillis("2026-12-24T14:35:00Z")
+        assertNotNull(t1)
+        assertEquals(t1, t2)
+        assertEquals(t1, t3)
+        assertNull(StudentDatabase.parseIsoMillis("bad-date"))
     }
 }

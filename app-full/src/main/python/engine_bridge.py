@@ -1,4 +1,4 @@
-"""Android Chaquopy bridge for the 2BAC PC Moroccan Math Procedural CAS Engine (Limits & Sequences)."""
+"""Android Chaquopy bridge for the 100% offline 2BAC PC Mental Strategy & CAS Engine."""
 
 from __future__ import annotations
 
@@ -10,12 +10,55 @@ from engine import (
     AnswerKind,
     Chapter,
     Difficulty,
+    INITIAL_MASTERY,
+    TIME_BENCHMARKS,
     Technique,
+    build_strategy_plan,
+    classify_fluency,
+    compute_effective_mastery,
+    compute_next_review_iso,
+    evaluate_outcome,
     generate_adaptive_exercise,
     generate_exercise,
+    get_curriculum_status,
+    get_tool_catalog,
+    grade_strategy_answer,
     grade_student_answer,
     parse_seed,
 )
+
+
+def _safe_loads(raw: str | None, default: Any) -> Any:
+    if not raw:
+        return default
+    try:
+        val = json.loads(raw)
+        return val
+    except Exception:
+        return default
+
+
+def _attach_benchmarks(ex_dict: dict[str, Any]) -> None:
+    diff_int = int(ex_dict.get("difficulty") or 1)
+    diff_enum = Difficulty(diff_int) if diff_int in (1, 2, 3) else Difficulty.INTERMEDIATE
+    bench = TIME_BENCHMARKS[diff_enum]
+    ex_dict["target_fast_sec"] = int(bench["fast"])
+    ex_dict["target_normal_sec"] = int(bench["normal"])
+
+
+def get_tool_catalog_json() -> str:
+    """Return the official bilingual Limits & Sequences strategy tool catalog."""
+    try:
+        return json.dumps({
+            "status": "ok",
+            "catalog": get_tool_catalog(),
+            "benchmarks": {
+                str(int(d)): {"fast": int(b["fast"]), "normal": int(b["normal"]), "slow": int(b["slow"])}
+                for d, b in TIME_BENCHMARKS.items()
+            },
+        })
+    except Exception as exc:
+        return json.dumps({"status": "error", "error": str(exc)})
 
 
 def generate_exercise_json(
@@ -29,8 +72,9 @@ def generate_exercise_json(
     recent_history_json: str | None = None,
     sub_pattern_json: str | None = None,
     exclude_seeds_json: str | None = None,
+    avoid_exprs_json: str | None = None,
 ) -> str:
-    """Generate or retrieve a procedurally verified exercise matching the server API."""
+    """Generate or replay a SymPy-verified exercise with exact strategy blueprint & adaptive plan."""
     try:
         clean_seed = (explicit_seed or "").strip().upper()
         plan_dict: dict[str, Any] | None = None
@@ -53,53 +97,32 @@ def generate_exercise_json(
                 chap = Chapter.LIMITS
 
             mastery_rows: dict[str, dict[str, Any]] = {}
-            if mastery_json:
-                try:
-                    raw_map = json.loads(mastery_json)
-                    if isinstance(raw_map, dict):
-                        for k, v in raw_map.items():
-                            if isinstance(v, dict):
-                                mastery_rows[k] = v
-                            else:
-                                mastery_rows[k] = {"mastery": float(v), "attempts": 1, "correct": 0}
-                except Exception:
-                    mastery_rows = {}
+            raw_map = _safe_loads(mastery_json, {})
+            if isinstance(raw_map, dict):
+                for k, v in raw_map.items():
+                    if isinstance(v, dict):
+                        mastery_rows[str(k)] = v
+                    else:
+                        mastery_rows[str(k)] = {"mastery": float(v), "attempts": 1, "correct": 0}
 
-            sub_pattern_rows: list[dict[str, Any]] = []
-            if sub_pattern_json:
-                try:
-                    parsed_sp = json.loads(sub_pattern_json)
-                    if isinstance(parsed_sp, list):
-                        sub_pattern_rows = parsed_sp
-                except Exception:
-                    sub_pattern_rows = []
+            parsed_sp = _safe_loads(sub_pattern_json, [])
+            sub_pattern_rows = parsed_sp if isinstance(parsed_sp, list) else []
 
-            recent_history: list[dict[str, Any]] = []
-            if recent_history_json:
-                try:
-                    parsed_hist = json.loads(recent_history_json)
-                    if isinstance(parsed_hist, list):
-                        recent_history = parsed_hist
-                except Exception:
-                    recent_history = []
+            parsed_hist = _safe_loads(recent_history_json, [])
+            recent_history = parsed_hist if isinstance(parsed_hist, list) else []
 
-            solved_by_chapter: dict[str, int] | None = None
-            if solved_by_chapter_json:
-                try:
-                    parsed_sc = json.loads(solved_by_chapter_json)
-                    if isinstance(parsed_sc, dict):
-                        solved_by_chapter = {str(k): int(v) for k, v in parsed_sc.items()}
-                except Exception:
-                    solved_by_chapter = None
+            parsed_sc = _safe_loads(solved_by_chapter_json, None)
+            solved_by_chapter = (
+                {str(k): int(v) for k, v in parsed_sc.items()}
+                if isinstance(parsed_sc, dict)
+                else None
+            )
 
-            exclude_seeds: set[str] | None = None
-            if exclude_seeds_json:
-                try:
-                    parsed_ex = json.loads(exclude_seeds_json)
-                    if isinstance(parsed_ex, list):
-                        exclude_seeds = {str(s) for s in parsed_ex}
-                except Exception:
-                    exclude_seeds = None
+            parsed_ex = _safe_loads(exclude_seeds_json, None)
+            exclude_seeds = {str(s) for s in parsed_ex} if isinstance(parsed_ex, list) else None
+
+            parsed_ae = _safe_loads(avoid_exprs_json, None)
+            avoid_exprs = {str(s) for s in parsed_ae} if isinstance(parsed_ae, list) else None
 
             ex, plan = generate_adaptive_exercise(
                 mastery_rows=mastery_rows,
@@ -111,15 +134,22 @@ def generate_exercise_json(
                 requested_technique=tech,
                 requested_difficulty=diff,
                 exclude_seeds=exclude_seeds,
+                avoid_exprs=avoid_exprs,
             )
             plan_dict = {
                 "mode": plan.mode,
                 "reason": plan.reason.to_dict(),
             }
 
+        if ex.strategy is None:
+            ex.strategy = build_strategy_plan(ex)
+
         ex_dict = ex.to_dict()
+        # Keep non-spoiling strategy hints at top level too
+        ex_dict["strategy_hints"] = ex.strategy.get("strategy_hints", [])
         if plan_dict is not None:
             ex_dict["coach"] = plan_dict
+        _attach_benchmarks(ex_dict)
 
         return json.dumps({
             "status": "ok",
@@ -133,12 +163,136 @@ def generate_exercise_json(
         })
 
 
+def grade_strategy_json(seed: str, tools_json: str) -> str:
+    """Grade student's ordered strategy tool list against the seed's exact DAG blueprint."""
+    try:
+        clean_seed = seed.strip().upper()
+        ex = generate_exercise(seed=clean_seed)
+        if ex.strategy is None:
+            ex.strategy = build_strategy_plan(ex)
+        raw_tools = _safe_loads(tools_json, [])
+        submitted = [str(t) for t in raw_tools] if isinstance(raw_tools, list) else []
+        res = grade_strategy_answer(submitted, ex.strategy)
+        return json.dumps({
+            "status": "ok",
+            "grade": res,
+            "strategy": ex.strategy,
+        })
+    except Exception as exc:
+        return json.dumps({
+            "status": "error",
+            "error": str(exc),
+            "traceback": traceback.format_exc(),
+        })
+
+
+def evaluate_outcome_json(
+    base_mastery: float,
+    attempts_in_tech: int,
+    difficulty: int,
+    is_correct: bool,
+    solution_viewed: bool,
+    hints_used: int,
+    wrong_attempts_before: int,
+    solve_time_sec: float,
+    current_streak: int,
+    prev_consecutive_ok: int = 0,
+) -> str:
+    """Run the exact adaptive.py outcome evaluator & SM-2 interval scheduler."""
+    try:
+        diff_enum = Difficulty(int(difficulty)) if int(difficulty) in (1, 2, 3) else Difficulty.INTERMEDIATE
+        time_opt = float(solve_time_sec) if solve_time_sec and float(solve_time_sec) > 0 else None
+        ev = evaluate_outcome(
+            base_mastery=float(base_mastery),
+            attempts_in_tech=int(attempts_in_tech),
+            difficulty=diff_enum,
+            is_correct=bool(is_correct),
+            solution_viewed=bool(solution_viewed),
+            hints_used=int(hints_used),
+            wrong_attempts_before=int(wrong_attempts_before),
+            solve_time_sec=time_opt,
+            current_streak=int(current_streak),
+            prev_consecutive_ok=int(prev_consecutive_ok),
+        )
+        return json.dumps({
+            "status": "ok",
+            "outcome": {
+                "quality": ev.quality,
+                "new_mastery": ev.new_mastery,
+                "delta": ev.delta,
+                "fluency": ev.fluency.to_dict(),
+                "interval_hours": ev.interval_hours,
+                "consecutive_ok": ev.consecutive_ok,
+                "next_review_at": compute_next_review_iso(ev.interval_hours),
+            },
+        })
+    except Exception as exc:
+        return json.dumps({"status": "error", "error": str(exc), "traceback": traceback.format_exc()})
+
+
+def classify_fluency_json(
+    difficulty: int,
+    is_correct: bool,
+    solution_viewed: bool,
+    hints_used: int,
+    wrong_attempts: int,
+    solve_time_sec: float,
+) -> str:
+    try:
+        diff_enum = Difficulty(int(difficulty)) if int(difficulty) in (1, 2, 3) else Difficulty.INTERMEDIATE
+        time_opt = float(solve_time_sec) if solve_time_sec and float(solve_time_sec) > 0 else None
+        flu = classify_fluency(
+            difficulty=diff_enum,
+            is_correct=bool(is_correct),
+            solution_viewed=bool(solution_viewed),
+            hints_used=int(hints_used),
+            wrong_attempts=int(wrong_attempts),
+            solve_time_sec=time_opt,
+        )
+        return json.dumps({"status": "ok", "fluency": flu.to_dict()})
+    except Exception as exc:
+        return json.dumps({"status": "error", "error": str(exc)})
+
+
+def get_curriculum_status_json(
+    mastery_json: str,
+    total_solved: int,
+    solved_by_chapter_json: str | None = None,
+) -> str:
+    """Compute exact progressive curriculum unlocks & forgetting-curve effective mastery."""
+    try:
+        raw_map = _safe_loads(mastery_json, {})
+        mastery_rows: dict[str, dict[str, Any]] = raw_map if isinstance(raw_map, dict) else {}
+        parsed_sc = _safe_loads(solved_by_chapter_json, None)
+        solved_by_chapter = (
+            {str(k): int(v) for k, v in parsed_sc.items()}
+            if isinstance(parsed_sc, dict)
+            else None
+        )
+        status = get_curriculum_status(mastery_rows, int(total_solved or 0), solved_by_chapter=solved_by_chapter)
+
+        out: dict[str, Any] = {}
+        for tech, info in status.items():
+            row = mastery_rows.get(tech.value) or {}
+            raw_m = float(row.get("mastery", INITIAL_MASTERY))
+            eff_m = compute_effective_mastery(raw_m, row.get("last_practiced_at"))
+            out[tech.value] = {
+                "unlocked": bool(info["unlocked"]),
+                "stage": int(info["stage"]),
+                "hint": info["hint"].to_dict(),
+                "effective_mastery": eff_m,
+            }
+        return json.dumps({"status": "ok", "curriculum": out})
+    except Exception as exc:
+        return json.dumps({"status": "error", "error": str(exc), "traceback": traceback.format_exc()})
+
+
 def grade_answer_json(
     student_answer: str,
     expected_sympy_str: str,
     answer_kind: str = "constant",
 ) -> str:
-    """Grade student math answer using SymPy symbolic equivalence."""
+    """Legacy symbolic grading endpoint kept available if needed for verification."""
     try:
         try:
             kind = AnswerKind(answer_kind)
@@ -170,27 +324,31 @@ def is_valid_seed(seed: str | None) -> bool:
 
 
 def get_hint_json(seed: str, hint_index: int) -> str:
-    """Retrieve bilingual hint for given exercise seed."""
+    """Retrieve NON-SPOILING diagnostic hint for mental strategy recognition."""
     try:
         clean_seed = seed.strip().upper()
         ex = generate_exercise(seed=clean_seed)
-        if not ex.hints:
+        if ex.strategy is None:
+            ex.strategy = build_strategy_plan(ex)
+        s_hints = ex.strategy.get("strategy_hints") or []
+        if not s_hints:
             return json.dumps({"status": "error", "error": "No hints available"})
-        idx = min(hint_index, len(ex.hints) - 1)
-        h = ex.hints[idx]
+        idx = min(max(0, hint_index), len(s_hints) - 1)
         return json.dumps({
             "status": "ok",
-            "hint": {"ar": h.ar, "fr": h.fr},
+            "hint": s_hints[idx],
         })
     except Exception as exc:
         return json.dumps({"status": "error", "error": str(exc)})
 
 
 def get_solution_json(seed: str) -> str:
-    """Retrieve verified step-by-step bilingual solution for given exercise seed."""
+    """Retrieve ordered strategy blueprint AND optional full SymPy CAS proof."""
     try:
         clean_seed = seed.strip().upper()
         ex = generate_exercise(seed=clean_seed)
+        if ex.strategy is None:
+            ex.strategy = build_strategy_plan(ex)
         return json.dumps({
             "status": "ok",
             "solution": {
@@ -198,6 +356,8 @@ def get_solution_json(seed: str) -> str:
                 "answer_sympy_str": ex.answer_sympy_str,
                 "indeterminate_form": ex.indeterminate_form,
                 "steps": [s.to_dict() for s in ex.steps],
+                "strategy": ex.strategy,
+                "algebra_hints": [h.to_dict() for h in ex.hints],
             },
         })
     except Exception as exc:

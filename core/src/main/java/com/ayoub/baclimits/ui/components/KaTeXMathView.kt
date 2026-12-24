@@ -168,7 +168,8 @@ private fun createConfiguredMathWebView(
                 if (uri.host == "appassets.androidplatform.net") {
                     return assetLoader.shouldInterceptRequest(uri)
                 }
-                return null
+                // Strictly block all external network requests (100% offline sandbox)
+                return WebResourceResponse("text/plain", "UTF-8", 403, "Offline", emptyMap(), null)
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {

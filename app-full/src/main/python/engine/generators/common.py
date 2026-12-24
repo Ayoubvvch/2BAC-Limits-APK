@@ -165,6 +165,19 @@ def assemble_vanishing_fraction(
         hints.append(BilingualText(ar=f"في المقام: {den.hint_ar}", fr=f"Au dénominateur : {den.hint_fr}"))
 
     merged_tags = sorted(set((tags or []) + num.tags + den.tags))
+    brick_meta = {
+        "x0": x0,
+        "num_family": num.family,
+        "num_sub_pattern": num.sub_pattern,
+        "num_tags": list(num.tags),
+        "num_order": num.order,
+        "den_family": den.family,
+        "den_sub_pattern": den.sub_pattern,
+        "den_tags": list(den.tags),
+        "den_order": den.order,
+        "has_extra_num": extra_num is not None,
+        "has_extra_den": extra_den is not None,
+    }
 
     return GeneratedExercise(
         seed=seed,
@@ -180,6 +193,7 @@ def assemble_vanishing_fraction(
         hints=hints,
         steps=steps,
         tags=merged_tags,
+        brick_meta=brick_meta,
     )
 
 

@@ -177,6 +177,8 @@ class GeneratedExercise:
     chapter: Chapter = Chapter.LIMITS
     answer_kind: AnswerKind = AnswerKind.CONSTANT
     prompt: BilingualText | None = None
+    brick_meta: dict[str, Any] = field(default_factory=dict)
+    strategy: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
         self.chapter = chapter_of_technique(self.technique)
@@ -200,4 +202,5 @@ class GeneratedExercise:
             "steps": [s.to_dict() for s in self.steps],
             "tags": self.tags,
             "verified_by_cas": self.verified_by_cas,
+            "strategy": self.strategy,
         }

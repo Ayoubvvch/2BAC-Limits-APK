@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lock
@@ -33,34 +35,34 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ayoub.baclimits.data.HistoryEntry
-import com.ayoub.baclimits.math.LimitsCasEngine
+import com.ayoub.baclimits.data.StrategyTool
 import com.ayoub.baclimits.ui.HistoryFilter
 import com.ayoub.baclimits.ui.components.KaTeXFormulaView
 import com.ayoub.baclimits.ui.i18n.AppStrings
 import com.ayoub.baclimits.ui.theme.OledColors
-import kotlin.math.roundToInt
+import java.util.Locale
 
 @Composable
 fun HistoryScreen(
     history: List<HistoryEntry>,
     filter: HistoryFilter,
+    toolCatalog: Map<String, List<StrategyTool>>,
     strings: AppStrings,
     onSelectFilter: (HistoryFilter) -> Unit,
     onOpenSeed: (String) -> Unit
 ) {
+    val toolMap = remember(toolCatalog) {
+        toolCatalog.values.flatten().associateBy { it.id }
+    }
     val filtered = remember(history, filter) {
         when (filter) {
             HistoryFilter.All -> history
@@ -81,11 +83,7 @@ fun HistoryScreen(
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = strings.historyHeading,
-                style = MaterialTheme.typography.titleLarge
-            )
-
+            Text(text = strings.historyHeading, style = MaterialTheme.typography.titleLarge)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -125,9 +123,7 @@ fun HistoryScreen(
 
         if (filtered.isEmpty()) {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
+                modifier = Modifier.fillMaxSize().padding(24.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(
@@ -141,19 +137,10 @@ fun HistoryScreen(
                         modifier = Modifier.size(54.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.History,
-                                contentDescription = null,
-                                tint = OledColors.TextMuted,
-                                modifier = Modifier.size(26.dp)
-                            )
+                            Icon(Icons.Rounded.History, contentDescription = null, tint = OledColors.TextMuted, modifier = Modifier.size(26.dp))
                         }
                     }
-                    Text(
-                        text = strings.noHistory,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = OledColors.TextSecondary
-                    )
+                    Text(strings.noHistory, style = MaterialTheme.typography.bodyMedium, color = OledColors.TextSecondary)
                 }
             }
         } else {
@@ -165,13 +152,12 @@ fun HistoryScreen(
                 items(filtered, key = { "${it.seed}_${it.isCorrect}" }) { item ->
                     HistoryItemCard(
                         entry = item,
+                        toolMap = toolMap,
                         strings = strings,
                         onClick = { onOpenSeed(item.seed) }
                     )
                 }
-                item {
-                    Spacer(modifier = Modifier.height(18.dp))
-                }
+                item { Spacer(modifier = Modifier.height(16.dp)) }
             }
         }
     }
@@ -180,6 +166,7 @@ fun HistoryScreen(
 @Composable
 private fun HistoryItemCard(
     entry: HistoryEntry,
+    toolMap: Map<String, StrategyTool>,
     strings: AppStrings,
     onClick: () -> Unit
 ) {
@@ -188,26 +175,7 @@ private fun HistoryItemCard(
         false -> Triple(strings.statusFail, OledColors.Red, OledColors.RedSoft)
         null -> Triple(strings.statusPending, OledColors.Amber, OledColors.AmberSoft)
     }
-
-    // Never reveal or regenerate math formulas for exercises still behind the Start Gate!
-    val effectiveLatex = remember(entry.seed, entry.fullLimitLatex, entry.isRevealed) {
-        if (!entry.isRevealed) {
-            ""
-        } else if (entry.fullLimitLatex.isNotBlank()) {
-            entry.fullLimitLatex
-        } else {
-            try {
-                LimitsCasEngine.generate(
-                    requestedTechnique = entry.technique,
-                    requestedDifficulty = entry.difficulty,
-                    explicitSeed = entry.seed,
-                    chapter = entry.resolvedChapter
-                ).fullLimitLatex
-            } catch (_: Exception) {
-                ""
-            }
-        }
-    }
+    val isRtl = strings.langCode == "ar"
 
     Surface(
         modifier = Modifier
@@ -230,10 +198,8 @@ private fun HistoryItemCard(
             )
 
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.weight(1f).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -245,64 +211,35 @@ private fun HistoryItemCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            color = softBg,
-                            shape = RoundedCornerShape(99.dp)
-                        ) {
+                        Surface(color = softBg, shape = RoundedCornerShape(99.dp)) {
                             Text(
                                 text = statusLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = accentColor,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
-                        Surface(
-                            color = OledColors.SurfaceElevated,
-                            shape = RoundedCornerShape(99.dp)
-                        ) {
+                        Surface(color = OledColors.SurfaceElevated, shape = RoundedCornerShape(99.dp)) {
                             Text(
                                 text = strings.techniques[entry.technique] ?: entry.technique,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = OledColors.TextSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
                         if (entry.elapsedSec > 0.0) {
-                            Surface(
-                                color = OledColors.SurfaceElevated,
-                                shape = RoundedCornerShape(99.dp)
-                            ) {
+                            Surface(color = OledColors.SurfaceElevated, shape = RoundedCornerShape(99.dp)) {
                                 Text(
-                                    text = "${entry.elapsedSec.roundToInt()}s",
+                                    text = String.format(Locale.US, "%.1fs", entry.elapsedSec),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = OledColors.Teal,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
-                        val fluCode = entry.fluencyCode
-                        if (!fluCode.isNullOrBlank()) {
-                            val fluText = strings.fluencyLabels[fluCode] ?: fluCode
-                            Surface(
-                                color = OledColors.PrimarySoft,
-                                shape = RoundedCornerShape(99.dp)
-                            ) {
-                                Text(
-                                    text = fluText,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFF93C5FD),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                 )
                             }
                         }
                     }
-
-                    Spacer(modifier = Modifier.width(6.dp))
-
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                         contentDescription = strings.openExercise,
@@ -311,7 +248,7 @@ private fun HistoryItemCard(
                     )
                 }
 
-                // Mathematical formula rendered with KaTeX (or protected lock state if not revealed yet)
+                // Formula preview (never spoils unrevealed Start Gate items)
                 Surface(
                     color = OledColors.Background,
                     shape = RoundedCornerShape(10.dp),
@@ -320,43 +257,66 @@ private fun HistoryItemCard(
                 ) {
                     if (!entry.isRevealed) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            modifier = Modifier.fillMaxWidth().padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Lock,
-                                contentDescription = null,
-                                tint = OledColors.Amber,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = strings.hiddenHistoryLabel,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = OledColors.TextSecondary
-                            )
+                            Icon(Icons.Rounded.Lock, contentDescription = null, tint = OledColors.Amber, modifier = Modifier.size(15.dp))
+                            Text(strings.hiddenHistoryLabel, style = MaterialTheme.typography.bodySmall, color = OledColors.TextSecondary)
                         }
-                    } else if (effectiveLatex.isNotBlank()) {
+                    } else if (entry.fullLimitLatex.isNotBlank()) {
                         KaTeXFormulaView(
-                            latex = effectiveLatex,
+                            latex = entry.fullLimitLatex,
                             displayMode = true,
-                            fontPx = 18f,
+                            fontPx = 17f,
                             minScale = 0.72f,
                             centerWhenFits = false,
-                            minHeightDp = 50,
+                            minHeightDp = 46,
                             onTap = onClick
                         )
                     } else {
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            Text(
-                                text = entry.seed,
-                                color = OledColors.TextPrimary,
-                                fontSize = 14.sp,
-                                fontFamily = FontFamily.Monospace,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-                            )
+                        Text(
+                            text = entry.seed,
+                            color = OledColors.TextPrimary,
+                            fontSize = 13.sp,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+
+                // Strategy recipe pills (only once completed/revealed!)
+                if (entry.isCorrect != null && entry.canonicalOrder.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        entry.canonicalOrder.forEachIndexed { idx, tid ->
+                            val tool = toolMap[tid]
+                            val tColor = parseAccentColor(tool?.colorHex ?: "#3B82F6")
+                            Surface(
+                                color = tColor.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(99.dp),
+                                border = BorderStroke(1.dp, tColor.copy(alpha = 0.4f))
+                            ) {
+                                Text(
+                                    text = tool?.shortLabel(strings.langCode) ?: tid,
+                                    fontSize = 10.sp,
+                                    color = tColor,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
+                            if (idx < entry.canonicalOrder.lastIndex) {
+                                Icon(
+                                    imageVector = if (isRtl) Icons.AutoMirrored.Rounded.ArrowBack else Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = null,
+                                    tint = OledColors.TextMuted,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -366,8 +326,7 @@ private fun HistoryItemCard(
                     style = MaterialTheme.typography.labelSmall,
                     fontFamily = FontFamily.Monospace,
                     color = OledColors.TextMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    fontSize = 10.sp
                 )
             }
         }

@@ -28,6 +28,7 @@ from .generators.sequences import (
 from .generators.sqrt_conjugate import generate_sqrt_conjugate
 from .generators.trig_limits import generate_trig
 from .models import Chapter, Difficulty, GeneratedExercise, Technique
+from .strategy import build_strategy_plan
 
 _TECH_TO_CODE: dict[Technique, str] = {
     Technique.POLY_FACTOR: "POLY",
@@ -129,18 +130,23 @@ def _generate_steered(
 
         if target_sub_pattern:
             if ex.sub_pattern == target_sub_pattern and is_fresh_expr:
+                ex.strategy = build_strategy_plan(ex)
                 return ex
             if best_fallback is None or (is_fresh_expr and is_fresh_sub):
                 best_fallback = ex
         else:
             if is_fresh_expr and is_fresh_sub:
+                ex.strategy = build_strategy_plan(ex)
                 return ex
             if best_fallback is None or (is_fresh_expr and best_fallback.expr_latex in avoid_ex):
                 best_fallback = ex
 
     if best_fallback is not None:
+        best_fallback.strategy = build_strategy_plan(best_fallback)
         return best_fallback
-    return gen_fn(encode_seed(tech, diff), diff)
+    final_ex = gen_fn(encode_seed(tech, diff), diff)
+    final_ex.strategy = build_strategy_plan(final_ex)
+    return final_ex
 
 
 def generate_exercise(
@@ -161,7 +167,9 @@ def generate_exercise(
         else:
             tech = Technique(technique) if technique is not None else Technique.HYBRID
             diff = Difficulty(int(difficulty)) if difficulty is not None else Difficulty.INTERMEDIATE
-        return _GENERATORS[tech](seed, diff)
+        ex = _GENERATORS[tech](seed, diff)
+        ex.strategy = build_strategy_plan(ex)
+        return ex
 
     rng = random.Random()
     if technique is not None:

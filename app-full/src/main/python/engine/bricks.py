@@ -511,7 +511,7 @@ def make_add_zero_brick(
         hint_ar=rf"فكّك الجداء بإضافة وطرح الحد ${u0_rad_tex}$ (أو ${u_tex} \cdot {L}$).",
         hint_fr=rf"Décomposez le produit en ajoutant et retranchant ${u0_rad_tex}$ (ou ${u_tex} \cdot {L}$).",
         steps=steps,
-        tags=["add_zero", "product_split"],
+        tags=["add_zero", "product_split", f"order_{n}"],
     )
 
 

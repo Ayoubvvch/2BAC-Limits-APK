@@ -28,9 +28,18 @@ from .models import (
     chapter_of_technique,
 )
 from .selector import encode_seed, generate_adaptive_exercise, generate_exercise, parse_seed
+from .strategy import (
+    ALL_TOOLS_BY_ID,
+    LIMITS_TOOLS,
+    SEQ_TOOLS,
+    build_strategy_plan,
+    get_tool_catalog,
+    grade_strategy_answer,
+)
 from .verifier import GradeResult, grade_student_answer, verify_limit_cas
 
 __all__ = [
+    "ALL_TOOLS_BY_ID",
     "AdaptivePlan",
     "AnswerKind",
     "ApproachSide",
@@ -43,11 +52,14 @@ __all__ = [
     "GeneratedExercise",
     "GradeResult",
     "INITIAL_MASTERY",
+    "LIMITS_TOOLS",
     "LimitPoint",
     "OutcomeEvaluation",
+    "SEQ_TOOLS",
     "SolutionStep",
     "TIME_BENCHMARKS",
     "Technique",
+    "build_strategy_plan",
     "chapter_of_technique",
     "classify_fluency",
     "compute_effective_mastery",
@@ -57,6 +69,8 @@ __all__ = [
     "generate_adaptive_exercise",
     "generate_exercise",
     "get_curriculum_status",
+    "get_tool_catalog",
+    "grade_strategy_answer",
     "grade_student_answer",
     "parse_seed",
     "select_adaptive_plan",

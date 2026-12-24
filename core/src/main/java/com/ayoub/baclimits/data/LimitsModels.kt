@@ -1,6 +1,5 @@
 package com.ayoub.baclimits.data
 
-import com.ayoub.baclimits.math.LimitsCasEngine
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.roundToInt
@@ -9,13 +8,65 @@ data class LocalizedMessage(val ar: String, val fr: String) {
     fun get(lang: String): String = if (lang == "fr") fr.ifBlank { ar } else ar.ifBlank { fr }
 }
 
+data class StrategyTool(
+    val id: String,
+    val chapter: String,
+    val group: String,
+    val labelAr: String,
+    val labelFr: String,
+    val shortAr: String,
+    val shortFr: String,
+    val symbolHint: String,
+    val descAr: String,
+    val descFr: String,
+    val colorHex: String
+) {
+    fun label(lang: String): String = if (lang == "fr") labelFr else labelAr
+    fun shortLabel(lang: String): String = if (lang == "fr") shortFr else shortAr
+    fun desc(lang: String): String = if (lang == "fr") descFr else descAr
+}
+
+data class StrategyStepCard(
+    val toolId: String,
+    val labelAr: String,
+    val labelFr: String,
+    val shortAr: String,
+    val shortFr: String,
+    val colorHex: String,
+    val reasonAr: String,
+    val reasonFr: String
+) {
+    fun label(lang: String): String = if (lang == "fr") labelFr else labelAr
+    fun shortLabel(lang: String): String = if (lang == "fr") shortFr else shortAr
+    fun reason(lang: String): String = if (lang == "fr") reasonFr else reasonAr
+}
+
+data class StrategyBlueprint(
+    val canonicalOrder: List<String>,
+    val stages: List<List<String>>,
+    val altStages: List<List<List<String>>>,
+    val strictOrder: Boolean,
+    val indeterminateForm: String,
+    val trapNote: LocalizedMessage?,
+    val stepCards: List<StrategyStepCard>,
+    val strategyHints: List<LocalizedMessage>
+)
+
+data class StrategyGradeResult(
+    val validSyntax: Boolean,
+    val isCorrect: Boolean,
+    val status: String, // "exact", "exact_alt", "wrong_order", "missing", "extra", "wrong_tools", "empty"
+    val submitted: List<String>,
+    val canonicalOrder: List<String>,
+    val message: LocalizedMessage
+)
+
 data class TimerState(
     val state: String = "ready", // "ready", "running", "paused", "completed"
     val elapsedSec: Double = 0.0,
     val liveElapsedSec: Double = 0.0,
-    val startedAt: String? = null,
-    val targetFastSec: Int = 45,
-    val targetNormalSec: Int = 120
+    val targetFastSec: Int = 8,
+    val targetNormalSec: Int = 18
 )
 
 data class CoachInsight(
@@ -28,12 +79,29 @@ data class FluencyRating(
     val label: LocalizedMessage = LocalizedMessage("", "")
 )
 
+data class OutcomeEvaluationData(
+    val quality: Double,
+    val newMastery: Double,
+    val delta: Double,
+    val fluency: FluencyRating,
+    val intervalHours: Double,
+    val consecutiveOk: Int,
+    val nextReviewAt: String
+)
+
+data class CurriculumEntry(
+    val unlocked: Boolean,
+    val stage: Int,
+    val hint: LocalizedMessage,
+    val effectiveMastery: Double
+)
+
 data class TechniqueMastery(
     val technique: String,
     val mastery: Double,
     val correct: Int,
     val attempts: Int,
-    val chapter: String = LimitsCasEngine.chapterOfTechnique(technique),
+    val chapter: String = CurriculumCatalog.chapterOfTechnique(technique),
     val effectiveMastery: Double = mastery,
     val avgTimeSec: Double? = null,
     val isUnlocked: Boolean = true,
@@ -49,24 +117,22 @@ data class HistoryEntry(
     val fullLimitLatex: String,
     val chapter: String = "",
     val techniqueOverride: String = "",
+    val subPattern: String = "",
     val difficultyOverride: Int = 0,
     val isRevealed: Boolean = true,
     val elapsedSec: Double = 0.0,
     val fluencyCode: String? = null,
-    val solutionViewed: Boolean = false
+    val solutionViewed: Boolean = false,
+    val canonicalOrder: List<String> = emptyList()
 ) {
     val technique: String
-        get() = techniqueOverride.ifBlank { RemoteSyncProtocol.inferTechniqueFromSeed(seed) }
+        get() = techniqueOverride.ifBlank { CurriculumCatalog.inferTechniqueFromSeed(seed) }
 
     val resolvedChapter: String
-        get() = chapter.ifBlank { LimitsCasEngine.chapterOfTechnique(technique) }
+        get() = chapter.ifBlank { CurriculumCatalog.chapterOfTechnique(technique) }
 
     val difficulty: Int
-        get() {
-            if (difficultyOverride in 1..3) return difficultyOverride
-            val lvl = seed.uppercase().split("-").getOrNull(2).orEmpty()
-            return lvl.removePrefix("L").toIntOrNull()?.coerceIn(1, 3) ?: 1
-        }
+        get() = if (difficultyOverride in 1..3) difficultyOverride else CurriculumCatalog.inferDifficultyFromSeed(seed)
 }
 
 data class StudentStats(
@@ -93,22 +159,19 @@ data class ExerciseData(
     val difficulty: Int,
     val fullLimitLatex: String,
     val totalHints: Int,
-    val chapter: String = LimitsCasEngine.chapterOfTechnique(technique),
+    val subPattern: String = "",
+    val chapter: String = CurriculumCatalog.chapterOfTechnique(technique),
     val answerKind: String = "constant",
     val prompt: LocalizedMessage? = null,
     val isRevealed: Boolean = true,
     val isCompleted: Boolean = false,
     val verifiedByCas: Boolean = true,
-    val timer: TimerState = TimerState(state = if (isRevealed) "paused" else "ready"),
-    val coach: CoachInsight? = null
-)
-
-data class GradeFeedback(
-    val isCorrect: Boolean,
-    val message: LocalizedMessage,
-    val validSyntax: Boolean = true,
-    val studentLatex: String = "",
-    val expectedLatex: String = ""
+    val timer: TimerState = TimerState(state = if (isRevealed) "running" else "ready"),
+    val coach: CoachInsight? = null,
+    val strategy: StrategyBlueprint? = null,
+    val strategyHints: List<LocalizedMessage> = emptyList(),
+    val targetFastSec: Int = 8,
+    val targetNormalSec: Int = 18
 )
 
 data class SolutionStepData(
@@ -119,7 +182,9 @@ data class SolutionStepData(
 
 data class SolutionData(
     val answerLatex: String,
-    val steps: List<SolutionStepData>
+    val steps: List<SolutionStepData>,
+    val strategy: StrategyBlueprint? = null,
+    val algebraHints: List<LocalizedMessage> = emptyList()
 )
 
 data class SolutionResult(
@@ -142,14 +207,14 @@ data class ResumeState(
     val hasExercise: Boolean,
     val exercise: ExerciseData?,
     val hints: List<LocalizedMessage>,
-    val lastGrade: GradeFeedback?,
+    val lastGrade: StrategyGradeResult?,
     val solution: SolutionData?,
-    val studentAnswer: String,
+    val selectedTools: List<String>,
     val fluency: FluencyRating? = null
 )
 
-data class SubmitResult(
-    val grade: GradeFeedback,
+data class SubmitStrategyResult(
+    val grade: StrategyGradeResult,
     val stats: StudentStats?,
     val solution: SolutionData?,
     val fluency: FluencyRating? = null,
@@ -171,33 +236,6 @@ internal fun JSONObject.optNullableDouble(key: String): Double? {
 
 object LimitsJsonParser {
 
-    fun parseApiError(bodyJson: String, status: Int, lang: String = "ar"): String {
-        return try {
-            val obj = JSONObject(bodyJson)
-            val detail = obj.opt("detail")
-            when (detail) {
-                is JSONObject -> {
-                    val primary = detail.optCleanString(lang)
-                    val fallback = detail.optCleanString(if (lang == "fr") "ar" else "fr")
-                    primary.ifBlank { fallback }.ifBlank { detail.optCleanString("message") }.ifBlank { "HTTP $status" }
-                }
-                is JSONArray -> {
-                    val msgs = mutableListOf<String>()
-                    for (i in 0 until detail.length()) {
-                        val item = detail.optJSONObject(i)
-                        val msg = item?.optCleanString("msg").orEmpty().ifBlank { detail.optString(i) }
-                        if (msg.isNotBlank()) msgs.add(msg)
-                    }
-                    msgs.joinToString(", ").ifBlank { "HTTP $status" }
-                }
-                is String -> detail.ifBlank { "HTTP $status" }
-                else -> obj.optCleanString("detail", "HTTP $status").ifBlank { "HTTP $status" }
-            }
-        } catch (_: Exception) {
-            "HTTP $status"
-        }
-    }
-
     fun parseLocalizedMessage(obj: JSONObject?): LocalizedMessage {
         if (obj == null) return LocalizedMessage("", "")
         return LocalizedMessage(
@@ -206,23 +244,132 @@ object LimitsJsonParser {
         )
     }
 
-    fun parseTimer(obj: JSONObject?, defaultRevealed: Boolean = true, defaultCompleted: Boolean = false): TimerState {
-        if (obj == null) {
-            val fallbackState = when {
-                defaultCompleted -> "completed"
-                defaultRevealed -> "paused"
-                else -> "ready"
-            }
-            return TimerState(state = fallbackState)
+    fun parseStringList(arr: JSONArray?): List<String> {
+        if (arr == null) return emptyList()
+        val out = mutableListOf<String>()
+        for (i in 0 until arr.length()) {
+            val v = arr.optString(i, "").trim()
+            if (v.isNotEmpty() && v != "null") out.add(v)
         }
-        return TimerState(
-            state = obj.optCleanString("state", "ready"),
-            elapsedSec = obj.optDouble("elapsed_sec", 0.0).let { if (it.isNaN()) 0.0 else it },
-            liveElapsedSec = obj.optDouble("live_elapsed_sec", obj.optDouble("elapsed_sec", 0.0)).let { if (it.isNaN()) 0.0 else it },
-            startedAt = obj.optCleanString("started_at").takeIf { it.isNotBlank() },
-            targetFastSec = obj.optInt("target_fast_sec", 45),
-            targetNormalSec = obj.optInt("target_normal_sec", 120)
+        return out
+    }
+
+    fun parseToolCatalog(obj: JSONObject): Map<String, List<StrategyTool>> {
+        val result = mutableMapOf<String, List<StrategyTool>>()
+        obj.keys().forEach { chapter ->
+            val arr = obj.optJSONArray(chapter) ?: return@forEach
+            val list = mutableListOf<StrategyTool>()
+            for (i in 0 until arr.length()) {
+                val t = arr.optJSONObject(i) ?: continue
+                list.add(
+                    StrategyTool(
+                        id = t.optCleanString("id"),
+                        chapter = t.optCleanString("chapter", chapter),
+                        group = t.optCleanString("group", "core"),
+                        labelAr = t.optCleanString("label_ar"),
+                        labelFr = t.optCleanString("label_fr"),
+                        shortAr = t.optCleanString("short_ar"),
+                        shortFr = t.optCleanString("short_fr"),
+                        symbolHint = t.optCleanString("symbol_hint"),
+                        descAr = t.optCleanString("desc_ar"),
+                        descFr = t.optCleanString("desc_fr"),
+                        colorHex = t.optCleanString("color_hex", "#3B82F6")
+                    )
+                )
+            }
+            result[chapter] = list
+        }
+        return result
+    }
+
+    fun parseStrategyBlueprint(obj: JSONObject?): StrategyBlueprint? {
+        if (obj == null) return null
+        val canonical = parseStringList(obj.optJSONArray("canonical_order"))
+        if (canonical.isEmpty()) return null
+
+        val stages = mutableListOf<List<String>>()
+        val stagesArr = obj.optJSONArray("stages")
+        if (stagesArr != null) {
+            for (i in 0 until stagesArr.length()) {
+                val layer = parseStringList(stagesArr.optJSONArray(i))
+                if (layer.isNotEmpty()) stages.add(layer)
+            }
+        }
+
+        val altStages = mutableListOf<List<List<String>>>()
+        val altArr = obj.optJSONArray("alt_stages")
+        if (altArr != null) {
+            for (i in 0 until altArr.length()) {
+                val oneDagArr = altArr.optJSONArray(i) ?: continue
+                val oneDag = mutableListOf<List<String>>()
+                for (j in 0 until oneDagArr.length()) {
+                    val layer = parseStringList(oneDagArr.optJSONArray(j))
+                    if (layer.isNotEmpty()) oneDag.add(layer)
+                }
+                if (oneDag.isNotEmpty()) altStages.add(oneDag)
+            }
+        }
+
+        val cards = mutableListOf<StrategyStepCard>()
+        val cardsArr = obj.optJSONArray("step_cards")
+        if (cardsArr != null) {
+            for (i in 0 until cardsArr.length()) {
+                val c = cardsArr.optJSONObject(i) ?: continue
+                cards.add(
+                    StrategyStepCard(
+                        toolId = c.optCleanString("tool_id"),
+                        labelAr = c.optCleanString("label_ar"),
+                        labelFr = c.optCleanString("label_fr"),
+                        shortAr = c.optCleanString("short_ar"),
+                        shortFr = c.optCleanString("short_fr"),
+                        colorHex = c.optCleanString("color_hex", "#3B82F6"),
+                        reasonAr = c.optCleanString("reason_ar"),
+                        reasonFr = c.optCleanString("reason_fr")
+                    )
+                )
+            }
+        }
+
+        val hints = mutableListOf<LocalizedMessage>()
+        val hintsArr = obj.optJSONArray("strategy_hints")
+        if (hintsArr != null) {
+            for (i in 0 until hintsArr.length()) {
+                val h = hintsArr.optJSONObject(i) ?: continue
+                hints.add(parseLocalizedMessage(h))
+            }
+        }
+
+        val trapObj = if (obj.isNull("trap_note")) null else obj.optJSONObject("trap_note")
+        return StrategyBlueprint(
+            canonicalOrder = canonical,
+            stages = stages,
+            altStages = altStages,
+            strictOrder = obj.optBoolean("strict_order", stages.size > 1),
+            indeterminateForm = obj.optCleanString("indeterminate_form"),
+            trapNote = trapObj?.let { parseLocalizedMessage(it) },
+            stepCards = cards,
+            strategyHints = hints
         )
+    }
+
+    fun parseStrategyGrade(obj: JSONObject?): StrategyGradeResult? {
+        if (obj == null) return null
+        return StrategyGradeResult(
+            validSyntax = obj.optBoolean("valid_syntax", true),
+            isCorrect = obj.optBoolean("is_correct", false),
+            status = obj.optCleanString("status", "wrong_tools"),
+            submitted = parseStringList(obj.optJSONArray("submitted")),
+            canonicalOrder = parseStringList(obj.optJSONArray("canonical_order")),
+            message = parseLocalizedMessage(obj.optJSONObject("message"))
+        )
+    }
+
+    fun parseFluency(obj: JSONObject?): FluencyRating? {
+        if (obj == null) return null
+        val code = obj.optCleanString("code")
+        val label = parseLocalizedMessage(obj.optJSONObject("label"))
+        if (code.isBlank() && label.ar.isBlank() && label.fr.isBlank()) return null
+        return FluencyRating(code = code.ifBlank { "good" }, label = label)
     }
 
     fun parseCoach(obj: JSONObject?): CoachInsight? {
@@ -235,166 +382,9 @@ object LimitsJsonParser {
         )
     }
 
-    fun parseFluency(obj: JSONObject?): FluencyRating? {
+    fun parseSolution(obj: JSONObject?): SolutionData? {
         if (obj == null) return null
-        val code = obj.optCleanString("code")
-        val label = parseLocalizedMessage(obj.optJSONObject("label"))
-        if (code.isBlank() && label.ar.isBlank() && label.fr.isBlank()) return null
-        return FluencyRating(code = code.ifBlank { "good" }, label = label)
-    }
-
-    fun parseStats(json: JSONObject, existingFallback: StudentStats? = null): StudentStats {
-        val totalSolved = json.optInt("total_solved", existingFallback?.totalSolved ?: 0)
-        val currentStreak = json.optInt("current_streak", existingFallback?.currentStreak ?: 0)
-        val bestStreak = json.optInt("best_streak", maxOf(currentStreak, existingFallback?.bestStreak ?: 0))
-
-        val masteryList = mutableListOf<TechniqueMastery>()
-        var sumAttempts = 0
-        val masteryArr = json.optJSONArray("mastery_by_technique")
-        if (masteryArr != null) {
-            for (i in 0 until masteryArr.length()) {
-                val item = masteryArr.optJSONObject(i) ?: continue
-                val tech = item.optCleanString("technique", "adaptive")
-                val att = item.optInt("attempts", 0)
-                val cor = item.optInt("correct", 0)
-                sumAttempts += att
-                val rawM = item.optDouble("mastery", if (att == 0) 0.28 else cor.toDouble() / att.toDouble())
-                val effM = item.optDouble("effective_mastery", rawM)
-                val chapter = item.optCleanString("chapter").ifBlank { LimitsCasEngine.chapterOfTechnique(tech) }
-                val unlockHint = if (!item.isNull("unlock_hint")) parseLocalizedMessage(item.optJSONObject("unlock_hint")) else null
-                masteryList.add(
-                    TechniqueMastery(
-                        technique = tech,
-                        mastery = if (rawM.isNaN()) 0.28 else rawM,
-                        correct = cor,
-                        attempts = att,
-                        chapter = chapter,
-                        effectiveMastery = if (effM.isNaN()) rawM else effM,
-                        avgTimeSec = item.optNullableDouble("avg_time_sec"),
-                        isUnlocked = item.optBoolean("is_unlocked", true),
-                        stage = item.optInt("stage", 1),
-                        unlockHint = unlockHint
-                    )
-                )
-            }
-        } else if (existingFallback != null) {
-            masteryList.addAll(existingFallback.masteryByTechnique)
-        }
-
-        val totalAttempts = json.optInt(
-            "total_attempted",
-            json.optInt("total_attempts", sumAttempts)
-        )
-        val accuracy = RemoteSyncProtocol.extractAccuracyPercent(json, totalSolved, totalAttempts)
-
-        val historyList = mutableListOf<HistoryEntry>()
-        val histArr = json.optJSONArray("recent_history")
-        if (histArr != null) {
-            for (i in 0 until histArr.length()) {
-                val h = histArr.optJSONObject(i) ?: continue
-                val seed = h.optCleanString("seed").trim()
-                if (seed.isEmpty()) continue
-                val isCorrect: Boolean? = if (h.isNull("is_correct")) null else h.optBoolean("is_correct", false)
-                val tech = h.optCleanString("technique")
-                val chap = h.optCleanString("chapter")
-                val diff = h.optInt("difficulty", 0)
-                val revealed = if (h.has("is_revealed")) h.optBoolean("is_revealed", true) else true
-                historyList.add(
-                    HistoryEntry(
-                        seed = seed,
-                        isCorrect = isCorrect,
-                        fullLimitLatex = h.optCleanString("full_limit_latex"),
-                        chapter = chap,
-                        techniqueOverride = tech,
-                        difficultyOverride = diff,
-                        isRevealed = revealed,
-                        elapsedSec = h.optDouble("elapsed_sec", 0.0).let { if (it.isNaN()) 0.0 else it },
-                        fluencyCode = h.optCleanString("fluency_code").takeIf { it.isNotBlank() },
-                        solutionViewed = h.optBoolean("solution_viewed", false)
-                    )
-                )
-            }
-        } else if (existingFallback != null) {
-            historyList.addAll(existingFallback.recentHistory)
-        }
-
-        val solvedByChapter = mutableMapOf<String, Int>()
-        val sbcObj = json.optJSONObject("solved_by_chapter")
-        if (sbcObj != null) {
-            sbcObj.keys().forEach { k ->
-                solvedByChapter[k] = sbcObj.optInt(k, 0)
-            }
-        }
-
-        return StudentStats(
-            username = json.optCleanString("username", existingFallback?.username ?: "").trim(),
-            displayName = json.optCleanString("display_name", existingFallback?.displayName ?: "").trim(),
-            totalSolved = totalSolved,
-            accuracy = accuracy,
-            currentStreak = currentStreak,
-            masteryByTechnique = masteryList,
-            recentHistory = historyList,
-            bestStreak = bestStreak,
-            totalAttempted = totalAttempts,
-            avgSolveTimeSec = json.optNullableDouble("avg_solve_time_sec"),
-            overallMastery = json.optDouble("overall_mastery", 0.28).let { if (it.isNaN()) 0.28 else it },
-            dueReviewsCount = json.optInt("due_reviews_count", 0),
-            activeLock = json.optBoolean("active_lock", false),
-            activeSeed = json.optCleanString("active_seed").takeIf { it.isNotBlank() },
-            solvedByChapter = solvedByChapter
-        )
-    }
-
-    fun parseExercise(json: JSONObject): ExerciseData {
-        val tech = json.optCleanString("technique", "adaptive")
-        val isRevealed = if (json.has("is_revealed")) json.optBoolean("is_revealed", true) else true
-        val isCompleted = json.optBoolean("is_completed", false)
-        val promptObj = if (json.isNull("prompt")) null else json.optJSONObject("prompt")
-        val coachObj = if (json.isNull("coach")) null else json.optJSONObject("coach")
-        val timerObj = if (json.isNull("timer")) null else json.optJSONObject("timer")
-
-        return ExerciseData(
-            seed = json.optCleanString("seed"),
-            technique = tech,
-            difficulty = json.optInt("difficulty", 1),
-            fullLimitLatex = json.optCleanString("full_limit_latex"),
-            totalHints = json.optInt("total_hints", 0),
-            chapter = json.optCleanString("chapter").ifBlank { LimitsCasEngine.chapterOfTechnique(tech) },
-            answerKind = json.optCleanString("answer_kind", "constant").ifBlank { "constant" },
-            prompt = promptObj?.let { parseLocalizedMessage(it) },
-            isRevealed = isRevealed,
-            isCompleted = isCompleted,
-            verifiedByCas = json.optBoolean("verified_by_cas", true),
-            timer = parseTimer(timerObj, defaultRevealed = isRevealed, defaultCompleted = isCompleted),
-            coach = parseCoach(coachObj)
-        )
-    }
-
-    fun parsePause(json: JSONObject): PauseResult {
-        val isRevealed = json.optBoolean("is_revealed", true)
-        val isCompleted = json.optBoolean("is_completed", false)
-        return PauseResult(
-            seed = json.optCleanString("seed"),
-            timer = parseTimer(json.optJSONObject("timer"), defaultRevealed = isRevealed, defaultCompleted = isCompleted),
-            isRevealed = isRevealed,
-            isCompleted = isCompleted
-        )
-    }
-
-    fun parseGrade(json: JSONObject?): GradeFeedback? {
-        if (json == null) return null
-        return GradeFeedback(
-            isCorrect = json.optBoolean("is_correct", false),
-            message = parseLocalizedMessage(json.optJSONObject("message")),
-            validSyntax = json.optBoolean("valid_syntax", true),
-            studentLatex = json.optCleanString("student_latex"),
-            expectedLatex = json.optCleanString("expected_latex")
-        )
-    }
-
-    fun parseSolution(json: JSONObject?): SolutionData? {
-        if (json == null) return null
-        val stepsArr = json.optJSONArray("steps")
+        val stepsArr = obj.optJSONArray("steps")
         val steps = mutableListOf<SolutionStepData>()
         if (stepsArr != null) {
             for (i in 0 until stepsArr.length()) {
@@ -409,67 +399,46 @@ object LimitsJsonParser {
                 )
             }
         }
-        return SolutionData(
-            answerLatex = json.optCleanString("answer_latex"),
-            steps = steps
-        )
-    }
-
-    fun parseSolutionResult(json: JSONObject, existingFallback: StudentStats?): SolutionResult? {
-        val sol = parseSolution(json) ?: return null
-        val fluency = if (json.isNull("fluency")) null else parseFluency(json.optJSONObject("fluency"))
-        val timer = if (json.isNull("timer")) null else parseTimer(json.optJSONObject("timer"), defaultRevealed = true, defaultCompleted = true)
-        val statsObj = if (json.isNull("stats")) null else json.optJSONObject("stats")
-        val stats = statsObj?.let { parseStats(it, existingFallback) }
-        return SolutionResult(
-            solution = sol,
-            fluency = fluency,
-            timer = timer,
-            isCompleted = json.optBoolean("is_completed", true),
-            stats = stats,
-            fullLimitLatex = json.optCleanString("full_limit_latex").takeIf { it.isNotBlank() }
-        )
-    }
-
-    fun parseResume(json: JSONObject): ResumeState {
-        val hasEx = json.optBoolean("has_exercise", false)
-        val exObj = if (hasEx) json.optJSONObject("exercise") else null
-        val hintsArr = json.optJSONArray("hints")
-        val hints = mutableListOf<LocalizedMessage>()
-        if (hintsArr != null) {
-            for (i in 0 until hintsArr.length()) {
-                val h = hintsArr.optJSONObject(i)
-                if (h != null) hints.add(parseLocalizedMessage(h))
+        val algHints = mutableListOf<LocalizedMessage>()
+        val hArr = obj.optJSONArray("algebra_hints")
+        if (hArr != null) {
+            for (i in 0 until hArr.length()) {
+                val h = hArr.optJSONObject(i) ?: continue
+                algHints.add(parseLocalizedMessage(h))
             }
         }
-        val fluency = if (json.isNull("fluency")) null else parseFluency(json.optJSONObject("fluency"))
-        return ResumeState(
-            hasExercise = hasEx && exObj != null,
-            exercise = exObj?.let { parseExercise(it) },
-            hints = hints,
-            lastGrade = if (json.isNull("last_grade")) null else parseGrade(json.optJSONObject("last_grade")),
-            solution = if (json.isNull("solution")) null else parseSolution(json.optJSONObject("solution")),
-            studentAnswer = json.optCleanString("student_answer"),
-            fluency = fluency
+        val stratObj = if (obj.isNull("strategy")) null else obj.optJSONObject("strategy")
+        return SolutionData(
+            answerLatex = obj.optCleanString("answer_latex"),
+            steps = steps,
+            strategy = parseStrategyBlueprint(stratObj),
+            algebraHints = algHints
         )
     }
 
-    fun parseSubmit(json: JSONObject, existingFallback: StudentStats?): SubmitResult {
-        val grade = parseGrade(json.optJSONObject("grade"))
-            ?: GradeFeedback(false, LocalizedMessage("", ""))
-        val statsObj = if (json.isNull("stats")) null else json.optJSONObject("stats")
-        val stats = statsObj?.let { parseStats(it, existingFallback) }
-        val sol = if (json.isNull("solution")) null else parseSolution(json.optJSONObject("solution"))
-        val fluency = if (json.isNull("fluency")) null else parseFluency(json.optJSONObject("fluency"))
-        val timer = if (json.isNull("timer")) null else parseTimer(json.optJSONObject("timer"), defaultRevealed = true, defaultCompleted = grade.isCorrect)
-        val isCompleted = json.optBoolean("is_completed", grade.isCorrect)
-        return SubmitResult(
-            grade = grade,
-            stats = stats,
-            solution = sol,
-            fluency = fluency,
-            timer = timer,
-            isCompleted = isCompleted
+    fun parseOutcome(obj: JSONObject): OutcomeEvaluationData {
+        return OutcomeEvaluationData(
+            quality = obj.optDouble("quality", 0.5),
+            newMastery = obj.optDouble("new_mastery", 0.28),
+            delta = obj.optDouble("delta", 0.0),
+            fluency = parseFluency(obj.optJSONObject("fluency")) ?: FluencyRating(),
+            intervalHours = obj.optDouble("interval_hours", 1.0),
+            consecutiveOk = obj.optInt("consecutive_ok", 0),
+            nextReviewAt = obj.optCleanString("next_review_at")
         )
+    }
+
+    fun parseCurriculumStatus(obj: JSONObject): Map<String, CurriculumEntry> {
+        val out = mutableMapOf<String, CurriculumEntry>()
+        obj.keys().forEach { tech ->
+            val item = obj.optJSONObject(tech) ?: return@forEach
+            out[tech] = CurriculumEntry(
+                unlocked = item.optBoolean("unlocked", true),
+                stage = item.optInt("stage", 1),
+                hint = parseLocalizedMessage(item.optJSONObject("hint")),
+                effectiveMastery = item.optDouble("effective_mastery", 0.28)
+            )
+        }
+        return out
     }
 }

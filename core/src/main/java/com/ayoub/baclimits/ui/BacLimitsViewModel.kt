@@ -4,29 +4,23 @@ import android.app.Application
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.AndroidViewModel
-import com.ayoub.baclimits.data.AppUpdaterManager
+import com.ayoub.baclimits.data.CurriculumCatalog
 import com.ayoub.baclimits.data.ExerciseData
 import com.ayoub.baclimits.data.FluencyRating
-import com.ayoub.baclimits.data.GradeFeedback
-import com.ayoub.baclimits.data.LatexFormatter
 import com.ayoub.baclimits.data.LimitsRepository
 import com.ayoub.baclimits.data.LocalizedMessage
-import com.ayoub.baclimits.data.ProgressSyncManager
+import com.ayoub.baclimits.data.OfflineLimitsEngineHolder
 import com.ayoub.baclimits.data.SolutionData
+import com.ayoub.baclimits.data.StrategyGradeResult
+import com.ayoub.baclimits.data.StrategyTool
 import com.ayoub.baclimits.data.StudentDatabase
 import com.ayoub.baclimits.data.StudentStats
-import com.ayoub.baclimits.data.SyncStatusSnapshot
-import com.ayoub.baclimits.data.UpdateCheckState
-import com.ayoub.baclimits.math.LimitsCasEngine
 import com.ayoub.baclimits.ui.i18n.AppStrings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import java.io.File
 import java.util.concurrent.Executors
 
 enum class MainTab {
@@ -46,53 +40,55 @@ enum class HistoryFilter {
 data class BacLimitsUiState(
     val lang: String = "ar",
     val selectedTab: MainTab = MainTab.Practice,
-    val username: String? = null,
-    val displayName: String = "",
-    val recentUsers: List<String> = emptyList(),
+    val username: String = "ayoub",
+    val displayName: String = "Ayoub",
+    val isInitializingEngine: Boolean = true,
+    val engineError: String? = null,
+    val toolCatalog: Map<String, List<StrategyTool>> = CurriculumCatalog.defaultToolCatalog(),
     val stats: StudentStats? = null,
     val selectedChapter: String = "limits",
     val selectedTechnique: String = "adaptive",
     val selectedDifficulty: Int = 0,
+    val instantSightMode: Boolean = true,
     val exercise: ExerciseData? = null,
+    val selectedTools: List<String> = emptyList(),
     val hintsShown: List<LocalizedMessage> = emptyList(),
-    val lastGrade: GradeFeedback? = null,
+    val lastGrade: StrategyGradeResult? = null,
     val solution: SolutionData? = null,
+    val showProofExpanded: Boolean = false,
     val currentFluency: FluencyRating? = null,
     val chronoDisplaySec: Double = 0.0,
-    val answerField: TextFieldValue = TextFieldValue(""),
-    val livePreviewLatex: String = "",
-    val showSystemKeyboard: Boolean = false,
-    val isLoggingIn: Boolean = false,
-    val loginError: String? = null,
     val isLoadingExercise: Boolean = false,
     val isStartingExercise: Boolean = false,
     val isPausingExercise: Boolean = false,
     val isSubmitting: Boolean = false,
     val isLoadingHint: Boolean = false,
     val isLoadingSolution: Boolean = false,
-    val isSyncingAccount: Boolean = false,
     val snackbarMessage: String? = null,
     val showTechniqueSheet: Boolean = false,
     val showDifficultySheet: Boolean = false,
     val showSeedDialog: Boolean = false,
-    val showSolutionSheet: Boolean = false,
-    val showSyncSheet: Boolean = false,
-    val showUpdaterSheet: Boolean = false,
+    val showToolGuideSheet: Boolean = false,
+    val showResetDialog: Boolean = false,
     val fullscreenFormulaLatex: String? = null,
     val historyFilter: HistoryFilter = HistoryFilter.All
 ) {
     val isFocusLocked: Boolean get() = exercise != null && !exercise.isCompleted
+    val toolsForActiveChapter: List<StrategyTool>
+        get() = toolCatalog[selectedChapter] ?: CurriculumCatalog.defaultToolCatalog()[selectedChapter].orEmpty()
+
+    fun toolById(id: String): StrategyTool? {
+        return toolCatalog.values.asSequence().flatten().firstOrNull { it.id == id }
+    }
 }
 
 class BacLimitsViewModel(application: Application) : AndroidViewModel(application) {
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val ioExecutor = Executors.newFixedThreadPool(4)
+    private val ioExecutor = Executors.newSingleThreadExecutor()
 
     private val db = StudentDatabase(application)
-    val syncManager: ProgressSyncManager
-    private val repo: LimitsRepository
-    val updaterManager: AppUpdaterManager
+    private val repo = LimitsRepository(application, db)
 
     private val _uiState = MutableStateFlow(BacLimitsUiState())
     val uiState: StateFlow<BacLimitsUiState> = _uiState.asStateFlow()
@@ -110,262 +106,111 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
             }
             val elapsed = timerBaseElapsedSec + ((SystemClock.elapsedRealtime() - anchor).coerceAtLeast(0L) / 1000.0)
             _uiState.update { it.copy(chronoDisplaySec = elapsed) }
-            mainHandler.postDelayed(this, 250L)
+            mainHandler.postDelayed(this, 200L)
         }
     }
 
-    private val _syncState = MutableStateFlow(
-        SyncStatusSnapshot(
-            label = "↻ Connecting...",
-            colorHex = "#60A5FA",
-            isNetworkConnected = false,
-            isServerReachable = false,
-            pendingCount = 0,
-            serverUrl = "",
-            lastSyncAt = 0L,
-            lastError = null
-        )
-    )
-    val syncState: StateFlow<SyncStatusSnapshot> = _syncState.asStateFlow()
-
-    private val _updateState = MutableStateFlow(UpdateCheckState())
-    val updateState: StateFlow<UpdateCheckState> = _updateState.asStateFlow()
-
-    private val _pendingInstallFile = MutableStateFlow<File?>(null)
-    val pendingInstallFile: StateFlow<File?> = _pendingInstallFile.asStateFlow()
-
-    private var deferredApkAfterPermission: File? = null
-
     init {
-        syncManager = ProgressSyncManager(application, db) { snapshot ->
-            mainHandler.post {
-                _syncState.value = snapshot
-            }
-        }
-        repo = LimitsRepository(application, db, syncManager)
-        updaterManager = AppUpdaterManager(
-            context = application,
-            onStateChanged = { next ->
-                mainHandler.post { _updateState.value = next }
-            },
-            onRequestInstallPermission = { file ->
-                mainHandler.post {
-                    deferredApkAfterPermission = file
-                    _pendingInstallFile.value = file
-                }
-            }
-        )
-
-        _syncState.value = syncManager.getCurrentSnapshot()
-        _updateState.value = updaterManager.getCurrentState()
-
-        val (savedUser, initialLang) = repo.getInitialSession()
+        val (userKey, lang) = repo.ensureLocalSession()
         val initialChapter = repo.getInitialChapter()
-        val recent = repo.getRecentUsernames()
-        val showIme = repo.getShowSystemKeyboard()
+        val instantSight = repo.isInstantSightMode()
+        val initialStats = db.getStats(userKey, null)
 
         _uiState.update {
             it.copy(
-                lang = initialLang,
+                lang = lang,
+                username = userKey,
+                displayName = initialStats.displayName.ifBlank { "Ayoub" },
                 selectedChapter = initialChapter,
-                recentUsers = recent,
-                showSystemKeyboard = showIme
+                instantSightMode = instantSight,
+                stats = initialStats,
+                isInitializingEngine = true
             )
         }
 
-        syncManager.startMonitoring()
-        updaterManager.checkLatestRelease(silent = true)
-
-        if (savedUser != null) {
-            login(savedUser, explicitLang = initialLang, isAutoResume = true)
-        }
+        bootstrapOfflineEngine(userKey, lang, initialChapter)
     }
 
-    fun onAppResumed() {
-        syncManager.triggerSyncNow(forceHealth = true)
-    }
-
-    fun consumePendingInstallRequest() {
-        _pendingInstallFile.value = null
-    }
-
-    fun onInstallPermissionGranted() {
-        deferredApkAfterPermission?.let { file ->
-            deferredApkAfterPermission = null
-            updaterManager.launchInstaller(file)
-        }
-    }
-
-    fun selectTab(tab: MainTab) {
-        _uiState.update { it.copy(selectedTab = tab) }
-        if (tab == MainTab.Progress || tab == MainTab.History) {
-            refreshStatsSilently()
-        }
-    }
-
-    fun setHistoryFilter(filter: HistoryFilter) {
-        _uiState.update { it.copy(historyFilter = filter) }
-    }
-
-    fun clearSnackbar() {
-        _uiState.update { it.copy(snackbarMessage = null) }
-    }
-
-    fun showSnackbar(msg: String) {
-        _uiState.update { it.copy(snackbarMessage = msg) }
-    }
-
-    fun setShowTechniqueSheet(show: Boolean) {
-        _uiState.update { it.copy(showTechniqueSheet = show) }
-    }
-
-    fun setShowDifficultySheet(show: Boolean) {
-        _uiState.update { it.copy(showDifficultySheet = show) }
-    }
-
-    fun setShowSeedDialog(show: Boolean) {
-        _uiState.update { it.copy(showSeedDialog = show) }
-    }
-
-    fun setShowSolutionSheet(show: Boolean) {
-        _uiState.update { it.copy(showSolutionSheet = show) }
-    }
-
-    fun setShowSyncSheet(show: Boolean) {
-        _uiState.update { it.copy(showSyncSheet = show) }
-    }
-
-    fun setShowUpdaterSheet(show: Boolean) {
-        _uiState.update { it.copy(showUpdaterSheet = show) }
-    }
-
-    fun openFullscreenFormula(latex: String) {
-        _uiState.update { it.copy(fullscreenFormulaLatex = latex) }
-    }
-
-    fun closeFullscreenFormula() {
-        _uiState.update { it.copy(fullscreenFormulaLatex = null) }
-    }
-
-    fun toggleSystemKeyboard() {
-        val next = !_uiState.value.showSystemKeyboard
-        repo.setShowSystemKeyboard(next)
-        _uiState.update { it.copy(showSystemKeyboard = next) }
-    }
-
-    fun toggleLanguage() {
-        val current = _uiState.value.lang
-        val next = if (current == "ar") "fr" else "ar"
-        repo.saveLang(next)
-        _uiState.update { it.copy(lang = next) }
-        val user = _uiState.value.username ?: return
+    private fun bootstrapOfflineEngine(userKey: String, lang: String, initialChapter: String) {
         ioExecutor.execute {
-            repo.updateLang(user, next)
-        }
-    }
+            try {
+                val engine = OfflineLimitsEngineHolder.get()
+                if (!engine.isReady()) {
+                    throw IllegalStateException("Embedded Python + SymPy engine could not initialize.")
+                }
+                val catalog = repo.getToolCatalog()
+                val freshStats = repo.stats(userKey)
+                val resume = repo.resume(userKey)
 
-    fun login(rawName: String, explicitLang: String? = null, isAutoResume: Boolean = false) {
-        val clean = rawName.trim()
-        val lang = explicitLang ?: _uiState.value.lang
-        if (clean.length !in 2..32) {
-            _uiState.update {
-                it.copy(
-                    loginError = if (lang == "fr") {
-                        "Le nom d'utilisateur doit contenir entre 2 et 32 caractères."
-                    } else {
-                        "يجب أن يتراوح اسم التلميذ بين 2 و 32 حرفاً."
-                    }
-                )
-            }
-            return
-        }
-
-        _uiState.update { it.copy(isLoggingIn = true, loginError = null) }
-
-        ioExecutor.execute {
-            val loginRes = repo.login(clean, lang)
-            loginRes.onSuccess { stats ->
-                val activeUser = stats.username.ifBlank { clean }
-                val activeDisplay = stats.displayName.ifBlank { clean }
-                repo.saveSession(activeUser, lang)
-                val recent = repo.getRecentUsernames()
-
-                val resumeRes = repo.resume(activeUser, lang).getOrNull()
-                val resumedEx = resumeRes?.exercise
-                val isCompleted = resumeRes == null || !resumeRes.hasExercise || resumedEx == null ||
-                        resumedEx.isCompleted || resumeRes.lastGrade?.isCorrect == true || resumeRes.solution != null
-
-                if (!isCompleted && resumedEx != null) {
-                    val ans = resumeRes.studentAnswer
-                    val preview = LatexFormatter.asciiToPreviewLatex(ans)
+                if (resume.hasExercise && resume.exercise != null) {
+                    val ex = resume.exercise
                     mainHandler.post {
                         _uiState.update {
                             it.copy(
-                                isLoggingIn = false,
-                                loginError = null,
-                                username = activeUser,
-                                displayName = activeDisplay,
-                                stats = stats,
-                                recentUsers = recent,
-                                selectedChapter = resumedEx.chapter,
-                                exercise = resumedEx,
-                                hintsShown = resumeRes.hints,
-                                lastGrade = resumeRes.lastGrade,
-                                solution = resumeRes.solution,
-                                currentFluency = resumeRes.fluency,
-                                answerField = TextFieldValue(ans, TextRange(ans.length)),
-                                livePreviewLatex = preview,
-                                selectedTab = MainTab.Practice
+                                isInitializingEngine = false,
+                                engineError = null,
+                                toolCatalog = catalog,
+                                stats = freshStats,
+                                selectedChapter = ex.chapter,
+                                exercise = ex,
+                                selectedTools = resume.selectedTools,
+                                hintsShown = resume.hints,
+                                lastGrade = resume.lastGrade,
+                                solution = resume.solution,
+                                showProofExpanded = false,
+                                currentFluency = resume.fluency
                             )
                         }
-                        syncTimerFromExercise(resumedEx)
+                        syncTimerFromExercise(ex)
                     }
                 } else {
-                    val targetChapter = _uiState.value.selectedChapter
                     val exRes = repo.nextExercise(
-                        username = activeUser,
-                        chapter = targetChapter,
-                        technique = _uiState.value.selectedTechnique,
-                        difficulty = _uiState.value.selectedDifficulty,
+                        username = userKey,
+                        chapter = initialChapter,
+                        technique = "adaptive",
+                        difficulty = 0,
                         seed = null,
                         lang = lang
                     )
                     val loadedEx = exRes.getOrNull()
+                    val postStats = repo.stats(userKey)
                     mainHandler.post {
                         _uiState.update {
                             it.copy(
-                                isLoggingIn = false,
-                                loginError = null,
-                                username = activeUser,
-                                displayName = activeDisplay,
-                                stats = stats,
-                                recentUsers = recent,
-                                selectedChapter = loadedEx?.chapter ?: targetChapter,
+                                isInitializingEngine = false,
+                                engineError = exRes.exceptionOrNull()?.message,
+                                toolCatalog = catalog,
+                                stats = postStats,
+                                selectedChapter = loadedEx?.chapter ?: initialChapter,
                                 exercise = loadedEx,
+                                selectedTools = emptyList(),
                                 hintsShown = emptyList(),
                                 lastGrade = null,
                                 solution = null,
-                                currentFluency = null,
-                                answerField = TextFieldValue(""),
-                                livePreviewLatex = "",
-                                selectedTab = MainTab.Practice,
-                                snackbarMessage = exRes.exceptionOrNull()?.message
+                                showProofExpanded = false,
+                                currentFluency = null
                             )
                         }
                         syncTimerFromExercise(loadedEx)
                     }
                 }
-            }.onFailure { err ->
+            } catch (e: Throwable) {
                 mainHandler.post {
                     _uiState.update {
                         it.copy(
-                            isLoggingIn = false,
-                            loginError = if (isAutoResume) null else (err.message ?: "Login error")
+                            isInitializingEngine = false,
+                            engineError = e.message ?: "Offline engine startup failed"
                         )
                     }
                 }
             }
         }
+    }
+
+    fun retryBootstrap() {
+        val st = _uiState.value
+        _uiState.update { it.copy(isInitializingEngine = true, engineError = null) }
+        bootstrapOfflineEngine(st.username, st.lang, st.selectedChapter)
     }
 
     private fun syncTimerFromExercise(ex: ExerciseData?) {
@@ -382,20 +227,62 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
         if (t.state == "running" && !ex.isCompleted) {
             timerAnchorMs = SystemClock.elapsedRealtime()
             _uiState.update { it.copy(chronoDisplaySec = base) }
-            mainHandler.postDelayed(timerTickRunnable, 250L)
+            mainHandler.postDelayed(timerTickRunnable, 200L)
         } else {
             timerAnchorMs = null
             _uiState.update { it.copy(chronoDisplaySec = base) }
         }
     }
 
-    private fun currentClientSolveTimeSec(): Double {
+    private fun currentSolveTimeSec(): Double {
         val anchor = timerAnchorMs
         return if (anchor != null) {
             timerBaseElapsedSec + ((SystemClock.elapsedRealtime() - anchor).coerceAtLeast(0L) / 1000.0)
         } else {
             _uiState.value.chronoDisplaySec
         }
+    }
+
+    fun onAppPaused() {
+        val st = _uiState.value
+        val ex = st.exercise ?: return
+        if (ex.isRevealed && !ex.isCompleted && ex.timer.state == "running") {
+            pauseOrResumeChrono()
+        }
+    }
+
+    fun selectTab(tab: MainTab) {
+        _uiState.update { it.copy(selectedTab = tab) }
+        if (tab == MainTab.Progress || tab == MainTab.History) {
+            refreshStatsSilently()
+        }
+    }
+
+    fun setHistoryFilter(filter: HistoryFilter) {
+        _uiState.update { it.copy(historyFilter = filter) }
+    }
+
+    fun clearSnackbar() = _uiState.update { it.copy(snackbarMessage = null) }
+    fun showSnackbar(msg: String) = _uiState.update { it.copy(snackbarMessage = msg) }
+    fun setShowTechniqueSheet(show: Boolean) = _uiState.update { it.copy(showTechniqueSheet = show) }
+    fun setShowDifficultySheet(show: Boolean) = _uiState.update { it.copy(showDifficultySheet = show) }
+    fun setShowSeedDialog(show: Boolean) = _uiState.update { it.copy(showSeedDialog = show) }
+    fun setShowToolGuideSheet(show: Boolean) = _uiState.update { it.copy(showToolGuideSheet = show) }
+    fun setShowResetDialog(show: Boolean) = _uiState.update { it.copy(showResetDialog = show) }
+    fun openFullscreenFormula(latex: String) = _uiState.update { it.copy(fullscreenFormulaLatex = latex) }
+    fun closeFullscreenFormula() = _uiState.update { it.copy(fullscreenFormulaLatex = null) }
+    fun toggleProofExpanded() = _uiState.update { it.copy(showProofExpanded = !it.showProofExpanded) }
+
+    fun toggleLanguage() {
+        val st = _uiState.value
+        val next = if (st.lang == "ar") "fr" else "ar"
+        repo.saveLang(st.username, next)
+        _uiState.update { it.copy(lang = next) }
+    }
+
+    fun setInstantSightMode(enabled: Boolean) {
+        repo.setInstantSightMode(enabled)
+        _uiState.update { it.copy(instantSightMode = enabled) }
     }
 
     private fun checkFocusLockBlocked(targetSeed: String? = null): Boolean {
@@ -419,39 +306,19 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
         return false
     }
 
-    fun logout() {
-        syncTimerFromExercise(null)
-        repo.clearSession()
-        val recent = repo.getRecentUsernames()
-        _uiState.update {
-            BacLimitsUiState(
-                lang = it.lang,
-                selectedChapter = it.selectedChapter,
-                recentUsers = recent,
-                showSystemKeyboard = it.showSystemKeyboard
-            )
-        }
-    }
-
     fun selectChapter(chapter: String) {
         val normalized = if (chapter == "sequences") "sequences" else "limits"
-        if (normalized == _uiState.value.selectedChapter && _uiState.value.exercise != null) {
-            return
-        }
+        if (normalized == _uiState.value.selectedChapter && _uiState.value.exercise != null) return
         if (checkFocusLockBlocked()) return
         repo.saveChapter(normalized)
         _uiState.update {
             it.copy(
                 selectedChapter = normalized,
-                selectedTechnique = "adaptive"
+                selectedTechnique = "adaptive",
+                selectedTools = emptyList()
             )
         }
-        loadNextExercise(
-            chapter = normalized,
-            technique = "adaptive",
-            difficulty = _uiState.value.selectedDifficulty,
-            seed = null
-        )
+        loadNextExercise(chapter = normalized, technique = "adaptive", difficulty = _uiState.value.selectedDifficulty, seed = null)
     }
 
     fun selectTechniqueAndLoad(technique: String) {
@@ -459,38 +326,24 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
         val nextChapter = if (technique == "adaptive") {
             _uiState.value.selectedChapter
         } else {
-            LimitsCasEngine.chapterOfTechnique(technique)
+            CurriculumCatalog.chapterOfTechnique(technique)
         }
         repo.saveChapter(nextChapter)
         _uiState.update {
             it.copy(
                 selectedChapter = nextChapter,
                 selectedTechnique = technique,
-                showTechniqueSheet = false
+                showTechniqueSheet = false,
+                selectedTools = emptyList()
             )
         }
-        loadNextExercise(
-            chapter = nextChapter,
-            technique = technique,
-            difficulty = _uiState.value.selectedDifficulty,
-            seed = null
-        )
+        loadNextExercise(chapter = nextChapter, technique = technique, difficulty = _uiState.value.selectedDifficulty, seed = null)
     }
 
     fun selectDifficultyAndLoad(difficulty: Int) {
         if (checkFocusLockBlocked()) return
-        _uiState.update {
-            it.copy(
-                selectedDifficulty = difficulty,
-                showDifficultySheet = false
-            )
-        }
-        loadNextExercise(
-            chapter = _uiState.value.selectedChapter,
-            technique = _uiState.value.selectedTechnique,
-            difficulty = difficulty,
-            seed = null
-        )
+        _uiState.update { it.copy(selectedDifficulty = difficulty, showDifficultySheet = false) }
+        loadNextExercise(chapter = _uiState.value.selectedChapter, technique = _uiState.value.selectedTechnique, difficulty = difficulty, seed = null)
     }
 
     fun loadNextExercise(
@@ -499,16 +352,15 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
         difficulty: Int = _uiState.value.selectedDifficulty,
         seed: String? = null
     ) {
-        val user = _uiState.value.username ?: return
-        val currentEx = _uiState.value.exercise
+        val st = _uiState.value
+        val currentEx = st.exercise
         if (!seed.isNullOrBlank() && currentEx != null && seed.equals(currentEx.seed, ignoreCase = true)) {
             _uiState.update { it.copy(showSeedDialog = false, selectedTab = MainTab.Practice) }
             return
         }
         if (checkFocusLockBlocked(seed)) return
-        if (_uiState.value.isLoadingExercise) return
+        if (st.isLoadingExercise || st.isInitializingEngine) return
 
-        val lang = _uiState.value.lang
         _uiState.update {
             it.copy(
                 isLoadingExercise = true,
@@ -518,14 +370,8 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
         }
 
         ioExecutor.execute {
-            val res = repo.nextExercise(
-                username = user,
-                chapter = chapter,
-                technique = technique,
-                difficulty = difficulty,
-                seed = seed,
-                lang = lang
-            )
+            val res = repo.nextExercise(st.username, chapter, technique, difficulty, seed, st.lang)
+            val freshStats = repo.stats(st.username)
             mainHandler.post {
                 res.onSuccess { ex ->
                     repo.saveChapter(ex.chapter)
@@ -534,21 +380,21 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                             isLoadingExercise = false,
                             selectedChapter = ex.chapter,
                             exercise = ex,
+                            selectedTools = emptyList(),
                             hintsShown = emptyList(),
                             lastGrade = null,
                             solution = null,
+                            showProofExpanded = false,
                             currentFluency = null,
-                            answerField = TextFieldValue(""),
-                            livePreviewLatex = ""
+                            stats = freshStats
                         )
                     }
                     syncTimerFromExercise(ex)
-                    refreshStatsSilently()
                 }.onFailure { err ->
                     _uiState.update {
                         it.copy(
                             isLoadingExercise = false,
-                            snackbarMessage = err.message ?: "Error loading exercise"
+                            snackbarMessage = err.message ?: "Error generating exercise"
                         )
                     }
                 }
@@ -557,354 +403,236 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun startExercise() {
-        val user = _uiState.value.username ?: return
-        val ex = _uiState.value.exercise ?: return
-        if (_uiState.value.isStartingExercise || ex.isRevealed) return
-
-        val lang = _uiState.value.lang
+        val st = _uiState.value
+        val ex = st.exercise ?: return
+        if (st.isStartingExercise || ex.isRevealed) return
         _uiState.update { it.copy(isStartingExercise = true) }
         ioExecutor.execute {
-            val res = repo.startExercise(user, ex.seed, lang)
+            val res = repo.startExercise(st.username, ex)
             mainHandler.post {
                 res.onSuccess { started ->
-                    _uiState.update {
-                        it.copy(
-                            isStartingExercise = false,
-                            exercise = started
-                        )
-                    }
+                    _uiState.update { it.copy(isStartingExercise = false, exercise = started) }
                     syncTimerFromExercise(started)
-                    refreshStatsSilently()
                 }.onFailure { err ->
-                    _uiState.update {
-                        it.copy(
-                            isStartingExercise = false,
-                            snackbarMessage = err.message ?: "Error starting exercise"
-                        )
-                    }
+                    _uiState.update { it.copy(isStartingExercise = false, snackbarMessage = err.message) }
                 }
             }
         }
     }
 
     fun pauseOrResumeChrono() {
-        val user = _uiState.value.username ?: return
-        val ex = _uiState.value.exercise ?: return
-        if (_uiState.value.isPausingExercise || !ex.isRevealed || ex.isCompleted) return
-
-        val lang = _uiState.value.lang
+        val st = _uiState.value
+        val ex = st.exercise ?: return
+        if (st.isPausingExercise || !ex.isRevealed || ex.isCompleted) return
         val isPaused = ex.timer.state == "paused"
         _uiState.update { it.copy(isPausingExercise = true) }
-
         ioExecutor.execute {
             if (isPaused) {
-                val res = repo.startExercise(user, ex.seed, lang)
+                val res = repo.startExercise(st.username, ex)
                 mainHandler.post {
                     res.onSuccess { resumed ->
-                        _uiState.update {
-                            it.copy(
-                                isPausingExercise = false,
-                                exercise = resumed
-                            )
-                        }
+                        _uiState.update { it.copy(isPausingExercise = false, exercise = resumed) }
                         syncTimerFromExercise(resumed)
-                    }.onFailure { err ->
-                        _uiState.update {
-                            it.copy(
-                                isPausingExercise = false,
-                                snackbarMessage = err.message ?: "Error resuming timer"
-                            )
-                        }
+                    }.onFailure {
+                        _uiState.update { it.copy(isPausingExercise = false) }
                     }
                 }
             } else {
-                val res = repo.pauseExercise(user, ex.seed, lang)
+                val res = repo.pauseExercise(st.username, ex.seed)
                 mainHandler.post {
                     res.onSuccess { paused ->
-                        val updatedEx = ex.copy(
-                            isRevealed = paused.isRevealed,
-                            isCompleted = paused.isCompleted,
-                            timer = paused.timer
-                        )
-                        _uiState.update {
-                            it.copy(
-                                isPausingExercise = false,
-                                exercise = updatedEx
-                            )
-                        }
-                        syncTimerFromExercise(updatedEx)
-                    }.onFailure { err ->
-                        _uiState.update {
-                            it.copy(
-                                isPausingExercise = false,
-                                snackbarMessage = err.message ?: "Error pausing timer"
-                            )
-                        }
+                        val updated = ex.copy(isRevealed = paused.isRevealed, isCompleted = paused.isCompleted, timer = paused.timer)
+                        _uiState.update { it.copy(isPausingExercise = false, exercise = updated) }
+                        syncTimerFromExercise(updated)
+                    }.onFailure {
+                        _uiState.update { it.copy(isPausingExercise = false) }
                     }
                 }
             }
         }
+    }
+
+    fun toggleToolSelection(toolId: String) {
+        val st = _uiState.value
+        val ex = st.exercise ?: return
+        if (!ex.isRevealed || ex.isCompleted) return
+
+        // Resume timer automatically when student interacts after a wrong retry pause
+        if (ex.timer.state == "paused") {
+            pauseOrResumeChrono()
+        }
+
+        _uiState.update { cur ->
+            val list = cur.selectedTools
+            val next = if (toolId in list) list - toolId else list + toolId
+            cur.copy(selectedTools = next)
+        }
+    }
+
+    fun moveToolEarlier(toolId: String) {
+        _uiState.update { cur ->
+            val list = cur.selectedTools.toMutableList()
+            val idx = list.indexOf(toolId)
+            if (idx > 0) {
+                list[idx] = list[idx - 1]
+                list[idx - 1] = toolId
+            }
+            cur.copy(selectedTools = list)
+        }
+    }
+
+    fun moveToolLater(toolId: String) {
+        _uiState.update { cur ->
+            val list = cur.selectedTools.toMutableList()
+            val idx = list.indexOf(toolId)
+            if (idx in 0 until list.lastIndex) {
+                list[idx] = list[idx + 1]
+                list[idx + 1] = toolId
+            }
+            cur.copy(selectedTools = list)
+        }
+    }
+
+    fun removeSelectedTool(toolId: String) {
+        _uiState.update { cur -> cur.copy(selectedTools = cur.selectedTools - toolId) }
+    }
+
+    fun clearSelectedTools() {
+        _uiState.update { it.copy(selectedTools = emptyList()) }
     }
 
     fun requestNextHint() {
-        val user = _uiState.value.username ?: return
-        val ex = _uiState.value.exercise ?: return
-        if (!ex.isRevealed) return
-        val currentIdx = _uiState.value.hintsShown.size
-        if (_uiState.value.isLoadingHint || currentIdx >= ex.totalHints) return
-
-        val lang = _uiState.value.lang
+        val st = _uiState.value
+        val ex = st.exercise ?: return
+        if (!ex.isRevealed || ex.isCompleted) return
+        val idx = st.hintsShown.size
+        if (st.isLoadingHint || idx >= ex.totalHints) return
         _uiState.update { it.copy(isLoadingHint = true) }
         ioExecutor.execute {
-            val res = repo.requestHint(user, ex.seed, currentIdx, lang)
+            val res = repo.requestHint(st.username, ex.seed, idx)
             mainHandler.post {
                 res.onSuccess { hint ->
-                    _uiState.update {
-                        it.copy(
-                            isLoadingHint = false,
-                            hintsShown = it.hintsShown + hint
-                        )
-                    }
+                    _uiState.update { it.copy(isLoadingHint = false, hintsShown = it.hintsShown + hint) }
                 }.onFailure { err ->
-                    _uiState.update {
-                        it.copy(
-                            isLoadingHint = false,
-                            snackbarMessage = err.message ?: "Error loading hint"
-                        )
-                    }
+                    _uiState.update { it.copy(isLoadingHint = false, snackbarMessage = err.message) }
                 }
             }
         }
     }
 
-    fun submitAnswer() {
-        val user = _uiState.value.username ?: return
-        val ex = _uiState.value.exercise ?: return
-        if (!ex.isRevealed || ex.isCompleted) return
-        val answerText = _uiState.value.answerField.text.trim()
-        if (_uiState.value.isSubmitting || answerText.isEmpty()) return
+    fun submitStrategy() {
+        val st = _uiState.value
+        val ex = st.exercise ?: return
+        if (!ex.isRevealed || ex.isCompleted || st.isSubmitting || st.selectedTools.isEmpty()) return
 
-        val lang = _uiState.value.lang
-        val elapsedSec = currentClientSolveTimeSec()
+        val elapsed = currentSolveTimeSec()
+        val chosen = st.selectedTools
         _uiState.update { it.copy(isSubmitting = true) }
+
         ioExecutor.execute {
-            val res = repo.submitAnswer(user, ex.seed, answerText, elapsedSec, _uiState.value.stats, lang)
+            val res = repo.submitStrategy(st.username, ex, chosen, elapsed)
             mainHandler.post {
-                res.onSuccess { submitResult ->
-                    val completedNow = submitResult.isCompleted || ex.isCompleted || submitResult.grade.isCorrect
-                    val nextTimer = submitResult.timer ?: ex.timer.copy(
-                        state = if (completedNow) "completed" else ex.timer.state,
-                        elapsedSec = elapsedSec,
-                        liveElapsedSec = elapsedSec
+                res.onSuccess { sr ->
+                    val completedNow = sr.isCompleted || sr.grade.isCorrect
+                    val nextTimer = sr.timer ?: ex.timer.copy(
+                        state = if (completedNow) "completed" else "paused",
+                        elapsedSec = elapsed,
+                        liveElapsedSec = elapsed
                     )
-                    val updatedEx = ex.copy(
-                        isCompleted = completedNow,
-                        timer = nextTimer
-                    )
+                    val updatedEx = ex.copy(isCompleted = completedNow, timer = nextTimer)
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
                             exercise = updatedEx,
-                            lastGrade = submitResult.grade,
-                            stats = submitResult.stats ?: it.stats,
-                            solution = submitResult.solution ?: it.solution,
-                            currentFluency = submitResult.fluency ?: it.currentFluency
+                            lastGrade = sr.grade,
+                            stats = sr.stats ?: it.stats,
+                            solution = sr.solution ?: it.solution,
+                            showProofExpanded = false,
+                            currentFluency = sr.fluency ?: it.currentFluency
                         )
                     }
                     syncTimerFromExercise(updatedEx)
-                    refreshStatsSilently()
                 }.onFailure { err ->
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            snackbarMessage = err.message ?: "Error submitting answer"
-                        )
-                    }
+                    _uiState.update { it.copy(isSubmitting = false, snackbarMessage = err.message) }
                 }
             }
         }
     }
 
-    fun openSolutionSheet() {
-        val ex = _uiState.value.exercise ?: return
-        if (!ex.isRevealed) return
-        _uiState.update { it.copy(showSolutionSheet = true) }
-        val user = _uiState.value.username ?: return
-        if (_uiState.value.solution != null || _uiState.value.isLoadingSolution) return
-
-        val lang = _uiState.value.lang
+    fun revealSolution() {
+        val st = _uiState.value
+        val ex = st.exercise ?: return
+        if (!ex.isRevealed || st.isLoadingSolution || st.solution != null) return
         _uiState.update { it.copy(isLoadingSolution = true) }
         ioExecutor.execute {
-            val res = repo.requestSolution(user, ex.seed, _uiState.value.stats, lang)
+            val res = repo.requestSolution(st.username, ex)
             mainHandler.post {
-                res.onSuccess { solRes ->
+                res.onSuccess { sr ->
                     val updatedEx = ex.copy(
-                        isCompleted = solRes.isCompleted,
-                        fullLimitLatex = solRes.fullLimitLatex ?: ex.fullLimitLatex,
-                        timer = solRes.timer ?: ex.timer.copy(state = "completed")
+                        isCompleted = true,
+                        timer = sr.timer ?: ex.timer.copy(state = "completed")
                     )
                     _uiState.update {
                         it.copy(
                             isLoadingSolution = false,
                             exercise = updatedEx,
-                            solution = solRes.solution,
-                            stats = solRes.stats ?: it.stats,
-                            currentFluency = solRes.fluency ?: it.currentFluency
+                            solution = sr.solution,
+                            showProofExpanded = false,
+                            stats = sr.stats ?: it.stats,
+                            currentFluency = sr.fluency ?: it.currentFluency
                         )
                     }
                     syncTimerFromExercise(updatedEx)
-                    refreshStatsSilently()
                 }.onFailure { err ->
-                    _uiState.update {
-                        it.copy(
-                            isLoadingSolution = false,
-                            snackbarMessage = err.message ?: "Error loading solution"
-                        )
-                    }
+                    _uiState.update { it.copy(isLoadingSolution = false, snackbarMessage = err.message) }
                 }
             }
         }
     }
 
     fun refreshStatsSilently() {
-        val user = _uiState.value.username ?: return
-        val lang = _uiState.value.lang
+        val user = _uiState.value.username
         ioExecutor.execute {
-            val res = repo.stats(user, _uiState.value.stats, lang)
-            res.onSuccess { fresh ->
-                mainHandler.post {
-                    _uiState.update { it.copy(stats = fresh) }
+            val fresh = repo.stats(user)
+            mainHandler.post {
+                _uiState.update { it.copy(stats = fresh) }
+            }
+        }
+    }
+
+    fun resetProgress() {
+        val st = _uiState.value
+        val msg = AppStrings.forLang(st.lang).progressResetDone
+        _uiState.update { it.copy(showResetDialog = false) }
+        syncTimerFromExercise(null)
+        ioExecutor.execute {
+            val freshStats = repo.resetProgress(st.username)
+            val exRes = repo.nextExercise(st.username, st.selectedChapter, "adaptive", 0, null, st.lang)
+            val freshEx = exRes.getOrNull()
+            val afterStats = repo.stats(st.username)
+            mainHandler.post {
+                _uiState.update {
+                    it.copy(
+                        selectedTechnique = "adaptive",
+                        selectedDifficulty = 0,
+                        exercise = freshEx,
+                        selectedTools = emptyList(),
+                        hintsShown = emptyList(),
+                        lastGrade = null,
+                        solution = null,
+                        showProofExpanded = false,
+                        currentFluency = null,
+                        stats = afterStats.takeIf { s -> s.masteryByTechnique.isNotEmpty() } ?: freshStats,
+                        snackbarMessage = msg
+                    )
                 }
+                syncTimerFromExercise(freshEx)
             }
         }
-    }
-
-    fun syncAndReloadAccount() {
-        if (_uiState.value.isSyncingAccount) return
-        _uiState.update { it.copy(isSyncingAccount = true) }
-
-        syncManager.triggerSyncNow(forceHealth = true) { _ ->
-            val user = _uiState.value.username
-            val lang = _uiState.value.lang
-            if (user == null) {
-                mainHandler.post {
-                    _uiState.update { it.copy(isSyncingAccount = false) }
-                }
-                return@triggerSyncNow
-            }
-            ioExecutor.execute {
-                val statsRes = repo.stats(user, _uiState.value.stats, lang)
-                val resumeRes = repo.resume(user, lang).getOrNull()
-                mainHandler.post {
-                    val resumedEx = resumeRes?.exercise
-                    val isCompleted = resumeRes == null || !resumeRes.hasExercise || resumedEx == null ||
-                            resumedEx.isCompleted || resumeRes.lastGrade?.isCorrect == true || resumeRes.solution != null
-                    var syncedExToTick: ExerciseData? = null
-                    _uiState.update { state ->
-                        val nextStats = statsRes.getOrNull() ?: state.stats
-                        if (!isCompleted && state.exercise == null && resumedEx != null) {
-                            val ans = resumeRes.studentAnswer
-                            syncedExToTick = resumedEx
-                            state.copy(
-                                isSyncingAccount = false,
-                                stats = nextStats,
-                                selectedChapter = resumedEx.chapter,
-                                exercise = resumedEx,
-                                hintsShown = resumeRes.hints,
-                                lastGrade = resumeRes.lastGrade,
-                                solution = resumeRes.solution,
-                                currentFluency = resumeRes.fluency,
-                                answerField = TextFieldValue(ans, TextRange(ans.length)),
-                                livePreviewLatex = LatexFormatter.asciiToPreviewLatex(ans)
-                            )
-                        } else {
-                            state.copy(
-                                isSyncingAccount = false,
-                                stats = nextStats
-                            )
-                        }
-                    }
-                    syncedExToTick?.let { syncTimerFromExercise(it) }
-                }
-            }
-        }
-    }
-
-    fun saveServerConfig(url: String, token: String) {
-        syncManager.saveSyncConfig(url, token, triggerSync = false)
-        syncAndReloadAccount()
-    }
-
-    fun resetDefaultServer() {
-        syncManager.resetToDefaultServer(triggerSync = false)
-        syncAndReloadAccount()
-    }
-
-    fun updateAnswerField(value: TextFieldValue) {
-        val preview = LatexFormatter.asciiToPreviewLatex(value.text)
-        _uiState.update {
-            it.copy(
-                answerField = value,
-                livePreviewLatex = preview
-            )
-        }
-    }
-
-    fun insertMathToken(token: String, cursorBackOffset: Int = 0) {
-        val current = _uiState.value.answerField
-        val text = current.text
-        val start = minOf(current.selection.start, current.selection.end).coerceIn(0, text.length)
-        val end = maxOf(current.selection.start, current.selection.end).coerceIn(0, text.length)
-
-        val nextText = text.substring(0, start) + token + text.substring(end)
-        val nextCursor = (start + token.length - cursorBackOffset).coerceIn(0, nextText.length)
-        updateAnswerField(TextFieldValue(nextText, TextRange(nextCursor)))
-    }
-
-    fun backspaceMathInput() {
-        val current = _uiState.value.answerField
-        val text = current.text
-        if (text.isEmpty()) return
-
-        val start = minOf(current.selection.start, current.selection.end).coerceIn(0, text.length)
-        val end = maxOf(current.selection.start, current.selection.end).coerceIn(0, text.length)
-
-        if (start != end) {
-            val nextText = text.substring(0, start) + text.substring(end)
-            updateAnswerField(TextFieldValue(nextText, TextRange(start)))
-            return
-        }
-
-        if (start <= 0) return
-
-        // Delete multi-char function prefixes as a clean single unit when cursor sits right after "("
-        val prefixDeletes = listOf(
-            "sin()", "cos()", "tan()", "ln()", "exp()", "abs()", "e^()",
-            "sqrt(", "cbrt(", "qdrt(", "⁴√(",
-            "sin(", "cos(", "tan(", "ln(", "exp(", "abs(", "e^(", "√(", "∛("
-        )
-        val before = text.substring(0, start)
-        for (p in prefixDeletes) {
-            if (before.endsWith(p)) {
-                val delStart = start - p.length
-                val nextText = text.substring(0, delStart) + text.substring(end)
-                updateAnswerField(TextFieldValue(nextText, TextRange(delStart)))
-                return
-            }
-        }
-
-        val delStart = Character.offsetByCodePoints(text, start, -1)
-        val nextText = text.substring(0, delStart) + text.substring(end)
-        updateAnswerField(TextFieldValue(nextText, TextRange(delStart)))
-    }
-
-    fun clearMathInput() {
-        updateAnswerField(TextFieldValue("", TextRange.Zero))
     }
 
     override fun onCleared() {
         mainHandler.removeCallbacks(timerTickRunnable)
-        syncManager.stopMonitoring()
         ioExecutor.shutdownNow()
         super.onCleared()
     }

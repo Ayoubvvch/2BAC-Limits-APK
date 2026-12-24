@@ -1,11 +1,13 @@
 package com.ayoub.baclimits.ui.screens
 
+import android.graphics.Color as AndroidColor
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,32 +17,37 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Keyboard
-import androidx.compose.material.icons.rounded.KeyboardHide
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.ZoomOutMap
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -50,38 +57,33 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalTextInputService
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ayoub.baclimits.data.StrategyBlueprint
+import com.ayoub.baclimits.data.StrategyTool
 import com.ayoub.baclimits.ui.BacLimitsUiState
 import com.ayoub.baclimits.ui.components.KaTeXFormulaView
 import com.ayoub.baclimits.ui.components.KaTeXProseView
 import com.ayoub.baclimits.ui.components.KaTeXStepsView
-import com.ayoub.baclimits.ui.components.MathKeypad
 import com.ayoub.baclimits.ui.i18n.AppStrings
 import com.ayoub.baclimits.ui.theme.OledColors
 import java.util.Locale
@@ -91,6 +93,14 @@ private fun formatChronoClock(seconds: Double): String {
     val mins = totalSec / 60
     val secs = totalSec % 60
     return String.format(Locale.US, "%02d:%02d", mins, secs)
+}
+
+internal fun parseAccentColor(hex: String, fallback: Color = OledColors.Primary): Color {
+    return try {
+        Color(AndroidColor.parseColor(hex))
+    } catch (_: Exception) {
+        fallback
+    }
 }
 
 @Composable
@@ -105,14 +115,16 @@ fun PracticeScreen(
     onStartExercise: () -> Unit,
     onPauseOrResumeChrono: () -> Unit,
     onOpenFullscreenFormula: (String) -> Unit,
+    onToggleTool: (String) -> Unit,
+    onMoveToolEarlier: (String) -> Unit,
+    onMoveToolLater: (String) -> Unit,
+    onRemoveTool: (String) -> Unit,
+    onClearPlan: () -> Unit,
+    onSubmitStrategy: () -> Unit,
     onRequestHint: () -> Unit,
-    onOpenSolution: () -> Unit,
-    onAnswerChange: (TextFieldValue) -> Unit,
-    onInsertToken: (String, Int) -> Unit,
-    onBackspace: () -> Unit,
-    onClear: () -> Unit,
-    onSubmitAnswer: () -> Unit,
-    onToggleSystemKeyboard: () -> Unit,
+    onRevealSolution: () -> Unit,
+    onToggleProof: () -> Unit,
+    onOpenToolGuide: () -> Unit,
     onSeedCopied: (String) -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
@@ -120,28 +132,28 @@ fun PracticeScreen(
     var formulaOverflows by remember(ui.exercise?.seed) { mutableStateOf(false) }
 
     val ex = ui.exercise
+    val isRtl = ui.lang == "ar"
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(OledColors.Background)
-            .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        // Chapter Switcher Segmented Bar (Limites / Suites)
+        // Chapter Switcher (Limites / Suites)
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(13.dp),
             color = OledColors.Surface,
             border = BorderStroke(1.dp, OledColors.Border)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 ChapterTabPill(
                     label = strings.chapterLimits,
@@ -160,159 +172,98 @@ fun PracticeScreen(
             }
         }
 
-        // Control Strip Row 1: Technique + Difficulty selectors
+        // Compact Control Strip: Technique | Difficulty | New | Seed
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             SelectorChip(
                 text = strings.techniques[ui.selectedTechnique] ?: ui.selectedTechnique,
                 icon = Icons.Rounded.Tune,
-                modifier = Modifier.weight(1.35f),
+                modifier = Modifier.weight(1.3f),
                 onClick = onOpenTechniqueSheet
             )
             SelectorChip(
-                text = strings.difficulties[ui.selectedDifficulty] ?: ui.selectedDifficulty.toString(),
+                text = strings.diffBadges[ui.selectedDifficulty] ?: (strings.difficulties[ui.selectedDifficulty] ?: ""),
                 icon = null,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(0.9f),
                 onClick = onOpenDifficultySheet
             )
-        }
-
-        // Control Strip Row 2: New Exercise + Seed Code
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Button(
-                onClick = onNewExercise,
-                enabled = !ui.isLoadingExercise,
+            Surface(
                 modifier = Modifier
-                    .weight(1f)
-                    .height(44.dp),
-                shape = RoundedCornerShape(13.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (ui.isFocusLocked) OledColors.SurfaceElevated else OledColors.Primary,
-                    contentColor = if (ui.isFocusLocked) OledColors.Amber else Color.White
-                ),
-                border = if (ui.isFocusLocked) BorderStroke(1.dp, OledColors.Amber.copy(alpha = 0.45f)) else null
+                    .size(40.dp)
+                    .clickable { onOpenSeedDialog() },
+                shape = RoundedCornerShape(12.dp),
+                color = OledColors.Surface,
+                border = BorderStroke(1.dp, OledColors.BorderStrong)
             ) {
-                if (ui.isLoadingExercise) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = Color.White
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                } else {
+                Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = if (ui.isFocusLocked) Icons.Rounded.Lock else Icons.Rounded.AutoAwesome,
-                        contentDescription = null,
-                        modifier = Modifier.size(17.dp)
+                        imageVector = Icons.Rounded.Tag,
+                        contentDescription = strings.seedCodeBtn,
+                        tint = OledColors.Teal,
+                        modifier = Modifier.size(18.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
                 }
-                Text(
-                    text = if (ui.isLoadingExercise) strings.loadingExercise else if (ui.isFocusLocked) "${strings.newExercise} (${strings.focusLockShort})" else strings.newExercise,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
-
-            OutlinedButton(
-                onClick = onOpenSeedDialog,
-                modifier = Modifier.height(44.dp),
-                shape = RoundedCornerShape(13.dp),
-                border = BorderStroke(1.dp, OledColors.BorderStrong),
-                contentPadding = PaddingValues(horizontal = 14.dp)
+            Surface(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clickable { onOpenToolGuide() },
+                shape = RoundedCornerShape(12.dp),
+                color = OledColors.Surface,
+                border = BorderStroke(1.dp, OledColors.BorderStrong)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Tag,
-                    contentDescription = null,
-                    tint = OledColors.Teal,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = strings.seedCodeBtn,
-                    color = OledColors.TextPrimary,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.HelpOutline,
+                        contentDescription = strings.toolGuideTitle,
+                        tint = OledColors.Amber,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
 
-        // Focus Lock Warning Strip
-        if (ui.isFocusLocked) {
+        // Coach Insight Banner
+        val coach = ex?.coach
+        val coachReason = coach?.reason?.get(ui.lang).orEmpty()
+        if (coach != null && coachReason.isNotBlank()) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                color = OledColors.AmberSoft,
-                border = BorderStroke(1.dp, OledColors.Amber.copy(alpha = 0.35f))
+                color = OledColors.TealSoft,
+                border = BorderStroke(1.dp, OledColors.Teal.copy(alpha = 0.35f))
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Lock,
-                        contentDescription = null,
-                        tint = OledColors.Amber,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Surface(
+                        color = OledColors.Background.copy(alpha = 0.5f),
+                        shape = RoundedCornerShape(7.dp)
+                    ) {
+                        Text(
+                            text = strings.coachModes[coach.mode] ?: coach.mode,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = OledColors.Teal,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
                     Text(
-                        text = strings.focusLockBanner,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = OledColors.Amber,
+                        text = coachReason,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = OledColors.TextPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
                 }
             }
         }
 
-        // Adaptive Coach Insight Banner
-        val coach = ex?.coach
-        val coachReasonText = coach?.reason?.get(ui.lang).orEmpty()
-        if (coach != null && coachReasonText.isNotBlank()) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = OledColors.TealSoft,
-                border = BorderStroke(1.dp, OledColors.Teal.copy(alpha = 0.35f))
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Surface(
-                        color = OledColors.Background.copy(alpha = 0.45f),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text(
-                            text = strings.coachModes[coach.mode] ?: coach.mode,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = OledColors.Teal,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
-                    Box(modifier = Modifier.weight(1f)) {
-                        KaTeXProseView(
-                            text = coachReasonText,
-                            lang = ui.lang,
-                            fontPx = 13f,
-                            colorHex = "#e2e8f0",
-                            fallbackColor = OledColors.TextPrimary,
-                            minHeightDp = 20
-                        )
-                    }
-                }
-            }
-        }
-
-        // Focal Exercise Card
         if (ex != null) {
             val diffColor = when (ex.difficulty) {
                 3 -> OledColors.Red
@@ -325,60 +276,87 @@ fun PracticeScreen(
                 else -> OledColors.GreenSoft
             }
 
+            // Focal Limit Card
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = OledColors.Surface,
                 border = BorderStroke(1.dp, OledColors.BorderStrong)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Metadata + Seed + Expand Icon (Zoom visible only after Start reveals formula)
+                    // Top Row: Difficulty + Chrono + Seed Copy + Expand
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(
-                            modifier = Modifier.weight(1f),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Surface(
-                                color = OledColors.PrimarySoft,
-                                shape = RoundedCornerShape(99.dp),
-                                border = BorderStroke(1.dp, OledColors.Primary.copy(alpha = 0.4f))
-                            ) {
-                                Text(
-                                    text = strings.techniques[ex.technique] ?: ex.technique,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFF93C5FD),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                                )
-                            }
-                            Surface(
-                                color = diffBg,
-                                shape = RoundedCornerShape(99.dp)
-                            ) {
+                            Surface(color = diffBg, shape = RoundedCornerShape(99.dp)) {
                                 Text(
                                     text = strings.diffBadges[ex.difficulty] ?: "L${ex.difficulty}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = diffColor,
-                                    maxLines = 1,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
+                            }
+
+                            val tState = ex.timer.state
+                            val chronoColor = when (tState) {
+                                "running" -> OledColors.Primary
+                                "paused" -> OledColors.Amber
+                                "completed" -> OledColors.Green
+                                else -> OledColors.TextSecondary
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(99.dp),
+                                color = OledColors.SurfaceElevated,
+                                border = BorderStroke(1.dp, chronoColor.copy(alpha = 0.35f)),
+                                modifier = Modifier.clickable(enabled = ex.isRevealed && !ex.isCompleted) {
+                                    onPauseOrResumeChrono()
+                                }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (tState == "paused") Icons.Rounded.PlayArrow
+                                        else if (tState == "running") Icons.Rounded.Pause
+                                        else Icons.Rounded.Timer,
+                                        contentDescription = null,
+                                        tint = chronoColor,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = formatChronoClock(ui.chronoDisplaySec),
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = chronoColor
+                                    )
+                                    if (!ex.isCompleted) {
+                                        Text(
+                                            text = "≤${ex.targetFastSec}s",
+                                            fontSize = 10.sp,
+                                            color = OledColors.TextMuted
+                                        )
+                                    }
+                                }
                             }
                         }
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(7.dp),
                                 color = OledColors.SurfaceElevated,
                                 border = BorderStroke(1.dp, OledColors.Border),
                                 modifier = Modifier.clickable {
@@ -388,150 +366,35 @@ fun PracticeScreen(
                                 }
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.ContentCopy,
                                         contentDescription = null,
-                                        tint = OledColors.TextSecondary,
-                                        modifier = Modifier.size(12.dp)
+                                        tint = OledColors.TextMuted,
+                                        modifier = Modifier.size(11.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Spacer(modifier = Modifier.width(3.dp))
                                     Text(
-                                        text = ex.seed.takeLast(8),
+                                        text = ex.seed.takeLast(6),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontFamily = FontFamily.Monospace,
-                                        color = OledColors.TextSecondary,
-                                        maxLines = 1
+                                        color = OledColors.TextMuted,
+                                        fontSize = 10.sp
                                     )
                                 }
                             }
-
                             if (ex.isRevealed && ex.fullLimitLatex.isNotBlank()) {
-                                Spacer(modifier = Modifier.width(4.dp))
                                 IconButton(
                                     onClick = { onOpenFullscreenFormula(ex.fullLimitLatex) },
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(28.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.ZoomOutMap,
                                         contentDescription = strings.expandFormula,
                                         tint = OledColors.Primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Chrono Stopwatch Header Strip
-                    val tState = ex.timer.state
-                    val chronoAccent = when (tState) {
-                        "running" -> OledColors.Primary
-                        "paused" -> OledColors.Amber
-                        "completed" -> OledColors.Green
-                        else -> OledColors.TextSecondary
-                    }
-                    val chronoLabel = when (tState) {
-                        "running" -> strings.chronoRunningStatus
-                        "paused" -> strings.chronoPausedStatus
-                        "completed" -> strings.chronoCompletedStatus
-                        else -> strings.chronoReadyStatus
-                    }
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        color = OledColors.SurfaceElevated,
-                        border = BorderStroke(1.dp, chronoAccent.copy(alpha = 0.35f))
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(7.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Timer,
-                                    contentDescription = null,
-                                    tint = chronoAccent,
-                                    modifier = Modifier.size(17.dp)
-                                )
-                                Text(
-                                    text = formatChronoClock(ui.chronoDisplaySec),
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = chronoAccent
-                                )
-                                Column {
-                                    Text(
-                                        text = chronoLabel,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = OledColors.TextPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    if (!ex.isCompleted) {
-                                        Text(
-                                            text = "${strings.targetTimePrefix}: ${ex.timer.targetFastSec}s",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = OledColors.TextMuted,
-                                            fontSize = 10.sp
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (ex.isRevealed && !ex.isCompleted) {
-                                val isPaused = tState == "paused"
-                                FilledTonalButton(
-                                    onClick = onPauseOrResumeChrono,
-                                    enabled = !ui.isPausingExercise,
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = if (isPaused) OledColors.PrimarySoft else OledColors.AmberSoft,
-                                        contentColor = if (isPaused) Color(0xFF93C5FD) else OledColors.Amber
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    modifier = Modifier.height(32.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = if (isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = if (isPaused) strings.resumeChronoBtn else strings.pauseChronoBtn,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            } else if (ex.isCompleted && ui.currentFluency != null) {
-                                val flu = ui.currentFluency
-                                val (fluBg, fluColor) = when (flu.code) {
-                                    "fast" -> OledColors.GreenSoft to OledColors.Green
-                                    "good" -> OledColors.TealSoft to OledColors.Teal
-                                    "slow", "assisted" -> OledColors.AmberSoft to OledColors.Amber
-                                    else -> OledColors.RedSoft to OledColors.Red
-                                }
-                                Surface(
-                                    color = fluBg,
-                                    shape = RoundedCornerShape(99.dp),
-                                    border = BorderStroke(1.dp, fluColor.copy(alpha = 0.45f))
-                                ) {
-                                    Text(
-                                        text = flu.label.get(ui.lang).ifBlank { strings.fluencyLabels[flu.code] ?: flu.code },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = fluColor,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
                             }
@@ -539,133 +402,116 @@ fun PracticeScreen(
                     }
 
                     if (!ex.isRevealed) {
-                        // Hidden Start Gate Card
+                        // Optional Start Gate Mode
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(15.dp),
+                            shape = RoundedCornerShape(14.dp),
                             color = OledColors.Background,
                             border = BorderStroke(1.dp, OledColors.Primary.copy(alpha = 0.45f))
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 20.dp),
+                                    .padding(horizontal = 14.dp, vertical = 18.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Lock,
-                                    contentDescription = null,
-                                    tint = OledColors.Primary,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                                Text(
-                                    text = strings.startGateTitle,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = OledColors.TextPrimary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = strings.startGateDesc,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = OledColors.TextSecondary
-                                )
+                                Icon(Icons.Rounded.Lock, contentDescription = null, tint = OledColors.Primary, modifier = Modifier.size(26.dp))
+                                Text(strings.startGateTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(strings.startGateDesc, style = MaterialTheme.typography.bodySmall, color = OledColors.TextSecondary, textAlign = TextAlign.Center)
                                 Button(
                                     onClick = onStartExercise,
                                     enabled = !ui.isStartingExercise,
-                                    shape = RoundedCornerShape(13.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = OledColors.Primary,
-                                        contentColor = Color.White
-                                    ),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(46.dp)
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = OledColors.Primary),
+                                    modifier = Modifier.fillMaxWidth().height(44.dp)
                                 ) {
-                                    if (ui.isStartingExercise) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(18.dp),
-                                            strokeWidth = 2.dp,
-                                            color = Color.White
-                                        )
-                                    } else {
-                                        Icon(
-                                            imageVector = Icons.Rounded.PlayArrow,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = strings.startExerciseBtn,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 15.sp
-                                        )
-                                    }
+                                    Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(strings.startExerciseBtn, fontWeight = FontWeight.ExtraBold)
                                 }
                             }
                         }
                     } else {
-                        val promptText = ex.prompt?.get(ui.lang)?.takeIf { it.isNotBlank() }
-                            ?: if (ex.chapter == "sequences") strings.promptCalculateSequence else strings.promptCalculateLimit
+                        // Prompt line (short, sharp, mental-recognition focus)
+                        val promptLine = if (ex.chapter == "sequences") {
+                            val seqPrompt = ex.prompt?.get(ui.lang).orEmpty()
+                            if (seqPrompt.isNotBlank()) seqPrompt else strings.mentalQuestionSequences
+                        } else {
+                            strings.mentalQuestionLimits
+                        }
                         KaTeXProseView(
-                            text = promptText,
+                            text = promptLine,
                             lang = ui.lang,
-                            fontPx = 13.5f,
+                            fontPx = 12.5f,
                             colorHex = "#9ca3af",
                             fallbackColor = OledColors.TextSecondary,
-                            minHeightDp = 20
+                            minHeightDp = 18
                         )
 
-                        // Adaptive Math Formula Box (Never clips, fits or left-anchors cleanly + tap to zoom)
+                        // Large crisp OLED KaTeX Formula Canvas
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(15.dp),
+                            shape = RoundedCornerShape(14.dp),
                             color = OledColors.Background,
                             border = BorderStroke(
                                 1.dp,
-                                if (formulaOverflows) OledColors.Primary.copy(alpha = 0.45f) else OledColors.Border
+                                if (formulaOverflows) OledColors.Primary.copy(alpha = 0.5f) else OledColors.Border
                             )
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 8.dp, vertical = 10.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    .padding(horizontal = 6.dp, vertical = 10.dp)
                             ) {
                                 KaTeXFormulaView(
                                     latex = ex.fullLimitLatex,
                                     displayMode = true,
-                                    fontPx = 21f,
-                                    minScale = 0.72f,
+                                    fontPx = 22f,
+                                    minScale = 0.68f,
                                     centerWhenFits = true,
-                                    minHeightDp = 72,
+                                    minHeightDp = 76,
                                     onOverflowChanged = { formulaOverflows = it },
                                     onTap = { onOpenFullscreenFormula(ex.fullLimitLatex) }
                                 )
-
                                 if (formulaOverflows) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clickable { onOpenFullscreenFormula(ex.fullLimitLatex) }
-                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                            .padding(top = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.Center
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.SwapHoriz,
-                                            contentDescription = null,
-                                            tint = OledColors.Teal,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = strings.scrollHint,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = OledColors.Teal
-                                        )
+                                        Icon(Icons.Rounded.SwapHoriz, contentDescription = null, tint = OledColors.Teal, modifier = Modifier.size(13.dp))
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text(strings.scrollHint, style = MaterialTheme.typography.labelSmall, color = OledColors.Teal)
                                     }
                                 }
+                            }
+                        }
+
+                        // Completed fluency pill
+                        if (ex.isCompleted && ui.currentFluency != null) {
+                            val flu = ui.currentFluency
+                            val (fluBg, fluColor) = when (flu.code) {
+                                "fast" -> OledColors.GreenSoft to OledColors.Green
+                                "good" -> OledColors.TealSoft to OledColors.Teal
+                                "slow", "assisted" -> OledColors.AmberSoft to OledColors.Amber
+                                else -> OledColors.RedSoft to OledColors.Red
+                            }
+                            Surface(
+                                color = fluBg,
+                                shape = RoundedCornerShape(99.dp),
+                                border = BorderStroke(1.dp, fluColor.copy(alpha = 0.45f)),
+                                modifier = Modifier.align(Alignment.CenterHorizontally)
+                            ) {
+                                Text(
+                                    text = flu.label.get(ui.lang).ifBlank { strings.fluencyLabels[flu.code] ?: flu.code },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = fluColor,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
                             }
                         }
                     }
@@ -673,96 +519,27 @@ fun PracticeScreen(
             }
 
             if (ex.isRevealed) {
-                // Assist Actions Row: Hint & Solution
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val hintsRemaining = (ex.totalHints - ui.hintsShown.size).coerceAtLeast(0)
-                    OutlinedButton(
-                        onClick = onRequestHint,
-                        enabled = !ui.isLoadingHint && hintsRemaining > 0 && !ex.isCompleted,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(42.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(
-                            1.dp,
-                            if (hintsRemaining > 0 && !ex.isCompleted) OledColors.Amber.copy(alpha = 0.55f) else OledColors.Border
-                        ),
-                        contentPadding = PaddingValues(horizontal = 10.dp)
-                    ) {
-                        if (ui.isLoadingHint) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                                color = OledColors.Amber
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Rounded.Lightbulb,
-                                contentDescription = null,
-                                tint = if (hintsRemaining > 0 && !ex.isCompleted) OledColors.Amber else OledColors.TextMuted,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "${strings.hintBtn} (${ui.hintsShown.size}/${ex.totalHints})",
-                            color = if (hintsRemaining > 0 && !ex.isCompleted) OledColors.Amber else OledColors.TextMuted,
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    OutlinedButton(
-                        onClick = onOpenSolution,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(42.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, OledColors.BorderStrong),
-                        contentPadding = PaddingValues(horizontal = 10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.MenuBook,
-                            contentDescription = null,
-                            tint = OledColors.Primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = strings.solutionBtn,
-                            color = OledColors.TextPrimary,
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                // Inline Unlocked Hints (with KaTeX math support)
+                // Non-spoiling Diagnostic Hints
                 if (ui.hintsShown.isNotEmpty()) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = OledColors.Surface,
-                        border = BorderStroke(1.dp, OledColors.Amber.copy(alpha = 0.35f))
+                        shape = RoundedCornerShape(14.dp),
+                        color = OledColors.AmberSoft,
+                        border = BorderStroke(1.dp, OledColors.Amber.copy(alpha = 0.4f))
                     ) {
                         KaTeXStepsView(
                             lang = ui.lang,
                             hints = ui.hintsShown,
                             steps = emptyList(),
-                            minHeightDp = 58,
+                            minHeightDp = 52,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
                 }
 
-                // Grade Feedback Banner
+                // Grade Feedback Banner (instant verdict!)
                 AnimatedVisibility(
                     visible = ui.lastGrade != null,
                     enter = fadeIn(),
@@ -770,278 +547,224 @@ fun PracticeScreen(
                 ) {
                     val grade = ui.lastGrade
                     if (grade != null) {
-                        val isOk = grade.isCorrect
-                        val bg = if (isOk) OledColors.GreenSoft else OledColors.RedSoft
-                        val border = if (isOk) OledColors.Green else OledColors.Red
-                        val icon = if (isOk) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline
-
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            color = bg,
-                            border = BorderStroke(1.dp, border.copy(alpha = 0.6f))
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
+                        val (bg, accent, icon) = when {
+                            grade.isCorrect -> Triple(OledColors.GreenSoft, OledColors.Green, Icons.Rounded.CheckCircle)
+                            grade.status == "wrong_order" -> Triple(OledColors.AmberSoft, OledColors.Amber, Icons.Rounded.WarningAmber)
+                            else -> Triple(OledColors.RedSoft, OledColors.Red, Icons.Rounded.ErrorOutline)
+                        }
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = bg,
+                                    border = BorderStroke(1.dp, accent.copy(alpha = 0.65f))
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Icon(imageVector = icon, contentDescription = null, tint = border)
-                                    Box(modifier = Modifier.weight(1f)) {
-                                        KaTeXProseView(
-                                            text = grade.message.get(ui.lang),
-                                            lang = ui.lang,
-                                            fontPx = 14f,
-                                            colorHex = "#f8fafc",
-                                            fallbackColor = OledColors.TextPrimary,
-                                            minHeightDp = 22
-                                        )
-                                    }
+                                    Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                                    Text(
+                                        text = grade.message.get(ui.lang),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = OledColors.TextPrimary,
+                                        modifier = Modifier.weight(1f)
+                                    )
                                 }
-                                if (isOk && ui.solution != null) {
-                                    OutlinedButton(
-                                        onClick = onOpenSolution,
-                                        shape = RoundedCornerShape(10.dp),
-                                        border = BorderStroke(1.dp, OledColors.Green.copy(alpha = 0.5f)),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                        modifier = Modifier.height(34.dp)
-                                    ) {
-                                        Text(
-                                            text = strings.viewHintsSolution,
-                                            color = OledColors.Green,
-                                            style = MaterialTheme.typography.labelMedium
-                                        )
-                                    }
+                                if (!grade.isCorrect && !ex.isCompleted) {
+                                    Text(
+                                        text = strings.retryHintNotice,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = OledColors.TextSecondary
+                                    )
                                 }
                             }
                         }
                     }
                 }
 
-                if (ex.isCompleted) {
-                    Button(
-                        onClick = onNewExercise,
-                        enabled = !ui.isLoadingExercise,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = OledColors.Primary,
-                            contentColor = Color.White
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = strings.nextAfterComplete,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-                } else if (ex.timer.state == "running") {
-                    // Pause-First Notice while thinking timer runs
+                if (!ex.isCompleted) {
+                    // Ordered Plan Pipeline Builder Bar (① → ② → ③)
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(15.dp),
                         color = OledColors.Surface,
-                        border = BorderStroke(1.dp, OledColors.Amber.copy(alpha = 0.45f))
+                        border = BorderStroke(
+                            1.dp,
+                            if (ui.selectedTools.isNotEmpty()) OledColors.Primary.copy(alpha = 0.55f) else OledColors.Border
+                        )
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(
-                                text = strings.pauseFirstText,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = OledColors.TextSecondary
-                            )
-                            Button(
-                                onClick = onPauseOrResumeChrono,
-                                enabled = !ui.isPausingExercise,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(44.dp),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = OledColors.AmberSoft,
-                                    contentColor = OledColors.Amber
-                                ),
-                                border = BorderStroke(1.dp, OledColors.Amber.copy(alpha = 0.55f))
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Pause,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = strings.pauseNowQuickBtn,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    // Answer Section + Keyboard Switcher + Live Preview + Keypad (unlocked on Pause)
-                    val isExprN = ex.answerKind == "expression_n"
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        color = OledColors.Surface,
-                        border = BorderStroke(1.dp, OledColors.Border)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(
-                                    text = if (isExprN) strings.answerLabelExprN else strings.answerLabel,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = OledColors.TextPrimary
-                                )
-
-                                Surface(
-                                    shape = RoundedCornerShape(99.dp),
-                                    color = if (ui.showSystemKeyboard) OledColors.PrimarySoft else OledColors.SurfaceElevated,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (ui.showSystemKeyboard) OledColors.Primary else OledColors.Border
-                                    ),
-                                    modifier = Modifier.clickable { onToggleSystemKeyboard() }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = if (ui.showSystemKeyboard) Icons.Rounded.KeyboardHide else Icons.Rounded.Keyboard,
-                                            contentDescription = null,
-                                            tint = if (ui.showSystemKeyboard) OledColors.Primary else OledColors.TextSecondary,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(5.dp))
-                                        Text(
-                                            text = strings.toggleKeyboardHint,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (ui.showSystemKeyboard) Color(0xFF93C5FD) else OledColors.TextSecondary
-                                        )
-                                    }
-                                }
-                            }
-
-                            // Mathematical input is always LTR
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                val fieldContent: @Composable () -> Unit = {
-                                    OutlinedTextField(
-                                        value = ui.answerField,
-                                        onValueChange = onAnswerChange,
-                                        placeholder = {
-                                            Text(
-                                                text = if (isExprN) strings.answerPlaceholderExprN else strings.answerPlaceholder,
-                                                color = OledColors.TextMuted,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        },
-                                        singleLine = true,
-                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                        keyboardActions = KeyboardActions(
-                                            onDone = {
-                                                if (ui.answerField.text.trim().isNotEmpty() && !ui.isSubmitting) {
-                                                    onSubmitAnswer()
-                                                }
-                                            }
-                                        ),
-                                        shape = RoundedCornerShape(14.dp),
-                                        modifier = Modifier.fillMaxWidth(),
-                                        colors = OutlinedTextFieldDefaults.colors(
-                                            focusedBorderColor = OledColors.Primary,
-                                            unfocusedBorderColor = OledColors.BorderStrong,
-                                            focusedTextColor = OledColors.TextPrimary,
-                                            unfocusedTextColor = OledColors.TextPrimary,
-                                            focusedContainerColor = OledColors.Background,
-                                            unfocusedContainerColor = OledColors.Background
-                                        )
+                                    Icon(Icons.Rounded.Route, contentDescription = null, tint = OledColors.Primary, modifier = Modifier.size(16.dp))
+                                    Text(
+                                        text = strings.yourPlanTitle,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = OledColors.TextPrimary
                                     )
                                 }
-
-                                if (!ui.showSystemKeyboard) {
-                                    @Suppress("DEPRECATION")
-                                    CompositionLocalProvider(LocalTextInputService provides null) {
-                                        fieldContent()
+                                if (ui.selectedTools.isNotEmpty()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { onClearPlan() }
+                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.DeleteSweep, contentDescription = null, tint = OledColors.Red, modifier = Modifier.size(14.dp))
+                                        Text(strings.clearPlanBtn, style = MaterialTheme.typography.labelSmall, color = OledColors.Red)
                                     }
-                                } else {
-                                    fieldContent()
                                 }
                             }
 
-                            // Live KaTeX Preview Strip
-                            if (ui.livePreviewLatex.isNotBlank()) {
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = OledColors.Background,
-                                    border = BorderStroke(1.dp, OledColors.Border)
+                            if (ui.selectedTools.isEmpty()) {
+                                Text(
+                                    text = strings.yourPlanEmpty,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = OledColors.TextMuted,
+                                    modifier = Modifier.padding(vertical = 4.dp)
+                                )
+                            } else {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = strings.livePreview,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = OledColors.Teal
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Box(modifier = Modifier.weight(1f)) {
-                                            KaTeXFormulaView(
-                                                latex = ui.livePreviewLatex,
-                                                displayMode = false,
-                                                fontPx = 17f,
-                                                minScale = 0.72f,
-                                                centerWhenFits = false,
-                                                minHeightDp = 34
+                                    ui.selectedTools.forEachIndexed { idx, tid ->
+                                        val tool = ui.toolById(tid)
+                                        val accent = parseAccentColor(tool?.colorHex ?: "#3B82F6")
+                                        Surface(
+                                            shape = RoundedCornerShape(11.dp),
+                                            color = accent.copy(alpha = 0.16f),
+                                            border = BorderStroke(1.dp, accent.copy(alpha = 0.7f))
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(start = 6.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(19.dp)
+                                                        .clip(CircleShape)
+                                                        .background(accent),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(
+                                                        text = (idx + 1).toString(),
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        color = Color.Black
+                                                    )
+                                                }
+                                                Text(
+                                                    text = tool?.shortLabel(ui.lang) ?: tid,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = OledColors.TextPrimary,
+                                                    maxLines = 1
+                                                )
+                                                if (idx > 0) {
+                                                    Icon(
+                                                        imageVector = if (isRtl) Icons.AutoMirrored.Rounded.ArrowForward else Icons.AutoMirrored.Rounded.ArrowBack,
+                                                        contentDescription = null,
+                                                        tint = OledColors.TextSecondary,
+                                                        modifier = Modifier
+                                                            .size(16.dp)
+                                                            .clickable { onMoveToolEarlier(tid) }
+                                                    )
+                                                }
+                                                if (idx < ui.selectedTools.lastIndex) {
+                                                    Icon(
+                                                        imageVector = if (isRtl) Icons.AutoMirrored.Rounded.ArrowBack else Icons.AutoMirrored.Rounded.ArrowForward,
+                                                        contentDescription = null,
+                                                        tint = OledColors.TextSecondary,
+                                                        modifier = Modifier
+                                                            .size(16.dp)
+                                                            .clickable { onMoveToolLater(tid) }
+                                                    )
+                                                }
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Close,
+                                                    contentDescription = null,
+                                                    tint = OledColors.TextMuted,
+                                                    modifier = Modifier
+                                                        .size(15.dp)
+                                                        .clickable { onRemoveTool(tid) }
+                                                )
+                                            }
+                                        }
+                                        if (idx < ui.selectedTools.lastIndex) {
+                                            Icon(
+                                                imageVector = if (isRtl) Icons.AutoMirrored.Rounded.ArrowBack else Icons.AutoMirrored.Rounded.ArrowForward,
+                                                contentDescription = null,
+                                                tint = OledColors.TextMuted,
+                                                modifier = Modifier.size(14.dp)
                                             )
                                         }
                                     }
+                                }
+                                Text(
+                                    text = strings.tapToolsInstruction,
+                                    fontSize = 10.sp,
+                                    color = OledColors.TextMuted
+                                )
+                            }
+                        }
+                    }
+
+                    // Tool Grid (3 cols for 12 Limits tools, 2 cols for 8 Sequences tools)
+                    val tools = ui.toolsForActiveChapter
+                    val columns = if (ex.chapter == "sequences") 2 else 3
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        tools.chunked(columns).forEach { rowTools ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                rowTools.forEach { tool ->
+                                    val orderIdx = ui.selectedTools.indexOf(tool.id)
+                                    StrategyToolTile(
+                                        tool = tool,
+                                        lang = ui.lang,
+                                        orderNumber = if (orderIdx >= 0) orderIdx + 1 else null,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onToggleTool(tool.id)
+                                        }
+                                    )
+                                }
+                                repeat(columns - rowTools.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
                                 }
                             }
                         }
                     }
 
-                    if (!ui.showSystemKeyboard) {
-                        MathKeypad(
-                            onInsertToken = onInsertToken,
-                            onBackspace = onBackspace,
-                            onClear = onClear,
-                            onSubmit = onSubmitAnswer,
-                            canSubmit = ui.answerField.text.trim().isNotEmpty() && !ui.isSubmitting,
-                            answerKind = ex.answerKind
-                        )
-                    }
-
+                    // Verify Primary Button
                     Button(
-                        onClick = onSubmitAnswer,
-                        enabled = ui.answerField.text.trim().isNotEmpty() && !ui.isSubmitting,
+                        onClick = onSubmitStrategy,
+                        enabled = ui.selectedTools.isNotEmpty() && !ui.isSubmitting,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp),
@@ -1054,14 +777,167 @@ fun PracticeScreen(
                         )
                     ) {
                         if (ui.isSubmitting) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.2.dp,
-                                color = Color.Black
-                            )
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.Black)
                         } else {
+                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(19.dp))
+                            Spacer(modifier = Modifier.width(7.dp))
                             Text(
-                                text = strings.submitAnswer,
+                                text = strings.checkPlanBtn,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+
+                    // Secondary Row: Diagnostic Hint & Reveal Blueprint
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val remaining = (ex.totalHints - ui.hintsShown.size).coerceAtLeast(0)
+                        OutlinedButton(
+                            onClick = onRequestHint,
+                            enabled = !ui.isLoadingHint && remaining > 0,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(40.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, if (remaining > 0) OledColors.Amber.copy(alpha = 0.5f) else OledColors.Border),
+                            contentPadding = PaddingValues(horizontal = 8.dp)
+                        ) {
+                            Icon(Icons.Rounded.Lightbulb, contentDescription = null, tint = if (remaining > 0) OledColors.Amber else OledColors.TextMuted, modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "${strings.hintBtn} (${ui.hintsShown.size}/${ex.totalHints})",
+                                color = if (remaining > 0) OledColors.Amber else OledColors.TextMuted,
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = onRevealSolution,
+                            enabled = !ui.isLoadingSolution,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(40.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, OledColors.BorderStrong),
+                            contentPadding = PaddingValues(horizontal = 8.dp)
+                        ) {
+                            if (ui.isLoadingSolution) {
+                                CircularProgressIndicator(modifier = Modifier.size(15.dp), strokeWidth = 2.dp, color = OledColors.Primary)
+                            } else {
+                                Icon(Icons.Rounded.Visibility, contentDescription = null, tint = OledColors.Primary, modifier = Modifier.size(15.dp))
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = strings.revealPlanBtn,
+                                    color = OledColors.TextPrimary,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    // Completed State: Ordered Blueprint Timeline + Optional Collapsible SymPy Proof + Next Button
+                    val blueprint = ui.solution?.strategy ?: ex.strategy
+                    if (blueprint != null) {
+                        StrategyBlueprintCard(
+                            blueprint = blueprint,
+                            lang = ui.lang,
+                            strings = strings
+                        )
+                    }
+
+                    // Expandable SymPy CAS Proof & Final Value (collapsed by default!)
+                    val sol = ui.solution
+                    if (sol != null && sol.steps.isNotEmpty()) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = OledColors.Surface,
+                            border = BorderStroke(1.dp, OledColors.Border)
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onToggleProof() }
+                                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = if (ui.showProofExpanded) strings.hideProofBtn else strings.showProofBtn,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = OledColors.Teal
+                                    )
+                                    Icon(
+                                        imageVector = if (ui.showProofExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                        contentDescription = null,
+                                        tint = OledColors.Teal
+                                    )
+                                }
+
+                                AnimatedVisibility(visible = ui.showProofExpanded) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        if (sol.answerLatex.isNotBlank()) {
+                                            Surface(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = OledColors.GreenSoft,
+                                                border = BorderStroke(1.dp, OledColors.Green.copy(alpha = 0.45f))
+                                            ) {
+                                                Column(modifier = Modifier.padding(10.dp)) {
+                                                    Text(strings.finalAnswerLabel, style = MaterialTheme.typography.labelSmall, color = OledColors.Green)
+                                                    KaTeXFormulaView(
+                                                        latex = sol.answerLatex,
+                                                        displayMode = true,
+                                                        fontPx = 20f,
+                                                        minScale = 0.72f,
+                                                        centerWhenFits = true,
+                                                        minHeightDp = 42
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        KaTeXStepsView(
+                                            lang = ui.lang,
+                                            hints = emptyList(),
+                                            steps = sol.steps,
+                                            minHeightDp = 90
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Button(
+                        onClick = onNewExercise,
+                        enabled = !ui.isLoadingExercise,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = OledColors.Primary,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        if (ui.isLoadingExercise) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
+                        } else {
+                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(19.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = strings.nextAfterComplete,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
@@ -1070,7 +946,6 @@ fun PracticeScreen(
                 }
             }
         } else {
-            // Empty / Loading exercise state
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1080,9 +955,7 @@ fun PracticeScreen(
                 border = BorderStroke(1.dp, OledColors.Border)
             ) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(32.dp),
+                    modifier = Modifier.fillMaxWidth().padding(28.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -1090,10 +963,7 @@ fun PracticeScreen(
                         CircularProgressIndicator(color = OledColors.Primary)
                         Text(strings.loadingExercise, style = MaterialTheme.typography.bodyMedium)
                     } else {
-                        Button(
-                            onClick = onNewExercise,
-                            colors = ButtonDefaults.buttonColors(containerColor = OledColors.Primary)
-                        ) {
+                        Button(onClick = onNewExercise, colors = ButtonDefaults.buttonColors(containerColor = OledColors.Primary)) {
                             Text(strings.newExercise, fontWeight = FontWeight.Bold)
                         }
                     }
@@ -1102,6 +972,224 @@ fun PracticeScreen(
         }
 
         Spacer(modifier = Modifier.height(6.dp))
+    }
+}
+
+@Composable
+private fun StrategyToolTile(
+    tool: StrategyTool,
+    lang: String,
+    orderNumber: Int?,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val accent = parseAccentColor(tool.colorHex)
+    val selected = orderNumber != null
+
+    Surface(
+        modifier = modifier
+            .height(68.dp)
+            .clickable { onClick() },
+        shape = RoundedCornerShape(13.dp),
+        color = if (selected) accent.copy(alpha = 0.20f) else OledColors.Surface,
+        border = BorderStroke(
+            width = if (selected) 1.6.dp else 1.dp,
+            color = if (selected) accent else OledColors.BorderStrong
+        )
+    ) {
+        Box(modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 6.dp)) {
+            if (orderNumber != null) {
+                Box(
+                    modifier = Modifier
+                        .size(19.dp)
+                        .clip(CircleShape)
+                        .background(accent)
+                        .align(Alignment.TopEnd),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = orderNumber.toString(),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.Black
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(accent.copy(alpha = 0.85f))
+                        .align(Alignment.TopEnd)
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.CenterStart)
+                    .padding(end = if (selected) 22.dp else 10.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = tool.shortLabel(lang),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (selected) Color.White else OledColors.TextPrimary,
+                    maxLines = 2,
+                    lineHeight = 14.sp,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = tool.symbolHint,
+                    fontSize = 9.5.sp,
+                    color = if (selected) accent else OledColors.TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StrategyBlueprintCard(
+    blueprint: StrategyBlueprint,
+    lang: String,
+    strings: AppStrings
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = OledColors.Surface,
+        border = BorderStroke(1.dp, OledColors.Primary.copy(alpha = 0.45f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(Icons.Rounded.Route, contentDescription = null, tint = OledColors.Primary, modifier = Modifier.size(18.dp))
+                    Text(strings.blueprintTitle, style = MaterialTheme.typography.titleMedium)
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (blueprint.canonicalOrder.size > 1) {
+                        Surface(
+                            color = if (blueprint.strictOrder) OledColors.AmberSoft else OledColors.TealSoft,
+                            shape = RoundedCornerShape(99.dp)
+                        ) {
+                            Text(
+                                text = if (blueprint.strictOrder) strings.strictOrderBadge else strings.parallelOrderBadge,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (blueprint.strictOrder) OledColors.Amber else OledColors.Teal,
+                                fontSize = 10.sp,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    if (blueprint.indeterminateForm.isNotBlank()) {
+                        Surface(
+                            color = OledColors.SurfaceElevated,
+                            shape = RoundedCornerShape(99.dp),
+                            border = BorderStroke(1.dp, OledColors.BorderStrong)
+                        ) {
+                            Text(
+                                text = blueprint.indeterminateForm.replace("oo", "∞"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = OledColors.TextPrimary,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 10.sp,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Trap warning if applicable
+            val trap = blueprint.trapNote?.get(lang).orEmpty()
+            if (trap.isNotBlank()) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(11.dp),
+                    color = OledColors.RedSoft,
+                    border = BorderStroke(1.dp, OledColors.Red.copy(alpha = 0.45f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = OledColors.Red, modifier = Modifier.size(16.dp))
+                        Text(
+                            text = "${strings.trapWarningTitle}: $trap",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFFECACA),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+
+            // Ordered Step Timeline
+            blueprint.stepCards.forEachIndexed { idx, card ->
+                val accent = parseAccentColor(card.colorHex)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = OledColors.SurfaceElevated,
+                    border = BorderStroke(1.dp, accent.copy(alpha = 0.4f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(10.dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(accent),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = (idx + 1).toString(),
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.Black,
+                                fontSize = 12.sp
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                text = card.label(lang),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = accent,
+                                fontSize = 14.sp
+                            )
+                            KaTeXProseView(
+                                text = card.reason(lang),
+                                lang = lang,
+                                fontPx = 12.5f,
+                                colorHex = "#e2e8f0",
+                                fallbackColor = OledColors.TextPrimary,
+                                minHeightDp = 18
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1115,26 +1203,19 @@ private fun ChapterTabPill(
 ) {
     Surface(
         modifier = modifier
-            .height(38.dp)
+            .height(34.dp)
             .clickable { onClick() },
         shape = RoundedCornerShape(10.dp),
         color = if (selected) OledColors.PrimarySoft else OledColors.SurfaceElevated,
         border = BorderStroke(1.dp, if (selected) OledColors.Primary else OledColors.Border)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 8.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (locked) {
-                Icon(
-                    imageVector = Icons.Rounded.Lock,
-                    contentDescription = null,
-                    tint = OledColors.Amber,
-                    modifier = Modifier.size(13.dp)
-                )
+                Icon(Icons.Rounded.Lock, contentDescription = null, tint = OledColors.Amber, modifier = Modifier.size(12.dp))
                 Spacer(modifier = Modifier.width(4.dp))
             }
             Text(
@@ -1142,8 +1223,7 @@ private fun ChapterTabPill(
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 color = if (selected) Color(0xFF93C5FD) else OledColors.TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                maxLines = 1
             )
         }
     }
@@ -1158,46 +1238,31 @@ private fun SelectorChip(
 ) {
     Surface(
         modifier = modifier
-            .height(42.dp)
+            .height(40.dp)
             .clickable { onClick() },
-        shape = RoundedCornerShape(13.dp),
+        shape = RoundedCornerShape(12.dp),
         color = OledColors.Surface,
         border = BorderStroke(1.dp, OledColors.BorderStrong)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 10.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 if (icon != null) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = OledColors.Primary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Icon(icon, contentDescription = null, tint = OledColors.Primary, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
                 }
                 Text(
                     text = text,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelSmall,
                     color = OledColors.TextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Icon(
-                imageVector = Icons.Rounded.ArrowDropDown,
-                contentDescription = null,
-                tint = OledColors.TextSecondary,
-                modifier = Modifier.size(18.dp)
-            )
+            Icon(Icons.Rounded.ArrowDropDown, contentDescription = null, tint = OledColors.TextSecondary, modifier = Modifier.size(16.dp))
         }
     }
 }

@@ -23,5 +23,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "2BAC-Limits"
 include(":core")
-include(":app")
 include(":app-full")

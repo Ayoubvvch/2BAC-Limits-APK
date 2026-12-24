@@ -51,9 +51,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ayoub.baclimits.data.CurriculumCatalog
 import com.ayoub.baclimits.data.StudentStats
 import com.ayoub.baclimits.data.TechniqueMastery
-import com.ayoub.baclimits.math.LimitsCasEngine
 import com.ayoub.baclimits.ui.i18n.AppStrings
 import com.ayoub.baclimits.ui.theme.OledColors
 import kotlin.math.roundToInt
@@ -72,7 +72,7 @@ fun ProgressScreen(
     val accuracy = (stats?.accuracy ?: 0).coerceIn(0, 100)
     val streak = stats?.currentStreak ?: 0
     val bestStreak = stats?.bestStreak ?: streak
-    val avgTimeText = stats?.avgSolveTimeSec?.let { "${it.roundToInt()}s" } ?: "—"
+    val avgTimeText = stats?.avgSolveTimeSec?.let { String.format(java.util.Locale.US, "%.1fs", it) } ?: "—"
     val dueCount = stats?.dueReviewsCount ?: 0
     var roadmapChapter by remember { mutableStateOf("limits") }
 
@@ -352,7 +352,7 @@ fun ProgressScreen(
             }
         }
 
-        val chapterTechs = LimitsCasEngine.techniquesForChapter(roadmapChapter)
+        val chapterTechs = CurriculumCatalog.techniquesForChapter(roadmapChapter)
         val masteryMap = stats?.masteryByTechnique?.associateBy { it.technique }.orEmpty()
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -510,7 +510,7 @@ private fun TechniqueMasteryCard(
                         overflow = TextOverflow.Ellipsis
                     )
 
-                    val avgSuffix = item.avgTimeSec?.takeIf { it > 0 }?.let { "  •  ${it.roundToInt()}s" } ?: ""
+                    val avgSuffix = item.avgTimeSec?.takeIf { it > 0 }?.let { String.format(java.util.Locale.US, "  •  %.1fs", it) } ?: ""
                     Text(
                         text = "${item.correct}/${item.attempts}  •  $pct%$avgSuffix",
                         style = MaterialTheme.typography.bodySmall,
