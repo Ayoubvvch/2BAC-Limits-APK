@@ -290,6 +290,80 @@ def _sympy_point(point_kind: str, point_sympy: str, side: str) -> tuple[sp.Expr,
     return pt, dir_str
 
 
+def _safe_eval_srepr(raw_srepr: str) -> sp.Expr:
+    """Parse SymPy srepr keeping outer Mul/Add/Pow(-1) structure WITHOUT breaking Rational/sqrt evaluation!"""
+    import ast
+
+    constructors: dict[str, Any] = {
+        "Symbol": sp.Symbol,
+        "Integer": sp.Integer,
+        "Rational": sp.Rational,
+        "Float": sp.Float,
+        "Number": sp.Number,
+        "sin": sp.sin,
+        "cos": sp.cos,
+        "tan": sp.tan,
+        "log": sp.log,
+        "exp": sp.exp,
+        "Abs": sp.Abs,
+        "RootN": RootN,
+        "E": sp.E,
+        "pi": sp.pi,
+        "oo": sp.oo,
+        "zoo": sp.zoo,
+        "nan": sp.nan,
+        "Add": sp.Add,
+        "Mul": sp.Mul,
+        "Pow": sp.Pow,
+    }
+    struct_names = {"Add", "Mul", "Pow"}
+
+    def _build(node: ast.AST) -> Any:
+        if isinstance(node, ast.Expression):
+            return _build(node.body)
+        if isinstance(node, ast.Constant):
+            return node.value
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+            return -_build(node.operand)
+        if isinstance(node, ast.Name):
+            if node.id == "x":
+                return X
+            if node.id == "n":
+                return N
+            if node.id == "t":
+                return T
+            if node.id in constructors:
+                return constructors[node.id]
+            raise ValueError(f"Unsupported symbol in srepr: {node.id}")
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            fname = node.func.id
+            if fname not in constructors:
+                raise ValueError(f"Unsupported call in srepr: {fname}")
+            args = [_build(a) for a in node.args]
+            kwargs = {kw.arg: _build(kw.value) for kw in node.keywords if kw.arg}
+            if fname == "Symbol":
+                s_name = str(args[0])
+                if s_name in _VAR_MAP:
+                    return _VAR_MAP[s_name]
+                return sp.Symbol(s_name, **kwargs)
+            if fname in struct_names:
+                # Keep explicit outer Mul / Add / Pow(-1) intact so Cancel & Pivot never auto-collapse!
+                if fname == "Pow" and len(args) == 2 and isinstance(args[1], sp.Integer) and args[1] != 0:
+                    return sp.Pow(args[0], args[1], evaluate=False)
+                if fname in ("Mul", "Add"):
+                    return constructors[fname](*args, evaluate=False)
+            return constructors[fname](*args, **kwargs)
+        raise ValueError(f"Unsupported AST node in srepr: {type(node).__name__}")
+
+    tree = ast.parse(raw_srepr, mode="eval")
+    return _build(tree)
+
+
+def _eval_clean(e: sp.Expr) -> sp.Expr:
+    """Re-evaluate an expression cleanly with evaluate=True (collapses sqrt(u)*sqrt(u) -> u & +c-c -> 0)."""
+    return sp.sympify(sp.srepr(e), locals={"x": X, "n": N, "t": T, "RootN": RootN})
+
+
 def _load_state_expr(state: dict[str, Any]) -> tuple[sp.Expr, sp.Symbol, str, str, str, str]:
     var_name = str(state.get("var_name") or "x")
     var = _VAR_MAP.get(var_name, X)
@@ -297,8 +371,7 @@ def _load_state_expr(state: dict[str, Any]) -> tuple[sp.Expr, sp.Symbol, str, st
     pt_sym = str(state.get("point_sympy") or "0")
     side = str(state.get("side") or "both")
     raw_srepr = str(state.get("expr_srepr") or "")
-    with sp.evaluate(False):
-        expr = sp.sympify(raw_srepr, locals={"x": X, "n": N, "t": T, "RootN": RootN})
+    expr = _safe_eval_srepr(raw_srepr)
     return expr, var, var_name, pt_kind, pt_sym, side
 
 
@@ -439,6 +512,43 @@ def _is_dominant_factor_move(fac: sp.Expr, target_part: sp.Expr, var: sp.Symbol,
 
 # ==================== LIVE X-RAY FORM DIAGNOSTICS ====================
 
+def _real_odd_root_rewrite(expr: sp.Expr, var: sp.Symbol, pt: sp.Expr) -> sp.Expr:
+    """Rewrite real odd roots at -oo using x = -u (u -> +oo) to avoid SymPy complex (-1)**(1/3) branch cuts."""
+    if pt != -sp.oo:
+        return expr
+    u = sp.Symbol("_u_pos", positive=True)
+    sub = expr.subs(var, -u)
+
+    def _fix_pow(node: sp.Expr) -> sp.Expr:
+        if isinstance(node, sp.Pow) and isinstance(node.exp, sp.Rational) and node.exp.p == 1 and node.exp.q >= 3 and node.exp.q % 2 == 1:
+            base = node.base
+            try:
+                lc = sp.Poly(sp.expand(base), u).LC()
+                if lc.is_number and lc < 0:
+                    return -sp.Pow(sp.expand(-base), node.exp)
+            except Exception:
+                pass
+        return node
+
+    # Walk bottom-up via replace
+    sub = sub.replace(
+        lambda e: isinstance(e, sp.Pow) and isinstance(e.exp, sp.Rational) and e.exp.p == 1 and e.exp.q >= 3 and e.exp.q % 2 == 1,
+        _fix_pow,
+    )
+    return sub
+
+
+def _real_limit(expr: sp.Expr, var: sp.Symbol, pt: sp.Expr, d: str) -> sp.Expr:
+    """Compute real-valued limit avoiding SymPy complex branch cuts for odd roots at -oo."""
+    ev = _eval_clean(expr)
+    if pt == -sp.oo and any(isinstance(p.exp, sp.Rational) and p.exp.q >= 3 and p.exp.q % 2 == 1 for p in ev.atoms(sp.Pow)):
+        fixed = _real_odd_root_rewrite(ev, var, pt)
+        u_syms = [s for s in fixed.free_symbols if s.name == "_u_pos"]
+        if u_syms:
+            return sp.limit(fixed, u_syms[0], sp.oo, "+")
+    return sp.limit(ev, var, pt, d if d in ("+", "-") else "+")
+
+
 def inspect_form(expr: sp.Expr, var: sp.Symbol, point_kind: str, point_sympy: str, side: str) -> dict[str, str]:
     """Compute live beginner-friendly X-ray diagnosis of the current expression."""
     pt, d = _sympy_point(point_kind, point_sympy, side)
@@ -468,7 +578,7 @@ def inspect_form(expr: sp.Expr, var: sp.Symbol, point_kind: str, point_sympy: st
 
     def _safe_lim(e: sp.Expr) -> sp.Expr | None:
         try:
-            res = sp.limit(e, var, pt, dir=d if d in ("+", "-") else "+")
+            res = _real_limit(e, var, pt, d if d in ("+", "-") else "+")
             if isinstance(res, sp.Limit):
                 return None
             return res
@@ -538,8 +648,8 @@ def inspect_form(expr: sp.Expr, var: sp.Symbol, point_kind: str, point_sympy: st
     # Fallback: check overall SymPy limit
     try:
         if d == "+-" and point_kind == "finite":
-            lr = sp.limit(expr, var, pt, "+")
-            ll = sp.limit(expr, var, pt, "-")
+            lr = _real_limit(expr, var, pt, "+")
+            ll = _real_limit(expr, var, pt, "-")
             if lr == ll and not isinstance(lr, sp.Limit):
                 return {
                     "form_badge": "Ready ✓",
@@ -553,7 +663,7 @@ def inspect_form(expr: sp.Expr, var: sp.Symbol, point_kind: str, point_sympy: st
                     "form_summary": f"One-sided limits differ: left = {_plain_val(ll)}, right = {_plain_val(lr)}.",
                 }
         else:
-            res = sp.limit(expr, var, pt, d if d in ("+", "-") else "+")
+            res = _real_limit(expr, var, pt, d if d in ("+", "-") else "+")
             if not isinstance(res, sp.Limit):
                 return {
                     "form_badge": "Evaluable",
@@ -841,8 +951,8 @@ def _extract_pivot_options(expr: sp.Expr, var: sp.Symbol, pt_kind: str, pt_sym: 
     if isinstance(expr, sp.Add):
         for term in expr.args[:3]:
             try:
-                lv = sp.limit(term, var, pt, dir=d if d in ("+", "-") else "+")
-                if lv.is_number and lv not in (sp.oo, -sp.oo, sp.zoo, sp.nan):
+                lv = _real_limit(term, var, pt, d if d in ("+", "-") else "+")
+                if lv.is_finite and lv.is_real and not lv.has(sp.oo, -sp.oo, sp.zoo, sp.nan, sp.I):
                     _add(lv, "limit of a term")
             except Exception:
                 pass
@@ -850,8 +960,8 @@ def _extract_pivot_options(expr: sp.Expr, var: sp.Symbol, pt_kind: str, pt_sym: 
     if isinstance(num, sp.Add):
         for term in num.args[:3]:
             try:
-                lv = sp.limit(term, var, pt, dir=d if d in ("+", "-") else "+")
-                if lv.is_number and lv not in (sp.oo, -sp.oo, sp.zoo, sp.nan):
+                lv = _real_limit(term, var, pt, d if d in ("+", "-") else "+")
+                if lv.is_finite and lv.is_real and not lv.has(sp.oo, -sp.oo, sp.zoo, sp.nan, sp.I):
                     _add(lv, "limit of numerator term")
             except Exception:
                 pass
@@ -1162,21 +1272,23 @@ def apply_sandbox_action(
         chosen = next((c for c in c_list if c["id"] == option_id), None) or (c_list[0] if c_list else None)
         if chosen is None:
             return make_state_dict(expr, var_name, pt_kind, pt_sym, side, action_label="Conjugate²", note="No square-root sum/difference found in this expression. Try another tool!", note_kind="warn")
-        c_fac = sp.sympify(chosen["factor_srepr"], locals={"x": X, "n": N, "t": T})
+        c_fac = _eval_clean(sp.sympify(chosen["factor_srepr"], locals={"x": X, "n": N, "t": T}))
         c_scope = chosen.get("scope", scope)
         is_ok_sign = bool(chosen.get("is_correct_sign", True))
 
-        if den != 1:
+        num_ev = _eval_clean(num)
+        den_ev = _eval_clean(den)
+        if den_ev != 1:
             if c_scope == "num":
-                new_num = sp.expand(num * c_fac)
-                new_den = sp.Mul(den, c_fac, evaluate=False)
+                new_num = sp.expand(_eval_clean(num_ev * c_fac))
+                new_den = sp.Mul(den_ev, c_fac, evaluate=False)
                 new_expr = sp.Mul(new_num, sp.Pow(new_den, -1, evaluate=False), evaluate=False)
             else:
-                new_num = sp.Mul(num, c_fac, evaluate=False)
-                new_den = sp.expand(den * c_fac)
+                new_num = sp.Mul(num_ev, c_fac, evaluate=False)
+                new_den = sp.expand(_eval_clean(den_ev * c_fac))
                 new_expr = sp.Mul(new_num, sp.Pow(new_den, -1, evaluate=False), evaluate=False)
         else:
-            new_num = sp.expand(expr * c_fac)
+            new_num = sp.expand(_eval_clean(_eval_clean(expr) * c_fac))
             new_expr = sp.Mul(new_num, sp.Pow(c_fac, -1, evaluate=False), evaluate=False)
 
         if is_ok_sign:
@@ -1193,27 +1305,29 @@ def apply_sandbox_action(
         chosen = next((c for c in c_list if c["id"] == option_id), None) or (c_list[0] if c_list else None)
         if chosen is None:
             return make_state_dict(expr, var_name, pt_kind, pt_sym, side, action_label="n-th Root Conjugate", note="No order-3/4 radical difference found here.", note_kind="warn")
-        c_fac = sp.sympify(chosen["factor_srepr"], locals={"x": X, "n": N, "t": T})
+        c_fac = _eval_clean(sp.sympify(chosen["factor_srepr"], locals={"x": X, "n": N, "t": T}))
         c_scope = chosen.get("scope", scope)
         deg = chosen.get("order", 3)
-        if den != 1:
+        num_ev = _eval_clean(num)
+        den_ev = _eval_clean(den)
+        if den_ev != 1:
             if c_scope == "num":
-                new_expr = sp.Mul(sp.expand(num * c_fac), sp.Pow(sp.Mul(den, c_fac, evaluate=False), -1, evaluate=False), evaluate=False)
+                new_expr = sp.Mul(sp.expand(_eval_clean(num_ev * c_fac)), sp.Pow(sp.Mul(den_ev, c_fac, evaluate=False), -1, evaluate=False), evaluate=False)
             else:
-                new_expr = sp.Mul(sp.Mul(num, c_fac, evaluate=False), sp.Pow(sp.expand(den * c_fac), -1, evaluate=False), evaluate=False)
+                new_expr = sp.Mul(sp.Mul(num_ev, c_fac, evaluate=False), sp.Pow(sp.expand(_eval_clean(den_ev * c_fac)), -1, evaluate=False), evaluate=False)
         else:
-            new_expr = sp.Mul(sp.expand(expr * c_fac), sp.Pow(c_fac, -1, evaluate=False), evaluate=False)
+            new_expr = sp.Mul(sp.expand(_eval_clean(_eval_clean(expr) * c_fac)), sp.Pow(c_fac, -1, evaluate=False), evaluate=False)
         return make_state_dict(new_expr, var_name, pt_kind, pt_sym, side, action_label=f"Order-{deg} Conjugate", note=f"Applied order-{deg} conjugate using u^{deg} − v^{deg}.", note_kind="ok")
 
     # 5) EXPAND / DISTRIBUTE
     if action == "expand":
-        new_expr, _ = _apply_to_scope(expr, scope, lambda e: sp.expand(e))
+        new_expr, _ = _apply_to_scope(expr, scope, lambda e: sp.expand(_eval_clean(e)))
         note = f"Expanded {scope_word}." if sp.srepr(new_expr) != sp.srepr(expr) else "Already expanded."
         return make_state_dict(new_expr, var_name, pt_kind, pt_sym, side, action_label=f"Expand ({scope_word})", note=note, note_kind="info")
 
     # 6) COMMON DENOMINATOR
     if action == "common_denom":
-        new_expr, _ = _apply_to_scope(expr, scope, lambda e: sp.together(e))
+        new_expr, _ = _apply_to_scope(expr, scope, lambda e: sp.together(_eval_clean(e)))
         changed = sp.srepr(new_expr) != sp.srepr(expr)
         note = "Combined terms over a common denominator." if changed else "Already a single fraction."
         return make_state_dict(new_expr, var_name, pt_kind, pt_sym, side, action_label=f"Common Denom ({scope_word})", note=note, note_kind="ok" if changed else "warn")
@@ -1246,8 +1360,8 @@ def apply_sandbox_action(
         chosen = next((o for o in s_list if o["id"] == option_id), None)
         if chosen is None:
             return make_state_dict(expr, var_name, pt_kind, pt_sym, side, action_label="Substitute", note="No substitution option available for this variable.", note_kind="warn")
-        inv_expr = sp.sympify(chosen["inv_srepr"], locals={"x": X, "n": N, "t": T})
-        new_expr = sp.simplify(expr.subs(var, inv_expr))
+        inv_expr = _eval_clean(sp.sympify(chosen["inv_srepr"], locals={"x": X, "n": N, "t": T}))
+        new_expr = sp.simplify(_eval_clean(expr).subs(var, inv_expr))
         new_kind = chosen["new_kind"]
         new_sym = chosen["new_sym"]
         new_side = chosen.get("new_side", "both" if new_kind == "finite" else new_kind)
@@ -1311,34 +1425,35 @@ def apply_sandbox_action(
 
     # 10) SIMPLIFY
     if action == "simplify":
-        new_expr = sp.simplify(sp.cancel(expr))
+        new_expr = sp.simplify(sp.cancel(_eval_clean(expr)))
         return make_state_dict(new_expr, var_name, pt_kind, pt_sym, side, action_label="Simplify", note="Simplified the expression algebraically.", note_kind="info")
 
     # 11) EVALUATE / SUBSTITUTE DIRECTLY
     if action == "evaluate":
+        ev_expr = _eval_clean(expr)
         pt, d = _sympy_point(pt_kind, pt_sym, side)
         if d == "+-" and pt_kind == "finite":
-            lr = sp.limit(expr, var, pt, "+")
-            ll = sp.limit(expr, var, pt, "-")
+            lr = _real_limit(ev_expr, var, pt, "+")
+            ll = _real_limit(ev_expr, var, pt, "-")
             if lr == ll:
                 res_txt = _sympy_to_latex(lr)
                 return make_state_dict(
-                    expr, var_name, pt_kind, pt_sym, side,
+                    ev_expr, var_name, pt_kind, pt_sym, side,
                     action_label="Evaluate Limit",
                     note=f"Limit evaluated cleanly: {_plain_val(lr)}!",
                     note_kind="ok",
                     display_latex_override=rf"{_sympy_to_latex(expr)} \;\longrightarrow\; {res_txt}",
                 )
             return make_state_dict(
-                expr, var_name, pt_kind, pt_sym, side,
+                ev_expr, var_name, pt_kind, pt_sym, side,
                 action_label="Evaluate (One-Sided)",
                 note=f"Left limit = {_plain_val(ll)} | Right limit = {_plain_val(lr)} (limits differ!).",
                 note_kind="warn",
             )
-        val = sp.limit(expr, var, pt, d if d in ("+", "-") else "+")
+        val = _real_limit(ev_expr, var, pt, d if d in ("+", "-") else "+")
         res_txt = _sympy_to_latex(val)
         return make_state_dict(
-            expr, var_name, pt_kind, pt_sym, side,
+            ev_expr, var_name, pt_kind, pt_sym, side,
             action_label="Evaluate Limit",
             note=f"SymPy evaluated limit = {_plain_val(val)}!",
             note_kind="ok",

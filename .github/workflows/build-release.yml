@@ -63,6 +63,7 @@ jobs:
           assert sb_step["status"] == "ok" and sb_step["state"]["expr_latex"]
           print("CI Python v2.2 strategy, chain, twin, readiness, CAS sandbox & SymPy smoke checks PASSED!")
           EOF
+          PYTHONPATH=app-full/src/main/python python3 -m tests.test_sandbox_e2e
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
