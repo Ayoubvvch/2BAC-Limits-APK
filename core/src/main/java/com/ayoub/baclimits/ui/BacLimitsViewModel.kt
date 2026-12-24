@@ -37,9 +37,34 @@ enum class HistoryFilter {
     Pending
 }
 
+enum class PracticeMode {
+    Plan,   // v2.0 DAG Ordered Pipeline Builder
+    Chain,  // v2.1 Live Mental Transformation Chain + Final Sign Check
+    Blitz   // v2.1 60s Reflex Sprint Arena
+}
+
+data class BlitzState(
+    val active: Boolean = false,
+    val finished: Boolean = false,
+    val remainingSec: Int = 60,
+    val score: Int = 0,
+    val streak: Int = 0,
+    val bestStreak: Int = 0,
+    val correctCount: Int = 0,
+    val attemptCount: Int = 0,
+    val fastestSec: Double? = null,
+    val totalTimeSec: Double = 0.0,
+    val lastFeedback: String? = null,
+    val lastFeedbackCorrect: Boolean? = null,
+    val currentExercise: ExerciseData? = null,
+    val selectedTools: List<String> = emptyList(),
+    val questionStartedMs: Long = 0L
+)
+
 data class BacLimitsUiState(
     val lang: String = "ar",
     val selectedTab: MainTab = MainTab.Practice,
+    val practiceMode: PracticeMode = PracticeMode.Plan,
     val username: String = "ayoub",
     val displayName: String = "Ayoub",
     val isInitializingEngine: Boolean = true,
@@ -56,8 +81,18 @@ data class BacLimitsUiState(
     val lastGrade: StrategyGradeResult? = null,
     val solution: SolutionData? = null,
     val showProofExpanded: Boolean = false,
+    val showHighlighted: Boolean = true,
     val currentFluency: FluencyRating? = null,
     val chronoDisplaySec: Double = 0.0,
+    // Mental Chain state
+    val chainStageIndex: Int = 0,
+    val chainPickedInStage: List<String> = emptyList(),
+    val chainAtFinalCheck: Boolean = false,
+    val chainFeedbackMsg: String? = null,
+    val chainFeedbackCorrect: Boolean? = null,
+    val chainWrongCount: Int = 0,
+    // Blitz 60s state
+    val blitz: BlitzState = BlitzState(),
     val isLoadingExercise: Boolean = false,
     val isStartingExercise: Boolean = false,
     val isPausingExercise: Boolean = false,
@@ -73,7 +108,9 @@ data class BacLimitsUiState(
     val fullscreenFormulaLatex: String? = null,
     val historyFilter: HistoryFilter = HistoryFilter.All
 ) {
-    val isFocusLocked: Boolean get() = exercise != null && !exercise.isCompleted
+    val isFocusLocked: Boolean
+        get() = practiceMode != PracticeMode.Blitz && exercise != null && !exercise.isCompleted
+
     val toolsForActiveChapter: List<StrategyTool>
         get() = toolCatalog[selectedChapter] ?: CurriculumCatalog.defaultToolCatalog()[selectedChapter].orEmpty()
 
@@ -95,6 +132,7 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
 
     private var timerBaseElapsedSec: Double = 0.0
     private var timerAnchorMs: Long? = null
+    private var blitzEndMs: Long = 0L
 
     private val timerTickRunnable = object : Runnable {
         override fun run() {
@@ -107,6 +145,20 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
             val elapsed = timerBaseElapsedSec + ((SystemClock.elapsedRealtime() - anchor).coerceAtLeast(0L) / 1000.0)
             _uiState.update { it.copy(chronoDisplaySec = elapsed) }
             mainHandler.postDelayed(this, 200L)
+        }
+    }
+
+    private val blitzTickRunnable = object : Runnable {
+        override fun run() {
+            val bz = _uiState.value.blitz
+            if (!bz.active) return
+            val rem = ((blitzEndMs - SystemClock.elapsedRealtime()) / 1000L).toInt().coerceAtLeast(0)
+            if (rem <= 0) {
+                _uiState.update { it.copy(blitz = it.blitz.copy(active = false, finished = true, remainingSec = 0)) }
+                return
+            }
+            _uiState.update { it.copy(blitz = it.blitz.copy(remainingSec = rem)) }
+            mainHandler.postDelayed(this, 250L)
         }
     }
 
@@ -127,7 +179,6 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                 isInitializingEngine = true
             )
         }
-
         bootstrapOfflineEngine(userKey, lang, initialChapter)
     }
 
@@ -158,20 +209,19 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                                 lastGrade = resume.lastGrade,
                                 solution = resume.solution,
                                 showProofExpanded = false,
-                                currentFluency = resume.fluency
+                                currentFluency = resume.fluency,
+                                chainStageIndex = 0,
+                                chainPickedInStage = emptyList(),
+                                chainAtFinalCheck = false,
+                                chainFeedbackMsg = null,
+                                chainFeedbackCorrect = null,
+                                chainWrongCount = 0
                             )
                         }
                         syncTimerFromExercise(ex)
                     }
                 } else {
-                    val exRes = repo.nextExercise(
-                        username = userKey,
-                        chapter = initialChapter,
-                        technique = "adaptive",
-                        difficulty = 0,
-                        seed = null,
-                        lang = lang
-                    )
+                    val exRes = repo.nextExercise(userKey, initialChapter, "adaptive", 0, null, lang)
                     val loadedEx = exRes.getOrNull()
                     val postStats = repo.stats(userKey)
                     mainHandler.post {
@@ -188,7 +238,13 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                                 lastGrade = null,
                                 solution = null,
                                 showProofExpanded = false,
-                                currentFluency = null
+                                currentFluency = null,
+                                chainStageIndex = 0,
+                                chainPickedInStage = emptyList(),
+                                chainAtFinalCheck = false,
+                                chainFeedbackMsg = null,
+                                chainFeedbackCorrect = null,
+                                chainWrongCount = 0
                             )
                         }
                         syncTimerFromExercise(loadedEx)
@@ -197,10 +253,7 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
             } catch (e: Throwable) {
                 mainHandler.post {
                     _uiState.update {
-                        it.copy(
-                            isInitializingEngine = false,
-                            engineError = e.message ?: "Offline engine startup failed"
-                        )
+                        it.copy(isInitializingEngine = false, engineError = e.message ?: "Offline engine startup failed")
                     }
                 }
             }
@@ -215,7 +268,7 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
 
     private fun syncTimerFromExercise(ex: ExerciseData?) {
         mainHandler.removeCallbacks(timerTickRunnable)
-        if (ex == null) {
+        if (ex == null || _uiState.value.practiceMode == PracticeMode.Blitz) {
             timerBaseElapsedSec = 0.0
             timerAnchorMs = null
             _uiState.update { it.copy(chronoDisplaySec = 0.0) }
@@ -245,9 +298,34 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun onAppPaused() {
         val st = _uiState.value
+        if (st.blitz.active) {
+            mainHandler.removeCallbacks(blitzTickRunnable)
+            _uiState.update { it.copy(blitz = it.blitz.copy(active = false, finished = true)) }
+            return
+        }
         val ex = st.exercise ?: return
         if (ex.isRevealed && !ex.isCompleted && ex.timer.state == "running") {
             pauseOrResumeChrono()
+        }
+    }
+
+    fun selectPracticeMode(mode: PracticeMode) {
+        if (mode == _uiState.value.practiceMode) return
+        if (mode != PracticeMode.Blitz && _uiState.value.blitz.active) {
+            mainHandler.removeCallbacks(blitzTickRunnable)
+        }
+        _uiState.update {
+            it.copy(
+                practiceMode = mode,
+                chainFeedbackMsg = null,
+                chainFeedbackCorrect = null,
+                blitz = if (mode == PracticeMode.Blitz) BlitzState() else it.blitz.copy(active = false)
+            )
+        }
+        if (mode != PracticeMode.Blitz) {
+            syncTimerFromExercise(_uiState.value.exercise)
+        } else {
+            mainHandler.removeCallbacks(timerTickRunnable)
         }
     }
 
@@ -258,10 +336,7 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun setHistoryFilter(filter: HistoryFilter) {
-        _uiState.update { it.copy(historyFilter = filter) }
-    }
-
+    fun setHistoryFilter(filter: HistoryFilter) = _uiState.update { it.copy(historyFilter = filter) }
     fun clearSnackbar() = _uiState.update { it.copy(snackbarMessage = null) }
     fun showSnackbar(msg: String) = _uiState.update { it.copy(snackbarMessage = msg) }
     fun setShowTechniqueSheet(show: Boolean) = _uiState.update { it.copy(showTechniqueSheet = show) }
@@ -272,6 +347,7 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
     fun openFullscreenFormula(latex: String) = _uiState.update { it.copy(fullscreenFormulaLatex = latex) }
     fun closeFullscreenFormula() = _uiState.update { it.copy(fullscreenFormulaLatex = null) }
     fun toggleProofExpanded() = _uiState.update { it.copy(showProofExpanded = !it.showProofExpanded) }
+    fun toggleHighlighted() = _uiState.update { it.copy(showHighlighted = !it.showHighlighted) }
 
     fun toggleLanguage() {
         val st = _uiState.value
@@ -287,6 +363,7 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
 
     private fun checkFocusLockBlocked(targetSeed: String? = null): Boolean {
         val st = _uiState.value
+        if (st.practiceMode == PracticeMode.Blitz) return false
         val activeEx = st.exercise
         if (activeEx != null && !activeEx.isCompleted) {
             if (!targetSeed.isNullOrBlank() && targetSeed.equals(activeEx.seed, ignoreCase = true)) {
@@ -312,29 +389,24 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
         if (checkFocusLockBlocked()) return
         repo.saveChapter(normalized)
         _uiState.update {
-            it.copy(
-                selectedChapter = normalized,
-                selectedTechnique = "adaptive",
-                selectedTools = emptyList()
-            )
+            it.copy(selectedChapter = normalized, selectedTechnique = "adaptive", selectedTools = emptyList())
         }
-        loadNextExercise(chapter = normalized, technique = "adaptive", difficulty = _uiState.value.selectedDifficulty, seed = null)
+        if (_uiState.value.practiceMode != PracticeMode.Blitz) {
+            loadNextExercise(chapter = normalized, technique = "adaptive", difficulty = _uiState.value.selectedDifficulty, seed = null)
+        }
     }
 
     fun selectTechniqueAndLoad(technique: String) {
         if (checkFocusLockBlocked()) return
-        val nextChapter = if (technique == "adaptive") {
-            _uiState.value.selectedChapter
-        } else {
-            CurriculumCatalog.chapterOfTechnique(technique)
-        }
+        val nextChapter = if (technique == "adaptive") _uiState.value.selectedChapter else CurriculumCatalog.chapterOfTechnique(technique)
         repo.saveChapter(nextChapter)
         _uiState.update {
             it.copy(
                 selectedChapter = nextChapter,
                 selectedTechnique = technique,
                 showTechniqueSheet = false,
-                selectedTools = emptyList()
+                selectedTools = emptyList(),
+                practiceMode = if (it.practiceMode == PracticeMode.Blitz) PracticeMode.Plan else it.practiceMode
             )
         }
         loadNextExercise(chapter = nextChapter, technique = technique, difficulty = _uiState.value.selectedDifficulty, seed = null)
@@ -343,7 +415,9 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
     fun selectDifficultyAndLoad(difficulty: Int) {
         if (checkFocusLockBlocked()) return
         _uiState.update { it.copy(selectedDifficulty = difficulty, showDifficultySheet = false) }
-        loadNextExercise(chapter = _uiState.value.selectedChapter, technique = _uiState.value.selectedTechnique, difficulty = difficulty, seed = null)
+        if (_uiState.value.practiceMode != PracticeMode.Blitz) {
+            loadNextExercise(chapter = _uiState.value.selectedChapter, technique = _uiState.value.selectedTechnique, difficulty = difficulty, seed = null)
+        }
     }
 
     fun loadNextExercise(
@@ -361,14 +435,7 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
         if (checkFocusLockBlocked(seed)) return
         if (st.isLoadingExercise || st.isInitializingEngine) return
 
-        _uiState.update {
-            it.copy(
-                isLoadingExercise = true,
-                showSeedDialog = false,
-                selectedTab = MainTab.Practice
-            )
-        }
-
+        _uiState.update { it.copy(isLoadingExercise = true, showSeedDialog = false, selectedTab = MainTab.Practice) }
         ioExecutor.execute {
             val res = repo.nextExercise(st.username, chapter, technique, difficulty, seed, st.lang)
             val freshStats = repo.stats(st.username)
@@ -385,18 +452,59 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                             lastGrade = null,
                             solution = null,
                             showProofExpanded = false,
+                            showHighlighted = true,
                             currentFluency = null,
+                            chainStageIndex = 0,
+                            chainPickedInStage = emptyList(),
+                            chainAtFinalCheck = false,
+                            chainFeedbackMsg = null,
+                            chainFeedbackCorrect = null,
+                            chainWrongCount = 0,
                             stats = freshStats
                         )
                     }
                     syncTimerFromExercise(ex)
                 }.onFailure { err ->
+                    _uiState.update { it.copy(isLoadingExercise = false, snackbarMessage = err.message ?: "Error") }
+                }
+            }
+        }
+    }
+
+    fun loadTwinExercise() {
+        val st = _uiState.value
+        val srcSeed = st.exercise?.seed ?: return
+        if (st.isLoadingExercise) return
+        _uiState.update { it.copy(isLoadingExercise = true) }
+        ioExecutor.execute {
+            val res = repo.loadTwinExercise(st.username, srcSeed)
+            val freshStats = repo.stats(st.username)
+            mainHandler.post {
+                res.onSuccess { ex ->
                     _uiState.update {
                         it.copy(
                             isLoadingExercise = false,
-                            snackbarMessage = err.message ?: "Error generating exercise"
+                            selectedChapter = ex.chapter,
+                            exercise = ex,
+                            selectedTools = emptyList(),
+                            hintsShown = emptyList(),
+                            lastGrade = null,
+                            solution = null,
+                            showProofExpanded = false,
+                            showHighlighted = true,
+                            currentFluency = null,
+                            chainStageIndex = 0,
+                            chainPickedInStage = emptyList(),
+                            chainAtFinalCheck = false,
+                            chainFeedbackMsg = null,
+                            chainFeedbackCorrect = null,
+                            chainWrongCount = 0,
+                            stats = freshStats
                         )
                     }
+                    syncTimerFromExercise(ex)
+                }.onFailure { err ->
+                    _uiState.update { it.copy(isLoadingExercise = false, snackbarMessage = err.message) }
                 }
             }
         }
@@ -433,9 +541,7 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                     res.onSuccess { resumed ->
                         _uiState.update { it.copy(isPausingExercise = false, exercise = resumed) }
                         syncTimerFromExercise(resumed)
-                    }.onFailure {
-                        _uiState.update { it.copy(isPausingExercise = false) }
-                    }
+                    }.onFailure { _uiState.update { it.copy(isPausingExercise = false) } }
                 }
             } else {
                 val res = repo.pauseExercise(st.username, ex.seed)
@@ -444,9 +550,7 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                         val updated = ex.copy(isRevealed = paused.isRevealed, isCompleted = paused.isCompleted, timer = paused.timer)
                         _uiState.update { it.copy(isPausingExercise = false, exercise = updated) }
                         syncTimerFromExercise(updated)
-                    }.onFailure {
-                        _uiState.update { it.copy(isPausingExercise = false) }
-                    }
+                    }.onFailure { _uiState.update { it.copy(isPausingExercise = false) } }
                 }
             }
         }
@@ -454,20 +558,221 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun toggleToolSelection(toolId: String) {
         val st = _uiState.value
+        if (st.practiceMode == PracticeMode.Blitz) {
+            if (!st.blitz.active) return
+            _uiState.update { cur ->
+                val list = cur.blitz.selectedTools
+                val next = if (toolId in list) list - toolId else list + toolId
+                cur.copy(blitz = cur.blitz.copy(selectedTools = next))
+            }
+            return
+        }
         val ex = st.exercise ?: return
         if (!ex.isRevealed || ex.isCompleted) return
-
-        // Resume timer automatically when student interacts after a wrong retry pause
-        if (ex.timer.state == "paused") {
-            pauseOrResumeChrono()
+        if (st.practiceMode == PracticeMode.Chain) {
+            handleChainToolTap(toolId)
+            return
         }
-
+        if (ex.timer.state == "paused") pauseOrResumeChrono()
         _uiState.update { cur ->
             val list = cur.selectedTools
             val next = if (toolId in list) list - toolId else list + toolId
             cur.copy(selectedTools = next)
         }
     }
+
+    private fun handleChainToolTap(toolId: String) {
+        val st = _uiState.value
+        val ex = st.exercise ?: return
+        val chain = ex.mentalChain ?: return
+        val strings = AppStrings.forLang(st.lang)
+        if (st.chainAtFinalCheck || st.chainStageIndex >= chain.frames.size) return
+
+        val frame = chain.frames[st.chainStageIndex]
+        val isValid = toolId in frame.validTools && toolId !in st.chainPickedInStage
+        if (isValid) {
+            val nextPicked = st.chainPickedInStage + toolId
+            val allInLayerDone = frame.requiredTools.all { it in nextPicked } ||
+                (nextPicked.size >= frame.requiredTools.size)
+            if (allInLayerDone) {
+                val nextIdx = st.chainStageIndex + 1
+                if (nextIdx < chain.frames.size) {
+                    _uiState.update {
+                        it.copy(
+                            chainStageIndex = nextIdx,
+                            chainPickedInStage = emptyList(),
+                            chainFeedbackMsg = strings.chainGoodJumpMsg,
+                            chainFeedbackCorrect = true
+                        )
+                    }
+                } else if (chain.finalCheck != null) {
+                    _uiState.update {
+                        it.copy(
+                            chainStageIndex = nextIdx,
+                            chainPickedInStage = emptyList(),
+                            chainAtFinalCheck = true,
+                            chainFeedbackMsg = strings.chainGoodJumpMsg,
+                            chainFeedbackCorrect = true
+                        )
+                    }
+                } else {
+                    completeChainExercise(ex, LocalizedMessage(AppStrings.AR.chainDoneTitle, AppStrings.FR.chainDoneTitle))
+                }
+            } else {
+                _uiState.update {
+                    it.copy(
+                        chainPickedInStage = nextPicked,
+                        chainFeedbackMsg = strings.chainGoodJumpMsg,
+                        chainFeedbackCorrect = true
+                    )
+                }
+            }
+        } else {
+            val expected = frame.primaryTool.takeIf { it.isNotBlank() } ?: frame.requiredTools.firstOrNull()
+            ioExecutor.execute { db.recordChainMistake(st.username, ex.seed, expected, toolId) }
+            _uiState.update {
+                it.copy(
+                    chainFeedbackMsg = strings.chainWrongToolMsg,
+                    chainFeedbackCorrect = false,
+                    chainWrongCount = it.chainWrongCount + 1
+                )
+            }
+        }
+    }
+
+    fun pickChainFinalBucket(bucketId: String) {
+        val st = _uiState.value
+        val ex = st.exercise ?: return
+        val fc = ex.mentalChain?.finalCheck ?: return
+        val strings = AppStrings.forLang(st.lang)
+        if (bucketId == fc.correctBucket) {
+            completeChainExercise(ex, LocalizedMessage(AppStrings.AR.chainFinalCorrectMsg, AppStrings.FR.chainFinalCorrectMsg))
+        } else {
+            ioExecutor.execute { db.recordChainMistake(st.username, ex.seed) }
+            _uiState.update {
+                it.copy(
+                    chainFeedbackMsg = strings.chainFinalWrongMsg,
+                    chainFeedbackCorrect = false,
+                    chainWrongCount = it.chainWrongCount + 1
+                )
+            }
+        }
+    }
+
+    private fun completeChainExercise(ex: ExerciseData, message: LocalizedMessage) {
+        val st = _uiState.value
+        val canonical = ex.strategy?.canonicalOrder.orEmpty()
+        val elapsed = currentSolveTimeSec()
+        val cleanCorrect = st.chainWrongCount == 0
+        ioExecutor.execute {
+            val grade = StrategyGradeResult(
+                validSyntax = true,
+                isCorrect = true,
+                status = if (cleanCorrect) "exact" else "exact_alt",
+                submitted = canonical,
+                canonicalOrder = canonical,
+                message = message
+            )
+            val (fluency, timer, stats) = db.recordStrategySubmission(
+                st.username, ex, canonical, grade, elapsed, OfflineLimitsEngineHolder.get()
+            )
+            val sol = OfflineLimitsEngineHolder.get().getSolution(ex.seed)
+            mainHandler.post {
+                val updatedEx = ex.copy(isCompleted = true, timer = timer)
+                _uiState.update {
+                    it.copy(
+                        exercise = updatedEx,
+                        lastGrade = grade,
+                        solution = sol,
+                        stats = stats,
+                        currentFluency = fluency,
+                        chainFeedbackMsg = message.get(st.lang),
+                        chainFeedbackCorrect = true,
+                        chainAtFinalCheck = false,
+                        showProofExpanded = false
+                    )
+                }
+                syncTimerFromExercise(updatedEx)
+            }
+        }
+    }
+
+    // Blitz 60s Reflex Arena
+    fun startBlitzArena() {
+        val st = _uiState.value
+        mainHandler.removeCallbacks(blitzTickRunnable)
+        blitzEndMs = SystemClock.elapsedRealtime() + 60_000L
+        _uiState.update {
+            it.copy(
+                practiceMode = PracticeMode.Blitz,
+                blitz = BlitzState(active = true, finished = false, remainingSec = 60, questionStartedMs = SystemClock.elapsedRealtime())
+            )
+        }
+        mainHandler.postDelayed(blitzTickRunnable, 250L)
+        loadNextBlitzCard(st.selectedChapter)
+    }
+
+    private fun loadNextBlitzCard(chapter: String) {
+        ioExecutor.execute {
+            val res = repo.nextBlitzExercise(chapter)
+            mainHandler.post {
+                res.onSuccess { ex ->
+                    _uiState.update {
+                        it.copy(
+                            blitz = it.blitz.copy(
+                                currentExercise = ex,
+                                selectedTools = emptyList(),
+                                questionStartedMs = SystemClock.elapsedRealtime()
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun submitBlitzAnswer() {
+        val st = _uiState.value
+        val bz = st.blitz
+        val ex = bz.currentExercise ?: return
+        if (!bz.active || bz.selectedTools.isEmpty()) return
+        val dtSec = ((SystemClock.elapsedRealtime() - bz.questionStartedMs).coerceAtLeast(100L)) / 1000.0
+        val chosen = bz.selectedTools
+        ioExecutor.execute {
+            val res = repo.gradeBlitzStrategy(ex.seed, chosen)
+            val grade = res.getOrNull() ?: return@execute
+            mainHandler.post {
+                val cur = _uiState.value.blitz
+                if (!cur.active) return@post
+                val ok = grade.isCorrect
+                val newStreak = if (ok) cur.streak + 1 else 0
+                val mult = minOf(3, 1 + (newStreak / 3))
+                val newScore = cur.score + if (ok) 10 * mult else 0
+                val fastest = if (ok) {
+                    if (cur.fastestSec == null) dtSec else minOf(cur.fastestSec, dtSec)
+                } else cur.fastestSec
+                _uiState.update {
+                    it.copy(
+                        blitz = cur.copy(
+                            score = newScore,
+                            streak = newStreak,
+                            bestStreak = maxOf(cur.bestStreak, newStreak),
+                            correctCount = cur.correctCount + if (ok) 1 else 0,
+                            attemptCount = cur.attemptCount + 1,
+                            fastestSec = fastest,
+                            totalTimeSec = cur.totalTimeSec + dtSec,
+                            lastFeedback = grade.message.get(st.lang),
+                            lastFeedbackCorrect = ok,
+                            selectedTools = emptyList()
+                        )
+                    )
+                }
+                loadNextBlitzCard(st.selectedChapter)
+            }
+        }
+    }
+
+    fun clearBlitzTools() = _uiState.update { it.copy(blitz = it.blitz.copy(selectedTools = emptyList())) }
 
     fun moveToolEarlier(toolId: String) {
         _uiState.update { cur ->
@@ -493,13 +798,8 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun removeSelectedTool(toolId: String) {
-        _uiState.update { cur -> cur.copy(selectedTools = cur.selectedTools - toolId) }
-    }
-
-    fun clearSelectedTools() {
-        _uiState.update { it.copy(selectedTools = emptyList()) }
-    }
+    fun removeSelectedTool(toolId: String) = _uiState.update { cur -> cur.copy(selectedTools = cur.selectedTools - toolId) }
+    fun clearSelectedTools() = _uiState.update { it.copy(selectedTools = emptyList()) }
 
     fun requestNextHint() {
         val st = _uiState.value
@@ -511,17 +811,18 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
         ioExecutor.execute {
             val res = repo.requestHint(st.username, ex.seed, idx)
             mainHandler.post {
-                res.onSuccess { hint ->
-                    _uiState.update { it.copy(isLoadingHint = false, hintsShown = it.hintsShown + hint) }
-                }.onFailure { err ->
-                    _uiState.update { it.copy(isLoadingHint = false, snackbarMessage = err.message) }
-                }
+                res.onSuccess { hint -> _uiState.update { it.copy(isLoadingHint = false, hintsShown = it.hintsShown + hint) } }
+                    .onFailure { err -> _uiState.update { it.copy(isLoadingHint = false, snackbarMessage = err.message) } }
             }
         }
     }
 
     fun submitStrategy() {
         val st = _uiState.value
+        if (st.practiceMode == PracticeMode.Blitz) {
+            submitBlitzAnswer()
+            return
+        }
         val ex = st.exercise ?: return
         if (!ex.isRevealed || ex.isCompleted || st.isSubmitting || st.selectedTools.isEmpty()) return
 
@@ -548,6 +849,7 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                             stats = sr.stats ?: it.stats,
                             solution = sr.solution ?: it.solution,
                             showProofExpanded = false,
+                            showHighlighted = true,
                             currentFluency = sr.fluency ?: it.currentFluency
                         )
                     }
@@ -568,16 +870,14 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
             val res = repo.requestSolution(st.username, ex)
             mainHandler.post {
                 res.onSuccess { sr ->
-                    val updatedEx = ex.copy(
-                        isCompleted = true,
-                        timer = sr.timer ?: ex.timer.copy(state = "completed")
-                    )
+                    val updatedEx = ex.copy(isCompleted = true, timer = sr.timer ?: ex.timer.copy(state = "completed"))
                     _uiState.update {
                         it.copy(
                             isLoadingSolution = false,
                             exercise = updatedEx,
                             solution = sr.solution,
                             showProofExpanded = false,
+                            showHighlighted = true,
                             stats = sr.stats ?: it.stats,
                             currentFluency = sr.fluency ?: it.currentFluency
                         )
@@ -594,9 +894,7 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
         val user = _uiState.value.username
         ioExecutor.execute {
             val fresh = repo.stats(user)
-            mainHandler.post {
-                _uiState.update { it.copy(stats = fresh) }
-            }
+            mainHandler.post { _uiState.update { it.copy(stats = fresh) } }
         }
     }
 
@@ -622,6 +920,12 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
                         solution = null,
                         showProofExpanded = false,
                         currentFluency = null,
+                        chainStageIndex = 0,
+                        chainPickedInStage = emptyList(),
+                        chainAtFinalCheck = false,
+                        chainFeedbackMsg = null,
+                        chainFeedbackCorrect = null,
+                        chainWrongCount = 0,
                         stats = afterStats.takeIf { s -> s.masteryByTechnique.isNotEmpty() } ?: freshStats,
                         snackbarMessage = msg
                     )
@@ -633,6 +937,7 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
 
     override fun onCleared() {
         mainHandler.removeCallbacks(timerTickRunnable)
+        mainHandler.removeCallbacks(blitzTickRunnable)
         ioExecutor.shutdownNow()
         super.onCleared()
     }

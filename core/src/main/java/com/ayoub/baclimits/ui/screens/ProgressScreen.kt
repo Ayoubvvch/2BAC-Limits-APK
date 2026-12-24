@@ -52,6 +52,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ayoub.baclimits.data.CurriculumCatalog
+import com.ayoub.baclimits.data.ReadinessVerdict
+import com.ayoub.baclimits.data.StrategyTool
 import com.ayoub.baclimits.data.StudentStats
 import com.ayoub.baclimits.data.TechniqueMastery
 import com.ayoub.baclimits.ui.i18n.AppStrings
@@ -63,11 +65,13 @@ fun ProgressScreen(
     displayName: String,
     username: String,
     stats: StudentStats?,
+    toolCatalog: Map<String, List<StrategyTool>>,
     strings: AppStrings,
     isFocusLocked: Boolean = false,
     onRefresh: () -> Unit,
     onPracticeTechnique: (String) -> Unit
 ) {
+    val toolMap = remember(toolCatalog) { toolCatalog.values.flatten().associateBy { it.id } }
     val totalSolved = stats?.totalSolved ?: 0
     val accuracy = (stats?.accuracy ?: 0).coerceIn(0, 100)
     val streak = stats?.currentStreak ?: 0
@@ -298,6 +302,85 @@ fun ProgressScreen(
                         color = OledColors.Amber,
                         fontWeight = FontWeight.Bold
                     )
+                }
+            }
+        }
+
+        // No-Mercy Readiness Boss Gate
+        val activeReadiness = if (roadmapChapter == "sequences") stats?.readinessSequences else stats?.readinessLimits
+        if (activeReadiness != null) {
+            ReadinessBossCard(
+                readiness = activeReadiness,
+                strings = strings,
+                onPracticeWeakest = {
+                    if (activeReadiness.weakestTechnique.isNotBlank()) {
+                        onPracticeTechnique(activeReadiness.weakestTechnique)
+                    }
+                }
+            )
+        }
+
+        // Surgical Confusion Matrix Diagnosis
+        val toolConf = stats?.toolConfusions.orEmpty()
+        val orderConf = stats?.orderConfusions.orEmpty()
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = OledColors.Surface,
+            border = BorderStroke(1.dp, OledColors.BorderStrong)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(strings.confusionHeading, style = MaterialTheme.typography.titleMedium)
+                if (toolConf.isEmpty() && orderConf.isEmpty()) {
+                    Text(strings.confusionEmpty, style = MaterialTheme.typography.bodySmall, color = OledColors.TextSecondary)
+                } else {
+                    if (orderConf.isNotEmpty()) {
+                        Text(strings.confusionOrderLabel, style = MaterialTheme.typography.labelSmall, color = OledColors.Amber)
+                        orderConf.take(3).forEach { oc ->
+                            val f = toolMap[oc.firstTool]?.shortLabel(strings.langCode) ?: oc.firstTool
+                            val s = toolMap[oc.secondTool]?.shortLabel(strings.langCode) ?: oc.secondTool
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                color = OledColors.AmberSoft,
+                                border = BorderStroke(1.dp, OledColors.Amber.copy(alpha = 0.35f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("$f ← $s", style = MaterialTheme.typography.labelMedium, color = OledColors.TextPrimary)
+                                    Text("×${oc.hits}", style = MaterialTheme.typography.labelMedium, color = OledColors.Amber, fontWeight = FontWeight.ExtraBold)
+                                }
+                            }
+                        }
+                    }
+                    if (toolConf.isNotEmpty()) {
+                        Text(strings.confusionToolLabel, style = MaterialTheme.typography.labelSmall, color = OledColors.Red)
+                        toolConf.take(4).forEach { tc ->
+                            val eLabel = if (tc.expectedTool == "__none__") strings.confusionExtraTag else (toolMap[tc.expectedTool]?.shortLabel(strings.langCode) ?: tc.expectedTool)
+                            val cLabel = if (tc.chosenTool == "__missed__") strings.confusionMissedTag else (toolMap[tc.chosenTool]?.shortLabel(strings.langCode) ?: tc.chosenTool)
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                color = OledColors.RedSoft,
+                                border = BorderStroke(1.dp, OledColors.Red.copy(alpha = 0.35f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("$eLabel ↔ $cLabel", style = MaterialTheme.typography.labelMedium, color = OledColors.TextPrimary)
+                                    Text("×${tc.hits}", style = MaterialTheme.typography.labelMedium, color = OledColors.Red, fontWeight = FontWeight.ExtraBold)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -561,6 +644,81 @@ private fun TechniqueMasteryCard(
                 color = barColor,
                 trackColor = OledColors.SurfaceHighlight
             )
+        }
+    }
+}
+
+@Composable
+private fun ReadinessBossCard(
+    readiness: ReadinessVerdict,
+    strings: AppStrings,
+    onPracticeWeakest: () -> Unit
+) {
+    val (badge, accent, soft) = when (readiness.verdictCode) {
+        "ready" -> Triple(strings.readinessReadyBadge, OledColors.Green, OledColors.GreenSoft)
+        "almost" -> Triple(strings.readinessAlmostBadge, OledColors.Amber, OledColors.AmberSoft)
+        else -> Triple(strings.readinessNotReadyBadge, OledColors.Red, OledColors.RedSoft)
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = soft,
+        border = BorderStroke(1.2.dp, accent.copy(alpha = 0.55f))
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(strings.readinessTitle, style = MaterialTheme.typography.titleMedium, color = OledColors.TextPrimary)
+                Surface(color = OledColors.Background.copy(alpha = 0.55f), shape = RoundedCornerShape(99.dp)) {
+                    Text(
+                        text = "$badge • ${readiness.scorePct}%",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = accent,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                    )
+                }
+            }
+            Text(
+                text = readiness.verdict(strings.langCode),
+                style = MaterialTheme.typography.bodySmall,
+                color = OledColors.TextPrimary
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                KpiMiniTile("${readiness.firstTryPct}%", strings.readinessFirstTry, OledColors.Primary, Modifier.weight(1f))
+                KpiMiniTile("${readiness.trapImmunityPct}%", strings.readinessTraps, OledColors.Amber, Modifier.weight(1f))
+                KpiMiniTile("${readiness.orderAccuracyPct}%", strings.readinessOrder, OledColors.Teal, Modifier.weight(1f))
+                KpiMiniTile("${readiness.coverageDone}/${readiness.coverageTotal}", strings.readinessCoverage, accent, Modifier.weight(1f))
+            }
+            if (readiness.verdictCode != "ready" && readiness.weakestTechnique.isNotBlank()) {
+                FilledTonalButton(
+                    onClick = onPracticeWeakest,
+                    modifier = Modifier.fillMaxWidth().height(36.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = OledColors.Background.copy(alpha = 0.65f),
+                        contentColor = accent
+                    )
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = "${strings.practiceThisTech}: ${strings.techniques[readiness.weakestTechnique] ?: readiness.weakestTechnique}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
         }
     }
 }

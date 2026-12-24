@@ -240,6 +240,59 @@ class LimitsRepository(
         }
     }
 
+    fun loadTwinExercise(username: String, sourceSeed: String): Result<ExerciseData> {
+        return try {
+            val engine = OfflineLimitsEngineHolder.get()
+            val twin = engine.generateTwin(sourceSeed)
+            val instantSight = isInstantSightMode()
+            db.setActiveExercise(username, twin, revealImmediately = instantSight)
+            Result.success(
+                twin.copy(
+                    isRevealed = instantSight,
+                    isCompleted = false,
+                    timer = TimerState(
+                        state = if (instantSight) "running" else "ready",
+                        elapsedSec = 0.0,
+                        liveElapsedSec = 0.0,
+                        targetFastSec = twin.targetFastSec,
+                        targetNormalSec = twin.targetNormalSec
+                    )
+                )
+            )
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    fun nextBlitzExercise(chapter: String, technique: String = "adaptive", difficulty: Int = 0): Result<ExerciseData> {
+        return try {
+            val engine = OfflineLimitsEngineHolder.get()
+            val ex = engine.generate(
+                requestedTechnique = technique,
+                requestedDifficulty = difficulty,
+                explicitSeed = null,
+                chapter = chapter
+            )
+            Result.success(
+                ex.copy(
+                    isRevealed = true,
+                    isCompleted = false,
+                    timer = TimerState(state = "running", elapsedSec = 0.0, liveElapsedSec = 0.0, targetFastSec = ex.targetFastSec, targetNormalSec = ex.targetNormalSec)
+                )
+            )
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    fun gradeBlitzStrategy(seed: String, submittedTools: List<String>): Result<StrategyGradeResult> {
+        return try {
+            Result.success(OfflineLimitsEngineHolder.get().gradeStrategy(seed, submittedTools))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     fun resetProgress(username: String): StudentStats {
         db.resetStudentProgress(username)
         return stats(username)

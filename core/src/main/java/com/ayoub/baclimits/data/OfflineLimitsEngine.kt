@@ -60,6 +60,15 @@ interface OfflineLimitsEngine {
     fun getHint(seed: String, hintIndex: Int): LocalizedMessage
 
     fun getSolution(seed: String): SolutionData
+
+    fun generateTwin(sourceSeed: String): ExerciseData
+
+    fun evaluateReadiness(
+        chapter: String,
+        masteryJson: String,
+        recentHistoryJson: String,
+        orderConfusionsJson: String
+    ): ReadinessVerdict?
 }
 
 object OfflineLimitsEngineHolder {

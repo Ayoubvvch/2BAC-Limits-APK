@@ -58,8 +58,100 @@ data class StrategyGradeResult(
     val status: String, // "exact", "exact_alt", "wrong_order", "missing", "extra", "wrong_tools", "empty"
     val submitted: List<String>,
     val canonicalOrder: List<String>,
-    val message: LocalizedMessage
+    val message: LocalizedMessage,
+    val orderViolation: Pair<String, String>? = null,
+    val confusionPairs: List<Pair<String, String>> = emptyList()
 )
+
+data class ChainFrame(
+    val stageIndex: Int,
+    val promptAr: String,
+    val promptFr: String,
+    val exprLatex: String,
+    val requiredTools: List<String>,
+    val validTools: List<String>,
+    val primaryTool: String,
+    val transitionAr: String,
+    val transitionFr: String
+) {
+    fun prompt(lang: String): String = if (lang == "fr") promptFr else promptAr
+    fun transition(lang: String): String = if (lang == "fr") transitionFr else transitionAr
+}
+
+data class FinalBucketOption(
+    val id: String,
+    val labelAr: String,
+    val labelFr: String,
+    val colorHex: String
+) {
+    fun label(lang: String): String = if (lang == "fr") labelFr else labelAr
+}
+
+data class FinalValueCheck(
+    val questionAr: String,
+    val questionFr: String,
+    val correctBucket: String,
+    val options: List<FinalBucketOption>
+) {
+    fun question(lang: String): String = if (lang == "fr") questionFr else questionAr
+}
+
+data class MentalChainData(
+    val frames: List<ChainFrame>,
+    val finalCheck: FinalValueCheck?,
+    val totalStages: Int
+)
+
+data class HighlightLegendItem(
+    val colorHex: String,
+    val ar: String,
+    val fr: String
+) {
+    fun label(lang: String): String = if (lang == "fr") fr else ar
+}
+
+data class HighlightedFormula(
+    val latex: String,
+    val legend: List<HighlightLegendItem>
+)
+
+data class TwinContrastNote(
+    val sourceSeed: String,
+    val ar: String,
+    val fr: String
+) {
+    fun get(lang: String): String = if (lang == "fr") fr else ar
+}
+
+data class ToolConfusionEntry(
+    val expectedTool: String,
+    val chosenTool: String,
+    val hits: Int
+)
+
+data class OrderConfusionEntry(
+    val firstTool: String,
+    val secondTool: String,
+    val hits: Int
+)
+
+data class ReadinessVerdict(
+    val chapter: String,
+    val scorePct: Int,
+    val verdictCode: String, // "ready", "almost", "not_ready"
+    val verdictAr: String,
+    val verdictFr: String,
+    val weakestTechnique: String,
+    val weakestScorePct: Int,
+    val firstTryPct: Int,
+    val trapImmunityPct: Int,
+    val trapAttempts: Int,
+    val orderAccuracyPct: Int,
+    val coverageDone: Int,
+    val coverageTotal: Int
+) {
+    fun verdict(lang: String): String = if (lang == "fr") verdictFr else verdictAr
+}
 
 data class TimerState(
     val state: String = "ready", // "ready", "running", "paused", "completed"
@@ -150,7 +242,11 @@ data class StudentStats(
     val dueReviewsCount: Int = 0,
     val activeLock: Boolean = false,
     val activeSeed: String? = null,
-    val solvedByChapter: Map<String, Int> = emptyMap()
+    val solvedByChapter: Map<String, Int> = emptyMap(),
+    val readinessLimits: ReadinessVerdict? = null,
+    val readinessSequences: ReadinessVerdict? = null,
+    val toolConfusions: List<ToolConfusionEntry> = emptyList(),
+    val orderConfusions: List<OrderConfusionEntry> = emptyList()
 )
 
 data class ExerciseData(
@@ -170,6 +266,9 @@ data class ExerciseData(
     val coach: CoachInsight? = null,
     val strategy: StrategyBlueprint? = null,
     val strategyHints: List<LocalizedMessage> = emptyList(),
+    val mentalChain: MentalChainData? = null,
+    val highlighted: HighlightedFormula? = null,
+    val twinNote: TwinContrastNote? = null,
     val targetFastSec: Int = 8,
     val targetNormalSec: Int = 18
 )
@@ -184,6 +283,7 @@ data class SolutionData(
     val answerLatex: String,
     val steps: List<SolutionStepData>,
     val strategy: StrategyBlueprint? = null,
+    val highlighted: HighlightedFormula? = null,
     val algebraHints: List<LocalizedMessage> = emptyList()
 )
 
@@ -354,13 +454,125 @@ object LimitsJsonParser {
 
     fun parseStrategyGrade(obj: JSONObject?): StrategyGradeResult? {
         if (obj == null) return null
+        val violArr = if (obj.isNull("order_violation")) null else obj.optJSONArray("order_violation")
+        val viol = if (violArr != null && violArr.length() >= 2) {
+            violArr.optString(0) to violArr.optString(1)
+        } else null
+        val confList = mutableListOf<Pair<String, String>>()
+        val confArr = obj.optJSONArray("confusion_pairs")
+        if (confArr != null) {
+            for (i in 0 until confArr.length()) {
+                val p = confArr.optJSONArray(i) ?: continue
+                if (p.length() >= 2) {
+                    confList.add(p.optString(0) to p.optString(1))
+                }
+            }
+        }
         return StrategyGradeResult(
             validSyntax = obj.optBoolean("valid_syntax", true),
             isCorrect = obj.optBoolean("is_correct", false),
             status = obj.optCleanString("status", "wrong_tools"),
             submitted = parseStringList(obj.optJSONArray("submitted")),
             canonicalOrder = parseStringList(obj.optJSONArray("canonical_order")),
-            message = parseLocalizedMessage(obj.optJSONObject("message"))
+            message = parseLocalizedMessage(obj.optJSONObject("message")),
+            orderViolation = viol,
+            confusionPairs = confList
+        )
+    }
+
+    fun parseMentalChain(obj: JSONObject?): MentalChainData? {
+        if (obj == null) return null
+        val framesArr = obj.optJSONArray("frames") ?: return null
+        val frames = mutableListOf<ChainFrame>()
+        for (i in 0 until framesArr.length()) {
+            val f = framesArr.optJSONObject(i) ?: continue
+            frames.add(
+                ChainFrame(
+                    stageIndex = f.optInt("stage_index", i),
+                    promptAr = f.optCleanString("prompt_ar"),
+                    promptFr = f.optCleanString("prompt_fr"),
+                    exprLatex = f.optCleanString("expr_latex"),
+                    requiredTools = parseStringList(f.optJSONArray("required_tools")),
+                    validTools = parseStringList(f.optJSONArray("valid_tools")),
+                    primaryTool = f.optCleanString("primary_tool"),
+                    transitionAr = f.optCleanString("transition_ar"),
+                    transitionFr = f.optCleanString("transition_fr")
+                )
+            )
+        }
+        if (frames.isEmpty()) return null
+        val fcObj = if (obj.isNull("final_check")) null else obj.optJSONObject("final_check")
+        val finalCheck = fcObj?.let {
+            val opts = mutableListOf<FinalBucketOption>()
+            val optsArr = it.optJSONArray("options")
+            if (optsArr != null) {
+                for (j in 0 until optsArr.length()) {
+                    val o = optsArr.optJSONObject(j) ?: continue
+                    opts.add(
+                        FinalBucketOption(
+                            id = o.optCleanString("id"),
+                            labelAr = o.optCleanString("label_ar"),
+                            labelFr = o.optCleanString("label_fr"),
+                            colorHex = o.optCleanString("color_hex", "#3B82F6")
+                        )
+                    )
+                }
+            }
+            FinalValueCheck(
+                questionAr = it.optCleanString("question_ar"),
+                questionFr = it.optCleanString("question_fr"),
+                correctBucket = it.optCleanString("correct_bucket"),
+                options = opts
+            )
+        }
+        return MentalChainData(frames, finalCheck, obj.optInt("total_stages", frames.size))
+    }
+
+    fun parseHighlighted(obj: JSONObject?): HighlightedFormula? {
+        if (obj == null) return null
+        val latex = obj.optCleanString("latex")
+        if (latex.isBlank()) return null
+        val legend = mutableListOf<HighlightLegendItem>()
+        val lArr = obj.optJSONArray("legend")
+        if (lArr != null) {
+            for (i in 0 until lArr.length()) {
+                val item = lArr.optJSONObject(i) ?: continue
+                legend.add(
+                    HighlightLegendItem(
+                        colorHex = item.optCleanString("color_hex", "#3B82F6"),
+                        ar = item.optCleanString("ar"),
+                        fr = item.optCleanString("fr")
+                    )
+                )
+            }
+        }
+        return HighlightedFormula(latex, legend)
+    }
+
+    fun parseTwinNote(obj: JSONObject?): TwinContrastNote? {
+        if (obj == null) return null
+        val ar = obj.optCleanString("ar")
+        val fr = obj.optCleanString("fr")
+        if (ar.isBlank() && fr.isBlank()) return null
+        return TwinContrastNote(obj.optCleanString("source_seed"), ar, fr)
+    }
+
+    fun parseReadiness(obj: JSONObject?): ReadinessVerdict? {
+        if (obj == null) return null
+        return ReadinessVerdict(
+            chapter = obj.optCleanString("chapter", "limits"),
+            scorePct = obj.optInt("score_pct", 0),
+            verdictCode = obj.optCleanString("verdict_code", "not_ready"),
+            verdictAr = obj.optCleanString("verdict_ar"),
+            verdictFr = obj.optCleanString("verdict_fr"),
+            weakestTechnique = obj.optCleanString("weakest_technique"),
+            weakestScorePct = obj.optInt("weakest_score_pct", 0),
+            firstTryPct = obj.optInt("first_try_pct", 0),
+            trapImmunityPct = obj.optInt("trap_immunity_pct", 0),
+            trapAttempts = obj.optInt("trap_attempts", 0),
+            orderAccuracyPct = obj.optInt("order_accuracy_pct", 0),
+            coverageDone = obj.optInt("coverage_done", 0),
+            coverageTotal = obj.optInt("coverage_total", 8)
         )
     }
 
@@ -408,10 +620,12 @@ object LimitsJsonParser {
             }
         }
         val stratObj = if (obj.isNull("strategy")) null else obj.optJSONObject("strategy")
+        val hlObj = if (obj.isNull("highlighted")) null else obj.optJSONObject("highlighted")
         return SolutionData(
             answerLatex = obj.optCleanString("answer_latex"),
             steps = steps,
             strategy = parseStrategyBlueprint(stratObj),
+            highlighted = parseHighlighted(hlObj),
             algebraHints = algHints
         )
     }

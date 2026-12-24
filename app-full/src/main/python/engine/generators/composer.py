@@ -241,15 +241,148 @@ def _build_order2_hybrid(
     return ex, full_expr, sp.sympify(ex.answer_sympy_str)
 
 
+def _build_monster_ln_of_trig(
+    rng: random.Random,
+    seed: str,
+    difficulty: Difficulty,
+) -> tuple[GeneratedExercise, sp.Expr, sp.Expr]:
+    """3-layer monster: ln(1 + sin(ax)) / (sqrt(bx + k^2) - k) as x -> 0."""
+    a = _nonzero_int(rng, -5, 5)
+    b = _nonzero_int(rng, -5, 5)
+    k = rng.choice([1, 2, 3])
+    point = LimitPoint(kind="finite", value=0, side=ApproachSide.BOTH)
+
+    num_expr = sp.log(1 + sp.sin(sp.Integer(a) * X))
+    inner_expr = sp.Integer(b) * X + sp.Integer(k * k)
+    den_expr = RootN(inner_expr, 2) - sp.Integer(k)
+    full_expr = num_expr / den_expr
+
+    a_tex = "x" if a == 1 else ("-x" if a == -1 else f"{a}x")
+    inner_tex = poly_latex(inner_expr)
+    rad_tex = root_latex(inner_tex, 2)
+    full_tex = rf"\frac{{\ln(1 + \sin({a_tex}))}}{{{rad_tex} - {k}}}"
+    expected = sp.Rational(2 * a * k, b)
+
+    steps = [
+        SolutionStep(
+            title=BilingualText(ar="تركيب ثلاثي: ln + sin + مرافق²", fr="Composition à 3 couches : ln + sin + conjugué²"),
+            explanation=BilingualText(
+                ar=r"عند $0$ نحصل على $\frac{0}{0}$. نضرب في المرافق التربيعي للمقام:",
+                fr=r"En $0$, FI $\frac{0}{0}$. On multiplie par le conjugué du dénominateur :",
+            ),
+            latex=rf"{full_tex} = \frac{{\ln(1+\sin({a_tex}))\left({rad_tex}+{k}\right)}}{{{b}x}}",
+        ),
+        SolutionStep(
+            title=BilingualText(ar="نهايتان اعتياديتان متتاليتان", fr="Deux limites usuelles enchaînées"),
+            explanation=BilingualText(
+                ar=rf"نستعمل $\frac{{\ln(1+\sin({a_tex}))}}{{\sin({a_tex})}} \to 1$ ثم $\frac{{\sin({a_tex})}}{{x}} \to {a}$:",
+                fr=rf"On écrit $\frac{{\ln(1+\sin({a_tex}))}}{{\sin({a_tex})}} \cdot \frac{{\sin({a_tex})}}{{x}} \to {a}$ :",
+            ),
+            latex=rf"\lim_{{x \to 0}} {full_tex} = \frac{{{a} \cdot {2*k}}}{{{b}}} = {value_latex(expected)}",
+        ),
+    ]
+
+    ex = GeneratedExercise(
+        seed=seed,
+        technique=Technique.HYBRID,
+        sub_pattern="monster_ln_of_trig",
+        difficulty=difficulty,
+        point=point,
+        expr_latex=full_tex,
+        full_limit_latex=limit_statement_latex(full_tex, point),
+        answer_latex=value_latex(expected),
+        answer_sympy_str=str(expected),
+        indeterminate_form="0/0",
+        hints=[
+            BilingualText(
+                ar=r"في البسط تركيب $\ln(1+u)$ مع $u=\sin(ax)$، وفي المقام مرافق تربيعي.",
+                fr=r"Au numérateur : $\ln(1+u)$ avec $u=\sin(ax)$, au dénominateur : conjugué².",
+            )
+        ],
+        steps=steps,
+        tags=["hybrid_composer", "monster_3layer", "ln", "trig", "sqrt_conjugate"],
+    )
+    return ex, full_expr, expected
+
+
+def _build_monster_exp_of_sqrt(
+    rng: random.Random,
+    seed: str,
+    difficulty: Difficulty,
+) -> tuple[GeneratedExercise, sp.Expr, sp.Expr]:
+    """3-layer monster: (e^(sqrt(P(x)) - L) - 1) / Q(x) at x0 where P(x0)=L^2, deg(Q)=2."""
+    x0 = _nonzero_int(rng, -3, 3)
+    L = rng.choice([1, 2, 3])
+    p_expr, r_expr = _poly_with_value_at(rng, x0, L * L, deg=1, coeff_bound=3)
+    den = make_poly_brick(rng, x0, min_deg=2, max_deg=2, coeff_bound=3)
+    point = LimitPoint(kind="finite", value=x0, side=ApproachSide.BOTH)
+
+    u_expr = RootN(p_expr, 2) - sp.Integer(L)
+    num_expr = sp.exp(u_expr) - sp.Integer(1)
+    full_expr = num_expr / den.expr
+
+    p_tex = poly_latex(p_expr)
+    rad_tex = root_latex(p_tex, 2)
+    full_tex = rf"\frac{{e^{{{rad_tex} - {L}}} - 1}}{{{den.latex}}}"
+    u_slope = sp.simplify(r_expr.subs(X, x0) / (2 * L))
+    expected = sp.simplify(u_slope / den.slope_limit)
+    lin_tex = linear_factor_latex("x", x0)
+
+    steps = [
+        SolutionStep(
+            title=BilingualText(ar="تركيب ثلاثي: exp + مرافق² + تعميل", fr="Composition à 3 couches : exp + conjugué² + factorisation"),
+            explanation=BilingualText(
+                ar=rf"نضع $u(x) = {rad_tex} - {L} \to 0$ عند $x \to {x0}$ فنكتب:",
+                fr=rf"On pose $u(x) = {rad_tex} - {L} \to 0$ lorsque $x \to {x0}$ :",
+            ),
+            latex=rf"{full_tex} = \frac{{e^{{u(x)}}-1}}{{u(x)}} \cdot \frac{{{rad_tex}-{L}}}{{{den.latex}}}",
+        ),
+        SolutionStep(
+            title=BilingualText(ar="المرافق التربيعي ثم تعميل المقام", fr="Conjugué quadratique et factorisation"),
+            explanation=BilingualText(
+                ar=rf"بالمرافق في البسط وتعميل المقام بـ $({lin_tex})$ نختزل ونحسب:",
+                fr=rf"Par conjugué au numérateur et factorisation par $({lin_tex})$ au dénominateur :",
+            ),
+            latex=rf"\lim_{{x \to {x0}}} {full_tex} = \frac{{{value_latex(u_slope)}}}{{{value_latex(den.slope_limit)}}} = {value_latex(expected)}",
+        ),
+    ]
+
+    ex = GeneratedExercise(
+        seed=seed,
+        technique=Technique.HYBRID,
+        sub_pattern="monster_exp_of_sqrt",
+        difficulty=difficulty,
+        point=point,
+        expr_latex=full_tex,
+        full_limit_latex=limit_statement_latex(full_tex, point),
+        answer_latex=value_latex(expected),
+        answer_sympy_str=str(expected),
+        indeterminate_form="0/0",
+        hints=[
+            BilingualText(
+                ar=r"أظهر $\frac{e^u-1}{u}$ أولاً ثم عالج $u=\sqrt{P}-L$ بالمرافق والمقام بالتعميل.",
+                fr=r"Faites apparaître $\frac{e^u-1}{u}$ puis conjugué sur $u$ et factorisation au dénominateur.",
+            )
+        ],
+        steps=steps,
+        tags=["hybrid_composer", "monster_3layer", "exp", "sqrt_conjugate", "poly_factor"],
+    )
+    return ex, full_expr, expected
+
+
 def generate_hybrid(seed: str, difficulty: Difficulty) -> GeneratedExercise:
     """Generate a verified multi-technique composite limit exercise."""
 
     def _build(rng: random.Random):
         if difficulty == Difficulty.CHALLENGE:
             r = rng.random()
-            if r < 0.25:
+            if r < 0.18:
+                return _build_monster_ln_of_trig(rng, seed, difficulty)
+            if r < 0.36:
+                return _build_monster_exp_of_sqrt(rng, seed, difficulty)
+            if r < 0.56:
                 return _build_order2_hybrid(rng, seed, difficulty)
-            if r < 0.55:
+            if r < 0.78:
                 return _build_reciprocal_wrapper(rng, seed, difficulty)
             return _build_hybrid_pair(rng, seed, difficulty)
         if difficulty == Difficulty.INTERMEDIATE and rng.random() < 0.25:

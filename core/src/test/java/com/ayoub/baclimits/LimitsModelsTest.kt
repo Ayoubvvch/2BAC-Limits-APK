@@ -115,4 +115,111 @@ class LimitsModelsTest {
         assertEquals(t1, t3)
         assertNull(StudentDatabase.parseIsoMillis("bad-date"))
     }
+
+    @Test
+    fun `parse v2_1 chain highlight twin readiness and confusion payloads`() {
+        val chainJson = JSONObject()
+            .put("total_stages", 2)
+            .put(
+                "frames",
+                JSONArray().put(
+                    JSONObject()
+                        .put("stage_index", 0)
+                        .put("prompt_ar", "ما أول خطوة؟")
+                        .put("prompt_fr", "Première étape ?")
+                        .put("expr_latex", "\\lim_{x\\to +\\infty} (\\sqrt{x^2+1}-x)")
+                        .put("required_tools", JSONArray().put("conj_2"))
+                        .put("valid_tools", JSONArray().put("conj_2"))
+                        .put("primary_tool", "conj_2")
+                        .put("transition_ar", "مرافق")
+                        .put("transition_fr", "Conjugué")
+                )
+            )
+            .put(
+                "final_check",
+                JSONObject()
+                    .put("question_ar", "إلى أي صنف تؤول؟")
+                    .put("question_fr", "Nature du résultat ?")
+                    .put("correct_bucket", "zero")
+                    .put(
+                        "options",
+                        JSONArray().put(
+                            JSONObject()
+                                .put("id", "zero")
+                                .put("label_ar", "0")
+                                .put("label_fr", "0")
+                                .put("color_hex", "#A78BFA")
+                        )
+                    )
+            )
+
+        val chain = LimitsJsonParser.parseMentalChain(chainJson)
+        assertNotNull(chain)
+        assertEquals(2, chain!!.totalStages)
+        assertEquals(1, chain.frames.size)
+        assertEquals("conj_2", chain.frames[0].primaryTool)
+        assertEquals("zero", chain.finalCheck?.correctBucket)
+
+        val hlJson = JSONObject()
+            .put("latex", "\\color{#60A5FA}{\\sqrt{x^2+1}}")
+            .put(
+                "legend",
+                JSONArray().put(
+                    JSONObject()
+                        .put("color_hex", "#60A5FA")
+                        .put("ar", "مرافق")
+                        .put("fr", "Conjugué")
+                )
+            )
+        val hl = LimitsJsonParser.parseHighlighted(hlJson)
+        assertNotNull(hl)
+        assertEquals(1, hl!!.legend.size)
+        assertEquals("مرافق", hl.legend[0].label("ar"))
+
+        val twin = LimitsJsonParser.parseTwinNote(
+            JSONObject().put("source_seed", "2BAC-SQRT-L2-ABCDEF1234").put("ar", "توأم").put("fr", "Jumeau")
+        )
+        assertNotNull(twin)
+        assertEquals("2BAC-SQRT-L2-ABCDEF1234", twin!!.sourceSeed)
+        assertEquals("توأم", twin.get("ar"))
+
+        val readiness = LimitsJsonParser.parseReadiness(
+            JSONObject()
+                .put("chapter", "limits")
+                .put("score_pct", 84)
+                .put("verdict_code", "ready")
+                .put("verdict_ar", "جاهز")
+                .put("verdict_fr", "Prêt")
+                .put("weakest_technique", "add_sub_zero")
+                .put("weakest_score_pct", 72)
+                .put("first_try_pct", 85)
+                .put("trap_immunity_pct", 80)
+                .put("trap_attempts", 6)
+                .put("order_accuracy_pct", 90)
+                .put("coverage_done", 8)
+                .put("coverage_total", 8)
+        )
+        assertNotNull(readiness)
+        assertEquals("ready", readiness!!.verdictCode)
+        assertEquals(84, readiness.scorePct)
+        assertEquals("add_sub_zero", readiness.weakestTechnique)
+
+        val gradeWithConf = LimitsJsonParser.parseStrategyGrade(
+            JSONObject()
+                .put("valid_syntax", true)
+                .put("is_correct", false)
+                .put("status", "wrong_order")
+                .put("submitted", JSONArray().put("conj_2").put("common_denom"))
+                .put("canonical_order", JSONArray().put("common_denom").put("conj_2"))
+                .put("message", JSONObject().put("ar", "ترتيب معكوس").put("fr", "Ordre inversé"))
+                .put("order_violation", JSONArray().put("common_denom").put("conj_2"))
+                .put(
+                    "confusion_pairs",
+                    JSONArray().put(JSONArray().put("factor").put("direct"))
+                )
+        )
+        assertNotNull(gradeWithConf)
+        assertEquals("common_denom" to "conj_2", gradeWithConf!!.orderViolation)
+        assertEquals(listOf("factor" to "direct"), gradeWithConf.confusionPairs)
+    }
 }

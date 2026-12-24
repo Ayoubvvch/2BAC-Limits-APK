@@ -11,6 +11,7 @@ import com.ayoub.baclimits.data.LimitsJsonParser
 import com.ayoub.baclimits.data.LocalizedMessage
 import com.ayoub.baclimits.data.OfflineLimitsEngine
 import com.ayoub.baclimits.data.OutcomeEvaluationData
+import com.ayoub.baclimits.data.ReadinessVerdict
 import com.ayoub.baclimits.data.SolutionData
 import com.ayoub.baclimits.data.StrategyGradeResult
 import com.ayoub.baclimits.data.StrategyTool
@@ -245,6 +246,40 @@ class FullPythonLimitsEngine(private val context: Context) : OfflineLimitsEngine
         return LimitsJsonParser.parseLocalizedMessage(resJson.getJSONObject("hint"))
     }
 
+    override fun generateTwin(sourceSeed: String): ExerciseData {
+        val bridge = requireBridge()
+        val resStr = bridge.callAttr("generate_twin_json", sourceSeed).toString()
+        val resJson = JSONObject(resStr)
+        if (resJson.optString("status") != "ok") {
+            throw IllegalStateException(resJson.optString("error", "Twin generation error"))
+        }
+        return parseExercise(resJson.getJSONObject("exercise"))
+    }
+
+    override fun evaluateReadiness(
+        chapter: String,
+        masteryJson: String,
+        recentHistoryJson: String,
+        orderConfusionsJson: String
+    ): ReadinessVerdict? {
+        return try {
+            val resStr = requireBridge().callAttr(
+                "evaluate_readiness_json",
+                chapter,
+                masteryJson,
+                recentHistoryJson,
+                orderConfusionsJson
+            ).toString()
+            val resJson = JSONObject(resStr)
+            if (resJson.optString("status") == "ok") {
+                LimitsJsonParser.parseReadiness(resJson.optJSONObject("readiness"))
+            } else null
+        } catch (e: Exception) {
+            Log.e(TAG, "evaluateReadiness error: ${e.message}", e)
+            null
+        }
+    }
+
     override fun getSolution(seed: String): SolutionData {
         val bridge = requireBridge()
         val resStr = bridge.callAttr("get_solution_json", seed).toString()
@@ -275,6 +310,9 @@ class FullPythonLimitsEngine(private val context: Context) : OfflineLimitsEngine
 
         val strategyObj = if (json.isNull("strategy")) null else json.optJSONObject("strategy")
         val strategy = LimitsJsonParser.parseStrategyBlueprint(strategyObj)
+        val mentalChain = LimitsJsonParser.parseMentalChain(if (json.isNull("mental_chain")) null else json.optJSONObject("mental_chain"))
+        val highlighted = LimitsJsonParser.parseHighlighted(if (json.isNull("highlighted")) null else json.optJSONObject("highlighted"))
+        val twinNote = LimitsJsonParser.parseTwinNote(if (json.isNull("twin_note")) null else json.optJSONObject("twin_note"))
 
         val hintsArr = json.optJSONArray("strategy_hints")
         val strategyHints = mutableListOf<LocalizedMessage>()
@@ -310,6 +348,9 @@ class FullPythonLimitsEngine(private val context: Context) : OfflineLimitsEngine
             coach = coach,
             strategy = strategy,
             strategyHints = strategyHints,
+            mentalChain = mentalChain,
+            highlighted = highlighted,
+            twinNote = twinNote,
             targetFastSec = targetFast,
             targetNormalSec = targetNormal
         )

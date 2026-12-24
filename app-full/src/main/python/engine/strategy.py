@@ -691,6 +691,55 @@ def build_strategy_plan(ex: GeneratedExercise) -> dict[str, Any]:
             indeterminate_form=fi,
         )
 
+    # 1.5. 3-layer Monster Hybrids
+    if sp_name == "monster_ln_of_trig":
+        return _make_strategy(
+            stages=[["usual_lim", "conj_2"]],
+            explanations=[
+                _stage_item(
+                    "usual_lim",
+                    "في البسط تركيب ثلاثي: ln(1+sin(ax))/sin(ax) → 1 ثم sin(ax)/x → a.",
+                    "Au numérateur : enchaînement ln(1+u)/u puis sin(ax)/x.",
+                ),
+                _stage_item(
+                    "conj_2",
+                    "في المقام: المرافق التربيعي لإظهار العامل x.",
+                    "Au dénominateur : conjugué quadratique pour faire apparaître x.",
+                ),
+            ],
+            indeterminate_form=fi,
+            trap_note=BilingualText(
+                ar="تحدي ثلاثي الطبقات: اربط ln(1+u) مع sin(ax) والمرافق التربيعي معاً!",
+                fr="Monstre 3 couches : combinez ln(1+u), sin(ax) et le conjugué² !",
+            ),
+        )
+    if sp_name == "monster_exp_of_sqrt":
+        return _make_strategy(
+            stages=[["usual_lim"], ["conj_2", "factor"]],
+            explanations=[
+                _stage_item(
+                    "usual_lim",
+                    "أولاً: إظهار النهاية الأسية (eᵘ−1)/u بوضع u = √P − L → 0.",
+                    "D'abord : faire apparaître (eᵘ−1)/u avec u = √P − L → 0.",
+                ),
+                _stage_item(
+                    "conj_2",
+                    "ثانياً: المرافق التربيعي على u = √P − L لإظهار العامل (x−x₀).",
+                    "Ensuite : conjugué quadratique sur u pour extraire (x−x₀).",
+                ),
+                _stage_item(
+                    "factor",
+                    "وتعميل المقام الحدودي بـ (x−x₀) للاختزال النهائي.",
+                    "Et factoriser le dénominateur polynomial par (x−x₀).",
+                ),
+            ],
+            indeterminate_form=fi,
+            trap_note=BilingualText(
+                ar="تحدي ثلاثي الطبقات: exp مركّب على جذر تربيعي فوق حدودية!",
+                fr="Monstre 3 couches : exp composée sur √ au-dessus d'un polynôme !",
+            ),
+        )
+
     # 2. Any brick-assembled fraction (poly_0_0, sqrt_finite, nth_finite, add_zero_mixed, hybrid, ln_taux, exp_taux...)
     if ex.brick_meta:
         return _extract_from_brick_meta(ex)
@@ -1612,6 +1661,8 @@ def grade_strategy_answer(
             "status": "wrong_order",
             "submitted": clean,
             "canonical_order": canonical,
+            "order_violation": [first_id, second_id],
+            "confusion_pairs": [],
             "message": {
                 "ar": f"الأدوات صحيحة! لكن الترتيب خاطئ: يجب تطبيق «{f_tool.short_ar}» قبل «{s_tool.short_ar}».",
                 "fr": f"Bons outils ! Mais l'ordre est incorrect : appliquez « {f_tool.short_fr} » avant « {s_tool.short_fr} ».",
@@ -1630,6 +1681,8 @@ def grade_strategy_answer(
                 "status": "wrong_order",
                 "submitted": clean,
                 "canonical_order": canonical,
+                "order_violation": [a_viol[0], a_viol[1]],
+                "confusion_pairs": [],
                 "message": {
                     "ar": f"الأدوات صحيحة! لكن الترتيب خاطئ: يجب تطبيق «{f_tool.short_ar}» قبل «{s_tool.short_ar}».",
                     "fr": f"Bons outils ! Mais l'ordre est incorrect : appliquez « {f_tool.short_fr} » avant « {s_tool.short_fr} ».",
@@ -1637,9 +1690,22 @@ def grade_strategy_answer(
             }
 
     # Wrong tool set — non-spoiling diagnostic hint!
-    missing = required_set - set(clean)
-    extra = set(clean) - required_set
+    missing = sorted(required_set - set(clean))
+    extra = sorted(set(clean) - required_set)
     has_trap = strategy.get("trap_note") is not None
+
+    confusion_pairs: list[list[str]] = []
+    if missing and extra:
+        for i in range(max(len(missing), len(extra))):
+            e_t = missing[min(i, len(missing) - 1)]
+            c_t = extra[min(i, len(extra) - 1)]
+            confusion_pairs.append([e_t, c_t])
+    elif missing:
+        for e_t in missing:
+            confusion_pairs.append([e_t, "__missed__"])
+    elif extra:
+        for c_t in extra:
+            confusion_pairs.append(["__none__", c_t])
 
     if missing and not extra:
         msg_ar = f"اختيار جيد كالبداية، لكن ينقصك {len(missing)} {'أداة' if len(missing) == 1 else 'أدوات'} لإكمال الخطة."
@@ -1664,6 +1730,8 @@ def grade_strategy_answer(
         "status": status,
         "submitted": clean,
         "canonical_order": canonical,
+        "order_violation": None,
+        "confusion_pairs": confusion_pairs,
         "message": {
             "ar": msg_ar,
             "fr": msg_fr,

@@ -26,6 +26,20 @@ from engine import (
     grade_student_answer,
     parse_seed,
 )
+from engine.mental_chain import build_highlighted_latex, build_mental_chain
+from engine.readiness import evaluate_readiness
+from engine.twins import generate_twin_exercise
+
+
+def _enrich_exercise(ex: Any) -> dict[str, Any]:
+    if ex.strategy is None:
+        ex.strategy = build_strategy_plan(ex)
+    ex_dict = ex.to_dict()
+    ex_dict["strategy_hints"] = ex.strategy.get("strategy_hints", [])
+    ex_dict["mental_chain"] = build_mental_chain(ex, ex.strategy)
+    ex_dict["highlighted"] = build_highlighted_latex(ex, ex.strategy)
+    _attach_benchmarks(ex_dict)
+    return ex_dict
 
 
 def _safe_loads(raw: str | None, default: Any) -> Any:
@@ -141,15 +155,9 @@ def generate_exercise_json(
                 "reason": plan.reason.to_dict(),
             }
 
-        if ex.strategy is None:
-            ex.strategy = build_strategy_plan(ex)
-
-        ex_dict = ex.to_dict()
-        # Keep non-spoiling strategy hints at top level too
-        ex_dict["strategy_hints"] = ex.strategy.get("strategy_hints", [])
+        ex_dict = _enrich_exercise(ex)
         if plan_dict is not None:
             ex_dict["coach"] = plan_dict
-        _attach_benchmarks(ex_dict)
 
         return json.dumps({
             "status": "ok",
@@ -342,8 +350,49 @@ def get_hint_json(seed: str, hint_index: int) -> str:
         return json.dumps({"status": "error", "error": str(exc)})
 
 
+def generate_twin_json(source_seed: str) -> str:
+    """Generate a SymPy-verified adversarial twin contrasting visually with source_seed."""
+    try:
+        clean_seed = source_seed.strip().upper()
+        twin_ex, twin_note = generate_twin_exercise(clean_seed)
+        ex_dict = _enrich_exercise(twin_ex)
+        ex_dict["twin_note"] = twin_note
+        return json.dumps({
+            "status": "ok",
+            "exercise": ex_dict,
+        })
+    except Exception as exc:
+        return json.dumps({
+            "status": "error",
+            "error": str(exc),
+            "traceback": traceback.format_exc(),
+        })
+
+
+def evaluate_readiness_json(
+    chapter: str,
+    mastery_json: str,
+    recent_history_json: str,
+    order_confusions_json: str | None = None,
+) -> str:
+    """Compute strict No-Mercy Boss Gate readiness verdict."""
+    try:
+        mastery_rows = _safe_loads(mastery_json, {})
+        hist_rows = _safe_loads(recent_history_json, [])
+        ord_rows = _safe_loads(order_confusions_json, [])
+        res = evaluate_readiness(
+            chapter=chapter or "limits",
+            mastery_rows=mastery_rows if isinstance(mastery_rows, dict) else {},
+            history_rows=hist_rows if isinstance(hist_rows, list) else [],
+            order_confusions=ord_rows if isinstance(ord_rows, list) else [],
+        )
+        return json.dumps({"status": "ok", "readiness": res})
+    except Exception as exc:
+        return json.dumps({"status": "error", "error": str(exc), "traceback": traceback.format_exc()})
+
+
 def get_solution_json(seed: str) -> str:
-    """Retrieve ordered strategy blueprint AND optional full SymPy CAS proof."""
+    """Retrieve ordered strategy blueprint, highlighted KaTeX, AND optional SymPy CAS proof."""
     try:
         clean_seed = seed.strip().upper()
         ex = generate_exercise(seed=clean_seed)
@@ -357,6 +406,7 @@ def get_solution_json(seed: str) -> str:
                 "indeterminate_form": ex.indeterminate_form,
                 "steps": [s.to_dict() for s in ex.steps],
                 "strategy": ex.strategy,
+                "highlighted": build_highlighted_latex(ex, ex.strategy),
                 "algebra_hints": [h.to_dict() for h in ex.hints],
             },
         })

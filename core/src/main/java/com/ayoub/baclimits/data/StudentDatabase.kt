@@ -22,7 +22,7 @@ class StudentDatabase(context: Context) :
 
     companion object {
         private const val DB_NAME = "bac_limits_v1.db"
-        private const val DB_VERSION = 4
+        private const val DB_VERSION = 5
         private const val MAX_SEGMENT_MS = 1_800_000L
         const val INITIAL_MASTERY = 0.28
 
@@ -116,6 +116,7 @@ class StudentDatabase(context: Context) :
             """.trimIndent()
         )
         createSubPatternTable(db)
+        createConfusionTables(db)
         db.execSQL(
             """
             CREATE TABLE history (
@@ -161,6 +162,33 @@ class StudentDatabase(context: Context) :
                 last_practiced_at TEXT,
                 next_review_at TEXT,
                 PRIMARY KEY (username, technique, sub_pattern)
+            )
+            """.trimIndent()
+        )
+    }
+
+    private fun createConfusionTables(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS tool_confusion (
+                username TEXT NOT NULL,
+                expected_tool TEXT NOT NULL,
+                chosen_tool TEXT NOT NULL,
+                hits INTEGER NOT NULL DEFAULT 0,
+                last_at TEXT,
+                PRIMARY KEY (username, expected_tool, chosen_tool)
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS order_confusion (
+                username TEXT NOT NULL,
+                first_tool TEXT NOT NULL,
+                second_tool TEXT NOT NULL,
+                hits INTEGER NOT NULL DEFAULT 0,
+                last_at TEXT,
+                PRIMARY KEY (username, first_tool, second_tool)
             )
             """.trimIndent()
         )
@@ -237,6 +265,9 @@ class StudentDatabase(context: Context) :
             // Unlock any legacy incomplete exercise written by the old answer-typing mode
             db.execSQL("UPDATE students SET active_is_completed = 1, active_seed = NULL WHERE active_seed IS NOT NULL")
         }
+        if (oldVersion < 5) {
+            createConfusionTables(db)
+        }
     }
 
     @Synchronized
@@ -311,6 +342,8 @@ class StudentDatabase(context: Context) :
         try {
             db.delete("history", "username = ?", arrayOf(key))
             db.delete("sub_pattern_mastery", "username = ?", arrayOf(key))
+            db.delete("tool_confusion", "username = ?", arrayOf(key))
+            db.delete("order_confusion", "username = ?", arrayOf(key))
             db.delete("mastery", "username = ?", arrayOf(key))
             val cv = ContentValues().apply {
                 put("total_solved", 0)
@@ -708,6 +741,58 @@ class StudentDatabase(context: Context) :
             db.update("students", cv, "username = ?", arrayOf(key))
         }
         c.close()
+    }
+
+    @Synchronized
+    fun recordChainMistake(
+        usernameKey: String,
+        seed: String,
+        expectedTool: String? = null,
+        chosenTool: String? = null
+    ) {
+        val key = usernameKey.lowercase(Locale.US)
+        val nowMs = System.currentTimeMillis()
+        val nowIso = utcNowIso()
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val sc = db.rawQuery(
+                "SELECT active_seed, active_wrong_attempts, active_outcome_state, active_is_completed FROM students WHERE username = ?",
+                arrayOf(key)
+            )
+            if (sc.moveToFirst() && sc.getString(0) == seed && sc.getInt(3) == 0) {
+                val nextWrong = sc.getInt(1) + 1
+                val curState = sc.getInt(2)
+                db.update(
+                    "students",
+                    ContentValues().apply {
+                        put("active_wrong_attempts", nextWrong)
+                        if (curState == 0) put("active_outcome_state", 1)
+                        put("updated_at", nowMs)
+                    },
+                    "username = ?",
+                    arrayOf(key)
+                )
+                db.execSQL(
+                    "UPDATE history SET wrong_attempts = wrong_attempts + 1, updated_at = ? WHERE username = ? AND seed = ? AND solved_once = 0",
+                    arrayOf(nowMs, key, seed)
+                )
+                if (!expectedTool.isNullOrBlank() && !chosenTool.isNullOrBlank() && expectedTool != chosenTool) {
+                    db.execSQL(
+                        "INSERT OR IGNORE INTO tool_confusion (username, expected_tool, chosen_tool, hits, last_at) VALUES (?, ?, ?, 0, ?)",
+                        arrayOf(key, expectedTool, chosenTool, nowIso)
+                    )
+                    db.execSQL(
+                        "UPDATE tool_confusion SET hits = hits + 1, last_at = ? WHERE username = ? AND expected_tool = ? AND chosen_tool = ?",
+                        arrayOf(nowIso, key, expectedTool, chosenTool)
+                    )
+                }
+            }
+            sc.close()
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     private fun updateSubPatternMastery(
@@ -1190,6 +1275,28 @@ class StudentDatabase(context: Context) :
                     curStreak = 0
                     nextTimerState = "paused"
 
+                    // Record surgical confusion matrix entries (API 24+ safe UPSERT)
+                    grade.orderViolation?.let { (firstT, secondT) ->
+                        db.execSQL(
+                            "INSERT OR IGNORE INTO order_confusion (username, first_tool, second_tool, hits, last_at) VALUES (?, ?, ?, 0, ?)",
+                            arrayOf(key, firstT, secondT, nowIso)
+                        )
+                        db.execSQL(
+                            "UPDATE order_confusion SET hits = hits + 1, last_at = ? WHERE username = ? AND first_tool = ? AND second_tool = ?",
+                            arrayOf(nowIso, key, firstT, secondT)
+                        )
+                    }
+                    grade.confusionPairs.forEach { (expT, chT) ->
+                        db.execSQL(
+                            "INSERT OR IGNORE INTO tool_confusion (username, expected_tool, chosen_tool, hits, last_at) VALUES (?, ?, ?, 0, ?)",
+                            arrayOf(key, expT, chT, nowIso)
+                        )
+                        db.execSQL(
+                            "UPDATE tool_confusion SET hits = hits + 1, last_at = ? WHERE username = ? AND expected_tool = ? AND chosen_tool = ?",
+                            arrayOf(nowIso, key, expT, chT)
+                        )
+                    }
+
                     db.update(
                         "students",
                         ContentValues().apply {
@@ -1486,6 +1593,61 @@ class StudentDatabase(context: Context) :
         }
         hc.close()
 
+        val toolConfList = mutableListOf<ToolConfusionEntry>()
+        val tcc = db.rawQuery(
+            "SELECT expected_tool, chosen_tool, hits FROM tool_confusion WHERE username = ? ORDER BY hits DESC LIMIT 5",
+            arrayOf(key)
+        )
+        while (tcc.moveToNext()) {
+            toolConfList.add(ToolConfusionEntry(tcc.getString(0), tcc.getString(1), tcc.getInt(2)))
+        }
+        tcc.close()
+
+        val orderConfList = mutableListOf<OrderConfusionEntry>()
+        val occ = db.rawQuery(
+            "SELECT first_tool, second_tool, hits FROM order_confusion WHERE username = ? ORDER BY hits DESC LIMIT 5",
+            arrayOf(key)
+        )
+        while (occ.moveToNext()) {
+            orderConfList.add(OrderConfusionEntry(occ.getString(0), occ.getString(1), occ.getInt(2)))
+        }
+        occ.close()
+
+        var readinessLimits: ReadinessVerdict? = null
+        var readinessSequences: ReadinessVerdict? = null
+        if (engine != null && engine.isReady()) {
+            try {
+                val rHistArr = JSONArray()
+                val rhc = db.rawQuery(
+                    "SELECT technique, sub_pattern, is_correct, solution_viewed, wrong_attempts FROM history WHERE username = ? ORDER BY updated_at DESC LIMIT 500",
+                    arrayOf(key)
+                )
+                while (rhc.moveToNext()) {
+                    rHistArr.put(
+                        JSONObject()
+                            .put("technique", rhc.getString(0))
+                            .put("sub_pattern", rhc.getString(1) ?: "")
+                            .put("is_correct", if (rhc.isNull(2)) JSONObject.NULL else (rhc.getInt(2) == 1))
+                            .put("solution_viewed", rhc.getInt(3) == 1)
+                            .put("wrong_attempts", rhc.getInt(4))
+                    )
+                }
+                rhc.close()
+                val ordArr = JSONArray()
+                val aoc = db.rawQuery(
+                    "SELECT first_tool, second_tool, hits FROM order_confusion WHERE username = ? ORDER BY hits DESC LIMIT 100",
+                    arrayOf(key)
+                )
+                while (aoc.moveToNext()) {
+                    ordArr.put(JSONObject().put("first_tool", aoc.getString(0)).put("second_tool", aoc.getString(1)).put("hits", aoc.getInt(2)))
+                }
+                aoc.close()
+                readinessLimits = engine.evaluateReadiness("limits", masteryJsonObj.toString(), rHistArr.toString(), ordArr.toString())
+                readinessSequences = engine.evaluateReadiness("sequences", masteryJsonObj.toString(), rHistArr.toString(), ordArr.toString())
+            } catch (_: Exception) {
+            }
+        }
+
         val hasActiveLock = !activeSeed.isNullOrBlank() && !activeCompleted
         return StudentStats(
             username = key,
@@ -1502,7 +1664,11 @@ class StudentDatabase(context: Context) :
             dueReviewsCount = dueCount,
             activeLock = hasActiveLock,
             activeSeed = if (hasActiveLock) activeSeed else null,
-            solvedByChapter = chapSolved
+            solvedByChapter = chapSolved,
+            readinessLimits = readinessLimits,
+            readinessSequences = readinessSequences,
+            toolConfusions = toolConfList,
+            orderConfusions = orderConfList
         )
     }
 
