@@ -841,10 +841,10 @@ class BacLimitsViewModel(application: Application) : AndroidViewModel(applicatio
         commitPureAstStep(res.first, "Cancel Pair", "Cancelled matching factors (${res.second})!", guardToAdd = res.second, subABefore = curAst.body, subBAfter = res.first)
     }
 
-    /** Commit a physical drag gesture computed purely in Kotlin (0 Python calls during drag!). */
-    fun labApplyDragDrop(dragId: String, targetId: String, action: String) {
+    /** Commit a Tap-First smart contextual move computed purely in Kotlin (0 Python calls!). */
+    fun labApplySmartMove(sourceId: String, targetId: String, action: String) {
         val curAst = _uiState.value.lab.currentAst ?: return
-        val targets = MathAstDrag.computeDropTargets(curAst.body, dragId)
+        val targets = MathAstDrag.computeDropTargets(curAst.body, sourceId)
         val chosen = targets.firstOrNull { it.targetId == targetId && it.action == action }
             ?: targets.firstOrNull { it.targetId == targetId }
             ?: return

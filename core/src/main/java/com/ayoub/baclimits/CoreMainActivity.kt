@@ -219,7 +219,7 @@ private fun BacLimitsRootApp(viewModel: BacLimitsViewModel) {
                                     },
                                     onGroupSelected = { ids -> viewModel.labGroupSelected(ids) },
                                     onCancelPair = { a, b -> viewModel.labCancelPair(a, b) },
-                                    onDragDrop = { dragId, targetId, action -> viewModel.labApplyDragDrop(dragId, targetId, action) },
+                                    onApplySmartMove = { dragId, targetId, action -> viewModel.labApplySmartMove(dragId, targetId, action) },
                                     onSolveAnotherWay = { viewModel.labSolveAnotherWay() },
                                     onUndo = { viewModel.labUndo() },
                                     onRedo = { viewModel.labRedo() },

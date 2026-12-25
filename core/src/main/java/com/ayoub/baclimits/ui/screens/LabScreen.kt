@@ -74,9 +74,13 @@ import org.json.JSONObject
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -89,6 +93,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ayoub.baclimits.data.DragDropTarget
 import com.ayoub.baclimits.data.Expr
 import com.ayoub.baclimits.data.MathAstDrag
 import com.ayoub.baclimits.data.MathAstOps
@@ -172,6 +177,43 @@ private fun nodeActionLabel(action: String): Pair<String, Color> = when (action)
     else -> action to Color(0xFF93C5FD)
 }
 
+private fun smartMoveColor(action: String): Color = when (action) {
+    "CANCEL" -> OledColors.Green
+    "ROOT_EXTRACT" -> Color(0xFFA78BFA)
+    "MERGE_FRAC", "SPLIT_FRAC" -> Color(0xFFF472B6)
+    "FACTOR" -> Color(0xFF3B82F6)
+    "FORCED_FACTOR" -> Color(0xFF38BDF8)
+    "DISTRIBUTE" -> Color(0xFF60A5FA)
+    "COMMUTE" -> Color(0xFF93C5FD)
+    else -> OledColors.Teal
+}
+
+private fun compactSmartPreview(move: DragDropTarget): String {
+    val plain = move.resultExpr.toPlainText().replace("\\s+".toRegex(), " ").trim()
+    if (plain.isNotEmpty() && plain.length <= 22) return "→ $plain"
+    val cleanTex = move.previewLatex
+        .replace(Regex("""\\(?:left|right|htmlId\{[^}]*\})"""), "")
+        .replace("\\cdot", "·")
+        .replace("\\sqrt", "√")
+        .replace("\\frac", "")
+        .replace("{", "(")
+        .replace("}", ")")
+        .replace("\\s+".toRegex(), " ")
+        .trim()
+    if (cleanTex.isNotEmpty() && cleanTex.length <= 22) return "→ $cleanTex"
+    return when (move.action) {
+        "CANCEL" -> "slash & reduce"
+        "ROOT_EXTRACT" -> move.guard ?: "pull out of root"
+        "MERGE_FRAC" -> "shared denom"
+        "SPLIT_FRAC" -> "separate terms"
+        "FACTOR" -> "common factor"
+        "FORCED_FACTOR" -> move.guard ?: "divide each term"
+        "DISTRIBUTE" -> "expand across +"
+        "COMMUTE" -> "carry sign"
+        else -> "preview ready"
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun LabScreen(
@@ -186,7 +228,7 @@ fun LabScreen(
     onAstLocalTransform: (nodeId: String, rule: String, arg: String) -> Unit,
     onGroupSelected: (ids: List<String>) -> Unit,
     onCancelPair: (idA: String, idB: String) -> Unit,
-    onDragDrop: (dragId: String, targetId: String, action: String) -> Unit,
+    onApplySmartMove: (dragId: String, targetId: String, action: String) -> Unit,
     onSolveAnotherWay: () -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
@@ -201,6 +243,10 @@ fun LabScreen(
     var pairMode by remember { mutableStateOf(false) }
     var pairNodeIds by remember { mutableStateOf<List<String>>(emptyList()) }
     var pendingNodeRule by remember { mutableStateOf("") }
+    var slashSeq by remember { mutableIntStateOf(0) }
+    var cancelSlashTrigger by remember { mutableStateOf<Triple<Int, String, String>?>(null) }
+    var slashInFlight by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val curState = lab.currentState
     val curAst = lab.currentAst
@@ -222,6 +268,24 @@ fun LabScreen(
         val nid = selectedNodeId ?: return@remember emptyList()
         val body = curAst?.body ?: return@remember emptyList()
         MathAstOps.breadcrumbsTo(body, nid)
+    }
+    val smartMoves: List<DragDropTarget> = remember(selectedNodeId, curAst?.body) {
+        val nid = selectedNodeId ?: return@remember emptyList()
+        val body = curAst?.body ?: return@remember emptyList()
+        val seen = HashSet<String>()
+        val priority = mapOf(
+            "CANCEL" to 0,
+            "ROOT_EXTRACT" to 1,
+            "MERGE_FRAC" to 2,
+            "SPLIT_FRAC" to 3,
+            "FACTOR" to 4,
+            "FORCED_FACTOR" to 5,
+            "DISTRIBUTE" to 6,
+            "COMMUTE" to 7
+        )
+        MathAstDrag.computeDropTargets(body, nid)
+            .filter { seen.add("${it.action}|${it.badge}|${it.resultExpr.toPlainText()}") }
+            .sortedBy { priority[it.action] ?: 9 }
     }
 
     val selectedNode: SandboxAstNode? = remember(selectedNodeId, curAst?.body, curState?.astNodes) {
@@ -541,15 +605,7 @@ fun LabScreen(
                                     }
                                 }
                             },
-                            onComputeDragTargets = { dragId ->
-                                if (curAst != null) {
-                                    val tgts = MathAstDrag.computeDropTargets(curAst.body, dragId)
-                                    MathAstDrag.targetsToJson(dragId, tgts)
-                                } else "{}"
-                            },
-                            onDragDrop = { dragId, targetId, action ->
-                                onDragDrop(dragId, targetId, action)
-                            },
+                            cancelSlashTrigger = cancelSlashTrigger,
                             onHaptic = { kind ->
                                 when (kind) {
                                     "lift", "confirm" -> haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -646,18 +702,63 @@ fun LabScreen(
                                 Text("Group (…)", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC4B5FD), modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                             }
                             if (pairNodeIds.size == 2) {
+                                val (a, b) = pairNodeIds[0] to pairNodeIds[1]
+                                val pairMergeMove = remember(a, b, curAst?.body) {
+                                    val body = curAst?.body ?: return@remember null
+                                    MathAstDrag.computeDropTargets(body, a)
+                                        .firstOrNull { it.targetId == b && it.action == "MERGE_FRAC" }
+                                        ?.let { a to it }
+                                        ?: MathAstDrag.computeDropTargets(body, b)
+                                            .firstOrNull { it.targetId == a && it.action == "MERGE_FRAC" }
+                                            ?.let { b to it }
+                                }
+                                val pairCanCancel = remember(a, b, curAst?.body) {
+                                    val body = curAst?.body ?: return@remember false
+                                    MathAstDrag.computeDropTargets(body, a).any { it.targetId == b && it.action == "CANCEL" } ||
+                                        MathAstDrag.computeDropTargets(body, b).any { it.targetId == a && it.action == "CANCEL" }
+                                }
                                 Surface(
-                                    modifier = Modifier.clickable {
-                                        val (a, b) = pairNodeIds[0] to pairNodeIds[1]
-                                        pairMode = false
-                                        pairNodeIds = emptyList()
-                                        onCancelPair(a, b)
+                                    modifier = Modifier.clickable(enabled = !slashInFlight && !lab.isBusy) {
+                                        if (pairCanCancel) {
+                                            slashInFlight = true
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            cancelSlashTrigger = Triple(++slashSeq, a, b)
+                                            coroutineScope.launch {
+                                                delay(170L)
+                                                pairMode = false
+                                                pairNodeIds = emptyList()
+                                                onCancelPair(a, b)
+                                                slashInFlight = false
+                                            }
+                                        } else {
+                                            pairMode = false
+                                            pairNodeIds = emptyList()
+                                            onCancelPair(a, b)
+                                        }
                                     },
                                     shape = RoundedCornerShape(9.dp),
                                     color = OledColors.GreenSoft,
                                     border = BorderStroke(1.dp, OledColors.Green)
                                 ) {
                                     Text("Cancel Pair", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = OledColors.Green, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                                }
+                                pairMergeMove?.let { (srcId, mv) ->
+                                    Surface(
+                                        modifier = Modifier.clickable(enabled = !slashInFlight && !lab.isBusy) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            pairMode = false
+                                            pairNodeIds = emptyList()
+                                            onApplySmartMove(srcId, mv.targetId, mv.action)
+                                        },
+                                        shape = RoundedCornerShape(9.dp),
+                                        color = Color(0xFFF472B6).copy(alpha = 0.2f),
+                                        border = BorderStroke(1.dp, Color(0xFFF472B6))
+                                    ) {
+                                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+                                            Text(mv.badge, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF472B6))
+                                            Text(compactSmartPreview(mv), fontSize = 9.sp, fontFamily = FontFamily.Monospace, color = OledColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                    }
                                 }
                             }
                             Surface(
@@ -742,39 +843,110 @@ fun LabScreen(
                                             }
                                         }
                                     }
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        node.actions.forEach { act ->
-                                            val (lbl, col) = nodeActionLabel(act)
-                                            val needsInput = act in setOf("mul_one", "mul_div", "add_zero", "add_sub", "custom_factor", "replace")
-                                            Surface(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(9.dp))
-                                                    .combinedClickable(
-                                                        enabled = !lab.isBusy,
-                                                        onClick = {
-                                                            if (needsInput) {
-                                                                pendingNodeRule = act
-                                                                activeSheet = LabSheetKind.NodeInput
-                                                            } else {
-                                                                sendNodeAction(node, act)
-                                                            }
-                                                        },
-                                                        onLongClick = { showHelp("lab_node_touch") }
-                                                    ),
-                                                shape = RoundedCornerShape(9.dp),
-                                                color = col.copy(alpha = 0.16f),
-                                                border = BorderStroke(1.dp, col.copy(alpha = 0.6f))
-                                            ) {
-                                                Text(
-                                                    text = lbl,
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = col,
-                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
-                                                )
+                                    if (smartMoves.isNotEmpty()) {
+                                        Text(
+                                            text = "Smart Moves (1-tap):",
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = OledColors.TextSecondary
+                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            smartMoves.forEach { move ->
+                                                val col = smartMoveColor(move.action)
+                                                val isCancelMove = move.action == "CANCEL"
+                                                Surface(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .combinedClickable(
+                                                            enabled = !lab.isBusy && !slashInFlight,
+                                                            onClick = {
+                                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                                if (isCancelMove) {
+                                                                    slashInFlight = true
+                                                                    cancelSlashTrigger = Triple(++slashSeq, node.id, move.targetId)
+                                                                    coroutineScope.launch {
+                                                                        delay(170L)
+                                                                        onApplySmartMove(node.id, move.targetId, move.action)
+                                                                        slashInFlight = false
+                                                                    }
+                                                                } else {
+                                                                    onApplySmartMove(node.id, move.targetId, move.action)
+                                                                }
+                                                            },
+                                                            onLongClick = { showHelp("lab_node_touch") }
+                                                        ),
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    color = col.copy(alpha = 0.18f),
+                                                    border = BorderStroke(1.dp, col.copy(alpha = 0.72f))
+                                                ) {
+                                                    Column(
+                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = move.badge,
+                                                            fontSize = 11.sp,
+                                                            fontWeight = FontWeight.ExtraBold,
+                                                            color = col,
+                                                            maxLines = 1
+                                                        )
+                                                        Text(
+                                                            text = compactSmartPreview(move),
+                                                            fontSize = 9.sp,
+                                                            fontFamily = FontFamily.Monospace,
+                                                            color = OledColors.TextSecondary,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    val hasSmartCommute = smartMoves.any { it.action == "COMMUTE" }
+                                    val hasSmartSplit = smartMoves.any { it.action == "SPLIT_FRAC" }
+                                    val filteredActions = node.actions.filterNot { act ->
+                                        (hasSmartCommute && (act == "commute_left" || act == "commute_right")) ||
+                                            (hasSmartSplit && act == "split_frac")
+                                    }
+                                    if (filteredActions.isNotEmpty()) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            filteredActions.forEach { act ->
+                                                val (lbl, col) = nodeActionLabel(act)
+                                                val needsInput = act in setOf("mul_one", "mul_div", "add_zero", "add_sub", "custom_factor", "replace")
+                                                Surface(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(9.dp))
+                                                        .combinedClickable(
+                                                            enabled = !lab.isBusy && !slashInFlight,
+                                                            onClick = {
+                                                                if (needsInput) {
+                                                                    pendingNodeRule = act
+                                                                    activeSheet = LabSheetKind.NodeInput
+                                                                } else {
+                                                                    sendNodeAction(node, act)
+                                                                }
+                                                            },
+                                                            onLongClick = { showHelp("lab_node_touch") }
+                                                        ),
+                                                    shape = RoundedCornerShape(9.dp),
+                                                    color = col.copy(alpha = 0.16f),
+                                                    border = BorderStroke(1.dp, col.copy(alpha = 0.6f))
+                                                ) {
+                                                    Text(
+                                                        text = lbl,
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = col,
+                                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
